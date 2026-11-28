@@ -271,6 +271,11 @@ function gettingJbr() {
   });
   var newest = path_.join(jbr, 'jbrsdk-25.0.5.1-osx-aarch64-b508.47', 'Contents', 'Home');
   test(hs.findJbr(jbr) === newest, 'the mac layout (<name>/Contents/Home) is found, the newest first');
+  var leftover = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'hotswap-jbr-'));
+  fs_.mkdirSync(path_.join(leftover, 'jbr', '.unpacking', 'jbrsdk-99-b1', 'bin'), { recursive: true });
+  fs_.writeFileSync(path_.join(leftover, 'jbr', '.unpacking', 'jbrsdk-99-b1', 'bin', 'java'), '');
+  test(hs.findJbr(hs.JBR_DIR(leftover)) === null, 'a runtime left in .unpacking (an unpack that stopped) is never taken as installed');
+  fs_.rmSync(leftover, { recursive: true, force: true });
 
   var picked = run('pomEnvs', { HOT_SWAP: true, HOME_DIR: home });
   test(picked.errors.length === 0 && picked.serverJavaHome === newest, '--hot-swap without --server-java-home runs on the JetBrains Runtime in ~/jbr');
@@ -281,13 +286,21 @@ function gettingJbr() {
 
   // installJbr with the network faked: the release notes, the download, the checksum.
   var empty = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'hotswap-jbr-'));
-  var install = (checksumOf) => {
+  // tar unpacks one folder with bin/java into its -C target, or fails halfway.
+  var install = (checksumOf, tarFails) => {
     var cmds = [];
     var r = run('installJbr', { HOME_DIR: empty }, false, { execSync: c => {
       cmds.push(c);
       if ( /api\.github\.com/.test(c) ) return JSON.stringify({ body: NOTES });
       var out = /-o '([^']+)'/.exec(c);
       if ( out ) { fs_.writeFileSync(out[1], 'the download'); return ''; }
+      var tar = /^tar -xzf '[^']+' -C '([^']+)'$/.exec(c);
+      if ( tar ) {
+        fs_.mkdirSync(path_.join(tar[1], 'jbrsdk-25.0.5.1-b508.47', 'bin'), { recursive: true });
+        fs_.writeFileSync(path_.join(tar[1], 'jbrsdk-25.0.5.1-b508.47', 'bin', 'java'), '');
+        if ( tarFails ) throw new Error('tar: Unexpected EOF in archive');
+        return '';
+      }
       if ( /\.checksum'$/.test(c) ) return checksumOf(path_.join(hs.JBR_DIR(empty), 'jbrsdk-' + ( process.platform === 'darwin' ? '25.0.5.1-osx-aarch64' : '25.0.5.1-linux-x64' ) + '-b508.47.tar.gz')) + '  name.tar.gz\n';
       return '';
     } });
@@ -299,8 +312,11 @@ function gettingJbr() {
   else {
     var bad = install(() => 'f'.repeat(128));
     test(bad.errors.length === 1 && /does not match its SHA-512/.test(bad.errors[0]) && ! bad.cmds.some(c => /^tar /.test(c)) && fs_.readdirSync(hs.JBR_DIR(empty)).length === 0, 'a download with the wrong SHA-512 is deleted, never unpacked');
+    var half = install(f => hs.sha512(f), true);
+    test(half.errors.length === 1 && /unpack.*stopped.*nothing installed/i.test(half.errors[0]) && hs.findJbr(hs.JBR_DIR(empty)) === null && fs_.readdirSync(hs.JBR_DIR(empty)).length === 0, 'an unpack that stops halfway installs nothing and leaves nothing behind, so the next run starts clean: ' + half.errors.join(' | '));
     var good = install(f => hs.sha512(f));
-    test(good.errors.length === 0 && good.cmds.some(c => /^tar -xzf '.*jbrsdk-.*\.tar\.gz' -C '.*\/jbr'$/.test(c)) && fs_.readdirSync(hs.JBR_DIR(empty)).length === 0, 'a download with the right SHA-512 is unpacked into ~/jbr and the archive removed');
+    test(good.errors.length === 0 && good.cmds.some(c => /^tar -xzf '.*jbrsdk-.*\.tar\.gz' -C '.*\/jbr\/\.unpacking'$/.test(c)), 'a download with the right SHA-512 is unpacked into ~/jbr/.unpacking first');
+    test(hs.findJbr(hs.JBR_DIR(empty)) === path_.join(hs.JBR_DIR(empty), 'jbrsdk-25.0.5.1-b508.47') && fs_.readdirSync(hs.JBR_DIR(empty)).join() === 'jbrsdk-25.0.5.1-b508.47', 'then moved into ~/jbr whole; the archive and .unpacking are gone');
     test(good.cmds[1] === "curl -fL --progress-bar -o '" + path_.join(hs.JBR_DIR(empty), path_.basename(machine)) + "' '" + machine + "'", 'it downloads the SDK for this machine');
   }
   [ home, empty ].forEach(d => fs_.rmSync(d, { recursive: true, force: true }));

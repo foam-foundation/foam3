@@ -162,12 +162,13 @@ const GET_JBR = 'Get one into ~/jbr with: ./build.sh -T+HotSwap installJbr (or s
 const JBR_RELEASES = 'https://api.github.com/repos/JetBrains/JetBrainsRuntime/releases/latest';
 
 // The folder with bin/java under dir, up to depth levels down (the mac download is <name>/Contents/Home);
-// the newest name first. null when there is none.
+// the newest name first. null when there is none. Dot folders are skipped: installJbr unpacks into .unpacking, so
+// an unpack that stopped halfway is never taken as installed.
 function findJbr(dir, depth = 3) {
   if ( fs_.existsSync(path_.join(dir, 'bin', 'java')) ) return dir;
   if ( depth === 0 ) return null;
   var names;
-  try { names = fs_.readdirSync(dir).sort().reverse(); } catch (e) { return null; }
+  try { names = fs_.readdirSync(dir).filter(n => ! n.startsWith('.')).sort().reverse(); } catch (e) { return null; }
   for ( var n of names ) {
     var found = findJbr(path_.join(dir, n), depth - 1);
     if ( found ) return found;
@@ -263,7 +264,21 @@ foam.POM({
       this.execSync(`curl -fL --progress-bar -o '${file}' '${url}'`, { stdio: 'inherit' });
       var want = this.execSync(`curl -fsSL '${url}.checksum'`).toString().trim().split(/\s+/)[0];
       if ( sha512(file) !== want ) { fs_.rmSync(file, { force: true }); this.error(`the download of ${url} does not match its SHA-512: deleted, try again`); }
-      this.execSync(`tar -xzf '${file}' -C '${dir}'`);
+      // Unpack beside, then move in whole: a stopped unpack leaves only .unpacking, which findJbr skips and the
+      // next run deletes.
+      var unpacking = path_.join(dir, '.unpacking');
+      fs_.rmSync(unpacking, { recursive: true, force: true });
+      fs_.mkdirSync(unpacking);
+      try {
+        this.execSync(`tar -xzf '${file}' -C '${unpacking}'`);
+      } catch (e) {
+        fs_.rmSync(unpacking, { recursive: true, force: true });
+        fs_.rmSync(file, { force: true });
+        this.error(`the unpack of ${path_.basename(file)} stopped (${e.message.split('\n')[0]}): nothing installed, run ./build.sh -T+HotSwap installJbr again`);
+        return;
+      }
+      fs_.readdirSync(unpacking).forEach(n => fs_.renameSync(path_.join(unpacking, n), path_.join(dir, n)));
+      fs_.rmSync(unpacking, { recursive: true, force: true });
       fs_.rmSync(file, { force: true });
       console.log(`installed the JetBrains Runtime in ${findJbr(dir)}. --hot-swap uses it when --server-java-home is not given.`);
     }],

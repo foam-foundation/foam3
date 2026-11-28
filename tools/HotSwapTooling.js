@@ -193,6 +193,33 @@ module.exports = { findJbr, jbrSdkUrl, sha512, JBR_DIR, startServerJvm, hotSwapR
 // The runs --hot-swap does not apply to stop at the first hook each one passes before its work. Every hook
 // checks, because a task runs once per build: on a line of several tasks, an earlier task may have run pomEnvs
 // before a later one set JAR. this is the task's.
+// The watch loop (--watch). It runs as its own process: the build ends with process.exit, so nothing a task leaves
+// running survives it. start-core blocks on the loop through CORE_LAUNCHER, and the loop runs CORE as its child.
+const LOOP = path_.join(__dirname, 'HotSwapLoop.js');
+const { askLoop, loopIsLive, readState } = require(LOOP);
+const NO_LOOP = 'no watch loop is running';
+const SERVER_WAIT_MS = 180000;
+
+// Prints a loop's answer and exits with its code (TIMED_OUT when it did not answer).
+function exitWithAnswer(a) {
+  if ( a.timedOut ) { console.log('the watch loop did not answer in time'); process.exit(TIMED_OUT); }
+  a.lines.forEach(l => console.log(l));
+  if ( a.code ) process.exit(a.code);
+}
+
+// True once something answers HTTP on the port; curl exits 0 for any HTTP answer.
+function serverAnswers(port) {
+  for ( let waited = 0 ; waited < SERVER_WAIT_MS ; waited += 500 ) {
+    if ( child_.spawnSync('curl', [ '-s', '-o', '/dev/null', '--max-time', '2', `http://127.0.0.1:${port}/` ]).status === 0 ) return true;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
+  return false;
+}
+const shellQuote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+// Says on the result line that the model step was skipped, so a stale model is never a mystery.
+const javaOnlyNote = () => process.env.FOAM_JAVA_ONLY ? ' (Java only)' : '';
+
 function refusePackaging() {
   if ( HOT_SWAP && ( TAR || JAR ) ) this.error(hotSwapRefusal('jar and tar builds'));
 }
@@ -206,12 +233,21 @@ foam.POM({
 
   options: {
     hotSwap: ['', 'hot-swap', 'HOT_SWAP', "Start CORE so that --swap can send changed Java classes into it without a restart: the JVM gets -XX:+AllowEnhancedClassRedefinition (a JetBrains Runtime; choose it with --server-java-home) and a JDWP debug port on 127.0.0.1 (--debug-port, default 8000). Local source runs only (start-core, start-core-async). Any process on this machine can attach to that port: there is no login. Not on Windows. See doc/guides/Build.md.", false, function(arg) { HOT_SWAP = arg ? this.bool(arg) : true; } ],
+    watch: ['', 'watch', 'WATCH', "Run CORE and keep it current while you edit: on each save a .js change reaches open browsers (live reload, as -l) and changed Java is built and swapped in (as --swap). What cannot load says 'restart needed' in this terminal and in the page. Keys: r swap now, R restart, q quit. Implies --hot-swap and -l. See doc/guides/Tools.md.", false, function(arg) { WATCH = arg ? this.bool(arg) : true; if ( WATCH ) { HOT_SWAP = true; LIVE_RELOAD = true; JOURNALS = this.comma(JOURNALS, 'live'); } } ],
     swap: ['', 'swap', 'SWAP', "Build the changed Java classes, then send them into the CORE that is running with --hot-swap on the same --debug-port, without a restart. Implies --hot-swap and --build-only. Exit code: " + exitCodeHelp() + ". See doc/guides/Build.md.", false, function(arg) { SWAP = arg ? this.bool(arg) : true; if ( SWAP ) { HOT_SWAP = true; BUILD_ONLY = true; } } ],
   },
 
   tasks: {
     pomEnvs:   ['pom-envs',   'Stop --hot-swap on a jar or tar build (-a, -k). Without --server-java-home, run on the JetBrains Runtime in ~/jbr.', [], function() {
       refusePackaging.call(this);
+      // A child of the watch loop reuses the person's flags: work meant once must not run again under a live server.
+      if ( process.env.FOAM_SWAP_HERE || process.env.FOAM_HAND_BACK ) CLEAN = CLEAN_ALL = BACKUP_RUNTIME_JOURNALS = DELETE_RUNTIME_JOURNALS = false;
+      // With a watch loop running for this build folder, --swap asks it instead of building a second time.
+      if ( SWAP && ! process.env.FOAM_SWAP_HERE ) {
+        var a = askLoop(BUILD_DIR, 'swap');
+        if ( ! a.noLoop ) { exitWithAnswer(a); process.exit(SWAPPED); }
+        if ( fs_.existsSync(path_.join(BUILD_DIR, 'swap', 'loop.pid')) ) console.log(NO_LOOP + ': building and swapping here');
+      }
       if ( HOT_SWAP && ! SERVER_JAVA_HOME ) SERVER_JAVA_HOME = findJbr(JBR_DIR(HOME_DIR)) || '';
     }],
     // Test and benchmark runs both clean their deployment before they build.
@@ -220,6 +256,9 @@ foam.POM({
     javacParameters: ['javac-parameters', 'Stop --hot-swap on a build that makes a jar. With --swap, JavacMaker compiles aside and lists the classes that changed.', [], function() {
       refusePackaging.call(this);
       if ( SWAP ) JAVA_MAKER_ARGS += ` -swapManifest=${BUILD_DIR}/${SWAP_MANIFEST}`;
+      // The watch loop knows no model changed since its last full build: the generated Java is current, so only
+      // hand-written Java is compiled.
+      if ( SWAP && process.env.FOAM_JAVA_ONLY ) JAVA_MAKERS = 'Maven,Javac';
     }],
 
     genJava: ['gen-java', 'With --swap, send the classes just built into the running CORE.', [], function() {
@@ -231,6 +270,24 @@ foam.POM({
       var jvm = startServerJvm({ hotSwap: true, javaHome: SERVER_JAVA_HOME, debugPort: DEBUG_PORT, suspend: SUSPEND, platform: process.platform, release: JAVA_RELEASE, buildDir: BUILD_DIR });
       if ( jvm.error ) this.error(jvm.error);
       SERVER_JVM_ARGS.push(...jvm.args);
+
+      // The watch loop runs this CORE: it starts it (--watch), or takes its command line back from an R build.
+      var handBack = process.env.FOAM_HAND_BACK;
+      if ( ! WATCH && ! handBack ) return;
+      SERVER_JVM_ARGS.push(shellQuote('-Dfoam.devnotice.dir=' + path_.resolve(BUILD_DIR, 'swap', 'notices')));
+      CORE_LAUNCHER = `node ${shellQuote(LOOP)} ${handBack ? '--hand-back' : '--watch'}`;
+      if ( WATCH ) process.env.FOAM_WATCH_CONFIG = JSON.stringify({
+        root:        process.cwd(),
+        buildDir:    path_.resolve(BUILD_DIR),
+        buildJs:     path_.join(__dirname, 'build.js'),
+        // Children build with the person's flags, --watch spelled out as what it turns on: the R build then starts
+        // CORE through the loop (serverJvmArgs needs --hot-swap) with the live journal (-l).
+        // Options only: a task name ('deleteRuntimeJournals', 'cleanAll') would run again on every save.
+        childArgs:   process.argv.slice(2).filter(a => a.startsWith('-') && ! /^--watch(:|$)/.test(a)).concat('--hot-swap', '-l'),
+        codes:       { BUILD_FAILED, REFUSED },
+        corePidFile: CORE_PIDFILE,
+        port:        WEB_PORT
+      });
     }],
 
     hotSwap: ['hot-swap', 'Send the classes the --swap builds changed, and the server has not got yet, into the CORE running with --hot-swap.', [], function() {
@@ -240,13 +297,13 @@ foam.POM({
       }
       var names = readSwapManifest(`${BUILD_DIR}/${SWAP_MANIFEST}`);
       if ( ! names.length ) {
-        console.log(`nothing to swap: no class changed (${secondsSince(swapStartedAt)})`);
+        console.log(`nothing to swap: no class changed (${secondsSince(swapStartedAt)})${javaOnlyNote()}`);
         return;
       }
       var jvm = serverJvm({ hotSwap: true, javaHome: SERVER_JAVA_HOME, debugPort: DEBUG_PORT, platform: process.platform });
       if ( jvm.error ) this.error(jvm.error);
       var r = swapClasses({ java: jvm.java, port: DEBUG_PORT, classesDir: `${BUILD_DIR}/classes`, manifest: `${BUILD_DIR}/${SWAP_MANIFEST}`, startedAt: swapStartedAt });
-      if ( r.message ) console.log(r.message);
+      if ( r.message ) console.log(r.code ? r.message : r.message + javaOnlyNote());
       // The classes stay listed until a swap went through: a refused or failed one is tried again by the next --swap.
       if ( r.code ) process.exit(r.code);
       swapClearPending(BUILD_DIR);
@@ -283,12 +340,36 @@ foam.POM({
       console.log(`installed the JetBrains Runtime in ${findJbr(dir)}. --hot-swap uses it when --server-java-home is not given.`);
     }],
 
+    hotRestart: ['hot-restart', 'Ask the running --watch loop to restart CORE (R in its terminal), then wait until the server answers. Exit 0: restarted; 1: no loop, or the build failed.', [], function() {
+      var a = askLoop(BUILD_DIR, 'restart');
+      if ( a.noLoop ) { console.log(NO_LOOP + ': start one with ./build.sh -T+HotSwap --watch'); process.exit(1); }
+      exitWithAnswer(a);
+      if ( ! serverAnswers(a.port) ) { console.log(`the server did not answer on :${a.port} within ${SERVER_WAIT_MS / 1000} s`); process.exit(TIMED_OUT); }
+      console.log(`restarted: the server answers on :${a.port}`);
+    }],
+
+    stopWatch: ['stop-watch', 'Stop the running --watch loop and its CORE (q in its terminal).', [], function() {
+      var a = askLoop(BUILD_DIR, 'quit');
+      if ( a.noLoop ) { console.log(NO_LOOP); return; }
+      exitWithAnswer(a);
+    }],
+
+    swapStatus: ['swap-status', 'Print the last result of the running --watch loop and whether CORE needs a restart. Exit 0: no restart needed; 2: a restart is needed (hotRestart); 1: no loop is running.', [], function() {
+      if ( ! loopIsLive(BUILD_DIR) ) { console.log(NO_LOOP); process.exit(1); }
+      var st = readState(BUILD_DIR) || { line: 'watching', restartNeeded: false };
+      console.log(st.line);
+      console.log(`restart needed: ${st.restartNeeded ? 'yes' : 'no'}`);
+      if ( st.restartNeeded ) process.exit(REFUSED);
+    }],
+
     usage: ['usage', 'Hot swap usage examples', [], function() {
       this.log('\nJava hot swap (-T+HotSwap):');
       this.log('  ./build.sh -T+HotSwap installJbr');
       this.log('    Download the JetBrains Runtime hot swap needs into ~/jbr (once).');
       this.log('  ./build.sh -T+HotSwap -Ndemo -W8300 --hot-swap -D8305  ;  ./build.sh -T+HotSwap -Ndemo -W8300 --hot-swap -D8305 --swap');
       this.log('    Run on the JetBrains Runtime in ~/jbr (or --server-java-home) with a loopback debug port, then (second line, other terminal) build the changed Java and send it into the running server without a restart.');
+      this.log('  ./build.sh -T+HotSwap -Ndemo -W8300 -D8305 --watch');
+      this.log('    One command: build, run, and on each save reload views and swap Java. Keys r swap, R restart, q quit; the same as commands: --swap, hotRestart, stopWatch, swapStatus.');
     }]
   }
 });

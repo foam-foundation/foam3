@@ -115,12 +115,12 @@ var RUNS = [ 'pomEnvs', 'javacParameters', 'serverJvmArgs', 'testSetup', 'genJav
 // and each task once per line. Answers what it ran; order lists tasks and pmake calls as they happened.
 function run(tasks, globals, javaOnly, stubs) {
   var l = load(javaOnly);
-  var swapGlobals = javaOnly ? {} : { HOT_SWAP: false, SWAP: false };
+  var swapGlobals = javaOnly ? {} : { HOT_SWAP: false, SWAP: false, WATCH: false };
   Object.assign(l.ctx, { JAVA_OPTS: '', HOST_NAME: 'localhost', APP_NAME: 'a', WEBROOT: 'w', TIMEZONE: 'GMT', DEBUG: false, SUSPEND: false,
     DEBUG_PORT: 8005, BUILD_ONLY: false, BUILD_DIR: BUILD, JAVA_MAIN_CLASS: 'my.Main', JAVA_MAIN_ARGS: 'x', JAVA: '/usr/bin/java',
     SERVER_JAVA_HOME: '', JAVA_RELEASE: '21', CORE_PIDFILE: '/dev/null', FLAGS: 'js,java', TAR: false, JAR: false, RESTART: false,
     CLEAN: false, CLEAN_ALL: false, BACKUP_RUNTIME_JOURNALS: false, DELETE_RUNTIME_JOURNALS: false, APP_ROOT: '/opt',
-    SERVER_JVM_ARGS: [], JAVA_MAKER_ARGS: '', HOME_DIR: NO_HOME, JAVAC_PARAMETERS: '', JAR_INCLUDES: '', VERBOSE: false, POMS: '', FAST_JAVA: 'off', TESTS: '', BENCHMARKS: '' }, swapGlobals, globals);
+    SERVER_JVM_ARGS: [], CORE_LAUNCHER: '', JAVA_MAKERS: 'Java,Maven,Javac', WEB_PORT: '8080', JAVA_MAKER_ARGS: '', HOME_DIR: NO_HOME, JAVAC_PARAMETERS: '', JAR_INCLUDES: '', VERBOSE: false, POMS: '', FAST_JAVA: 'off', TESTS: '', BENCHMARKS: '' }, swapGlobals, globals);
   var ran = { commands: [], errors: [], spawned: [], exits: l.exits, logs: [], executed: [], order: [] };
   l.ctx.console = Object.assign(Object.create(console), { log: (...m) => ran.logs.push(m.join(' ').split('\n')[0]) });
   var line = [].concat(tasks);
@@ -231,6 +231,10 @@ function wiring() {
   var at = re => swapAll.order.findIndex(o => re.test(o));
   test(at(/^javacParameters$/) !== -1 && at(/^javacParameters$/) < at(/^pmake .*-swapManifest=/) && at(/^pmake .*-swapManifest=/) < at(/^hotSwap$/), '--swap: javacParameters, then javac with -swapManifest, then hotSwap: ' + swapAll.order.filter(o => /javacParameters|pmake|hotSwap/.test(o)).map(o => o.slice(0, 20)).join(' > '));
   test(swapAll.logs.some(o => /^nothing to swap/.test(o)), '--swap with nothing changed says so after the build');
+  process.env.FOAM_JAVA_ONLY = '1';
+  var swapOnly = run('all', { SWAP: true, HOT_SWAP: true, BUILD_ONLY: true, BUILD_DIR: dir });
+  delete process.env.FOAM_JAVA_ONLY;
+  test(swapOnly.logs.some(o => /^nothing to swap.*\(Java only\)$/.test(o)), 'a Java-only swap says so on its result line');
   var noSwap = run('all', { HOT_SWAP: true, BUILD_ONLY: true, BUILD_DIR: dir });
   test(noSwap.executed.indexOf('hotSwap') === -1 && ! noSwap.order.some(o => /-swapManifest/.test(o)), 'a build without --swap neither stages nor swaps');
   fs_.rmSync(dir, { recursive: true, force: true });
@@ -240,6 +244,144 @@ function wiring() {
     var body = l.poms[0].tasks[t][3].toString();
     test(! /SERVER_JVM_ARGS|SERVER_JAVA_HOME|serverJvmArgs/.test(body + l.poms[0].tasks[t][2]), t + ' never gets hot swap');
   });
+}
+
+// ---- the watch mode (--watch): its option and its hooks; the loop itself is tested in testHotSwapLoop.js
+
+// Runs an option's own handler the way the build does, with the globals it sets.
+function option(name, arg, globals) {
+  var l = load();
+  Object.assign(l.ctx, { HOT_SWAP: false, SWAP: false, WATCH: false, LIVE_RELOAD: false, JOURNALS: '', BUILD_ONLY: false }, globals);
+  var self = { bool: a => a !== 'false', comma: (a, b) => a ? a + ',' + b : b };
+  l.poms[1].options[name][5].call(self, arg);
+  return l.ctx;
+}
+
+function watching() {
+  console.log('watch mode: --watch');
+  var w = option('watch', undefined, {});
+  test(w.WATCH === true && w.HOT_SWAP === true, '--watch turns on --hot-swap');
+  test(w.LIVE_RELOAD === true && w.JOURNALS === 'live', '--watch turns on live reload (the live journal), as -l does');
+
+  // The loop's children reuse the person's flags: one-time work must not run again under a live server.
+  var once = [ 'clean', 'cleanAll', 'backupRuntimeJournals', 'deleteRuntimeJournals' ];
+  [ [ 'FOAM_SWAP_HERE', '1' ], [ 'FOAM_HAND_BACK', path_.join(BUILD, 'hb.json') ] ].forEach(([ k, v ]) => {
+    process.env[k] = v;
+    var kid = run('all', { HOT_SWAP: true, BUILD_ONLY: true, CLEAN: true, CLEAN_ALL: true, BACKUP_RUNTIME_JOURNALS: true, DELETE_RUNTIME_JOURNALS: true });
+    delete process.env[k];
+    var did = kid.executed.filter(n => once.includes(n));
+    test(did.length === 0, 'a loop child (' + k + ') runs no clean and no journal backup or delete' + ( did.length ? ': ran ' + did : '' ));
+  });
+  var person = run('all', { BUILD_ONLY: true, CLEAN: true });
+  test(person.executed.indexOf('clean') !== -1, 'a build the person runs still cleans with -c');
+
+  [ [ 'all', { JAR: true } ], [ 'runTests', {} ] ].forEach(([ t, g ]) => {
+    var rr = run(t, Object.assign({ HOT_SWAP: true, WATCH: true }, g));
+    test(rr.errors.length === 1 && /does not apply to/.test(rr.errors[0]), t + ' with --watch is refused');
+  });
+
+  var full = run('all', { HOT_SWAP: true, SWAP: true, BUILD_ONLY: true });
+  test(full.order.some(o => /^pmake .*-makers=Java,Maven,Javac /.test(o)), 'a --swap build runs the model step (Java maker) by default');
+  process.env.FOAM_JAVA_ONLY = '1';
+  var only = run('all', { HOT_SWAP: true, SWAP: true, BUILD_ONLY: true });
+  var plainOnly = run('all', { BUILD_ONLY: true });
+  delete process.env.FOAM_JAVA_ONLY;
+  test(only.order.some(o => /^pmake .*-makers=Maven,Javac /.test(o)), 'a Java-only --swap (FOAM_JAVA_ONLY, set by the loop) skips the model step');
+  test(plainOnly.order.some(o => /^pmake .*-makers=Java,Maven,Javac /.test(o)), 'FOAM_JAVA_ONLY does nothing to a build that is not a --swap');
+
+  var src = fs_.readFileSync(path_.join(__dirname, '..', 'JavaTooling.js'), 'utf8');
+  test(/CORE_LAUNCHER/.test(src) && ! /WATCH|HotSwapLoop/.test(src), 'JavaTooling has one generic hook, CORE_LAUNCHER, and names no watch setting');
+  var launched = run('startCORE', { CORE_LAUNCHER: "node 'x.js' --watch" }, true);
+  test(/^node 'x\.js' --watch "java"/.test(launched.commands[0] || ''), 'start-core runs its command line through CORE_LAUNCHER: ' + ( launched.commands[0] || '' ).slice(0, 40));
+  var asyncLaunched = run('startCOREAsync', { CORE_LAUNCHER: "node 'x.js' --watch" }, true);
+  test(asyncLaunched.errors.length === 1 && /start-core-async/.test(asyncLaunched.errors[0]) && asyncLaunched.spawned.length === 0, 'start-core-async with a CORE_LAUNCHER stops loud instead of starting unwatched');
+
+  if ( ! jbrHome() ) { console.log('  skip the --watch command lines: no JetBrains Runtime'); return; }
+  // Task names on the --watch line must not run again in every child: 'deleteRuntimeJournals all --watch' would
+  // delete the running server's journals on each save.
+  var argvBefore = process.argv;
+  process.argv = [ argvBefore[0], 'build.js', '-Jdemo', '-y', 'deleteRuntimeJournals', 'cleanAll', 'all', '--watch' ];
+  var wr = run('startCORE', Object.assign({ WATCH: true, BUILD_DIR: path_.join(BUILD, 'with space') }, JBR21));
+  process.argv = argvBefore;
+  var cmd = wr.commands[0] || '';
+  test(/^node '[^']*HotSwapLoop\.js' --watch "/.test(cmd), 'start-core --watch runs CORE through the watch loop: ' + cmd.slice(0, 70));
+  test(cmd.indexOf("'-Dfoam.devnotice.dir=" + path_.join(BUILD, 'with space', 'swap', 'notices') + "'") !== -1, 'the server is told the notice folder, quoted for a path with a space');
+  var conf = JSON.parse(process.env.FOAM_WATCH_CONFIG || '{}');
+  test(conf.buildDir === path_.join(BUILD, 'with space') && Array.isArray(conf.childArgs) && conf.codes && conf.codes.REFUSED === 2 && conf.codes.BUILD_FAILED === 1, 'the loop gets the build folder, the child arguments and the exit codes');
+  test(! conf.childArgs.some(a => /^--watch/.test(a)), 'the child arguments leave out --watch');
+  test(conf.childArgs.includes('-Jdemo') && ! conf.childArgs.some(a => /^(deleteRuntimeJournals|cleanAll|all)$/.test(a)), 'the child arguments keep the options and drop the task names: ' + conf.childArgs.join(' '));
+  // Without service.<name> a page is never told the store exists: no banner, no live reload (found in a real run).
+  var grants = fs_.readFileSync(path_.join(__dirname, '..', '..', 'deployment', 'live', 'groupPermissionJunctions.jrl'), 'utf8');
+  test([ 'service.devNoticeDAO', 'service.sourceChangeDAO' ].every(p => new RegExp('sourceId:"basicUser",targetId:"' + p.replace('.', '\\.') + '"').test(grants)), 'the live journal lets every signed-in user\'s page reach the notice and source feeds');
+  test(conf.childArgs.includes('--hot-swap') && conf.childArgs.includes('-l'), 'and keep what --watch turned on (--hot-swap, -l): the R build must start CORE the same way, through the loop');
+  fs_.rmSync(path_.join(BUILD, 'swap-live'), { force: true });
+  process.env.FOAM_HAND_BACK = path_.join(BUILD, 'hb.json');
+  var hb = run('startCORE', JBR21);
+  delete process.env.FOAM_HAND_BACK;
+  test(/^node '[^']*HotSwapLoop\.js' --hand-back "/.test(hb.commands[0] || '') && /-Dfoam\.devnotice\.dir=/.test(hb.commands[0] || ''), 'the R build (FOAM_HAND_BACK) hands its CORE command line back to the loop, notice folder included');
+  test(fs_.existsSync(path_.join(BUILD, 'swap-live')), 'the R build marks the classes live, so the next swap is not refused as stale');
+  var noJbr = run('startCORE', { HOT_SWAP: true, WATCH: true, SERVER_JAVA_HOME: '/nowhere' });
+  test(noJbr.errors.length === 1 && noJbr.commands.length === 0, '--watch without a JetBrains Runtime stops before any server starts');
+  test(! /installJbr/.test(fs_.readFileSync(path_.join(__dirname, '..', 'HotSwapLoop.js'), 'utf8')), 'the loop names no installJbr (not on this branch)');
+}
+
+// ---- the commands an agent runs against a running loop: --swap, hotRestart, stopWatch, swapStatus
+
+// Starts the stand-in loop (fakeWatchLoop.js) for a build folder and writes its pid as the loop's.
+function fakeLoopFor(dir, answers, port) {
+  var p = child_.spawn(process.execPath, [ path_.join(__dirname, 'fakeWatchLoop.js'), dir, JSON.stringify(answers) ].concat(port ? [ String(port) ] : []), { stdio: 'ignore' });
+  fs_.mkdirSync(path_.join(dir, 'swap'), { recursive: true });
+  fs_.writeFileSync(path_.join(dir, 'swap', 'loop.pid'), String(p.pid));
+  sleep(300);
+  return p;
+}
+
+function commands() {
+  console.log('commands for agents: --swap, hotRestart, stopWatch, swapStatus');
+  var dir = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'hotswap-cmd-'));
+  var g = { BUILD_DIR: dir };
+
+  var none = run('swapStatus', g);
+  test(none.exits[0] === 1 && none.logs.includes('no watch loop is running'), 'swapStatus with no loop: says so, exit 1');
+  var noRestart = run('hotRestart', g);
+  test(noRestart.exits[0] === 1 && noRestart.logs.some(l => /no watch loop is running: start one with \.\/build\.sh -T\+HotSwap --watch/.test(l)), 'hotRestart with no loop names the command that starts one');
+  var noStop = run('stopWatch', g);
+  test(noStop.exits.length === 0 && noStop.logs.includes('no watch loop is running'), 'stopWatch with no loop: nothing to stop, exit 0');
+
+  var port = 18000 + ( process.pid % 1000 );
+  var loop = fakeLoopFor(dir, {
+    swap:    { code: 2, lines: [ 'compiling', 'restart needed (new field in Issue)' ] },
+    restart: { code: 0, lines: [ 'restarted' ], port: String(port) },
+    quit:    { code: 0, lines: [ 'the watch loop and its server stopped' ] }
+  }, port);
+  try {
+    fs_.writeFileSync(path_.join(dir, 'swap', 'state'), 'restart needed (new field in Issue)\nrestart needed: yes\n');
+    var st = run('swapStatus', g);
+    test(st.exits[0] === 2 && st.logs.includes('restart needed (new field in Issue)') && st.logs.includes('restart needed: yes'), 'swapStatus: the last result and restart needed, exit 2');
+    fs_.writeFileSync(path_.join(dir, 'swap', 'state'), 'swapped 1 classes in 2.0 s\nrestart needed: no\n');
+    var ok = run('swapStatus', g);
+    test(ok.exits.length === 0 && ok.logs.includes('restart needed: no'), 'swapStatus with nothing needed: exit 0');
+
+    var routed = run('all', Object.assign({ HOT_SWAP: true, SWAP: true, BUILD_ONLY: true }, g));
+    test(routed.exits[0] === 2 && routed.logs.includes('restart needed (new field in Issue)'), '--swap with a loop running: the loop swaps, its answer and exit code come back (2)');
+    test(! routed.order.some(o => /^pmake /.test(o)), 'and nothing is built a second time here');
+
+    process.env.FOAM_SWAP_HERE = '1';
+    var here = run('all', Object.assign({ HOT_SWAP: true, SWAP: true, BUILD_ONLY: true }, g));
+    delete process.env.FOAM_SWAP_HERE;
+    test(here.exits.indexOf(2) === -1 && here.order.some(o => /^pmake /.test(o)), 'the loop\'s own child (FOAM_SWAP_HERE) builds here and never asks the loop');
+
+    var restarted = run('hotRestart', g);
+    test(restarted.exits.length === 0 && restarted.logs.includes('restarted: the server answers on :' + port), 'hotRestart waits until the server answers, on the port the loop names');
+
+    var stopped = run('stopWatch', g);
+    test(stopped.exits.length === 0 && stopped.logs.includes('the watch loop and its server stopped'), 'stopWatch asks the loop to stop and says when it has');
+  } finally { loop.kill(); }
+
+  fs_.writeFileSync(path_.join(dir, 'swap', 'loop.pid'), '99999999');
+  var stale = run('all', Object.assign({ HOT_SWAP: true, SWAP: true, BUILD_ONLY: true }, g));
+  test(stale.logs.includes('no watch loop is running: building and swapping here') && stale.order.some(o => /^pmake /.test(o)), 'a stale loop pid: --swap says so and builds and swaps here');
+  fs_.rmSync(dir, { recursive: true, force: true });
 }
 
 // ---- getting a JetBrains Runtime
@@ -436,6 +578,8 @@ function main() {
   jvmCheck();
   answers();
   wiring();
+  watching();
+  commands();
   pendingFlow();
   gettingJbr();
   smoke();

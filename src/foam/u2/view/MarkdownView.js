@@ -65,6 +65,13 @@ foam.CLASS({
     << .mdHeader:not(:first-child) {
       margin-top: 2rem;
     }
+    /* A quote holds blocks just as the page does. Without the page's gap,
+       two paragraphs in one quote run together and read as one. */
+    << blockquote {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
     << hr {
       color: $borderDefault;
       margin: 1rem 0 0 0;

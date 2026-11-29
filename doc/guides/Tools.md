@@ -64,6 +64,8 @@ Every key is also a command, so an agent or a script with no terminal can drive 
 
 Commands reach the loop through files in `build/swap/ask/` (no network port). A watch killed with `-9` leaves no loop: `--swap` then builds and swaps by itself, and says so. Guide: [Build](Build.md), `--watch`.
 
+`--watch` assumes plain http on the `-W` port; it is not tested over https. `hotRestart` (and `R`) checks that the server is back with plain http on that port, so a server with `enableHttps` makes it wait 3 minutes and then report a timeout.
+
 **Debugging.** Chrome DevTools for the browser side, and a Java debugger on port 8000 for the server. Guide: [Debugging](Debugging.md). To count how many instances of a class were created, or which classes were used at all, see [DebuggingCountAndUsed](DebuggingCountAndUsed.md).
 
 ```bash

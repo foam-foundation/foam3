@@ -62,8 +62,15 @@ foam.CLASS({
       margin: 0;
       text-wrap: auto;
     }
-    << .mdHeader:not(:first-child) {
-      margin-top: 2rem;
+    /* An unstyled code span in a sentence, such as "set flags to web", showed
+       larger than the words around it and with nothing to mark it as code.
+       A smaller size on the code-block grey sets it apart without crowding
+       the line. The class keeps this off the code inside a code block. */
+    <<inlineCode {
+      background: $backgroundTertiary;
+      border-radius: 6px;
+      font-size: 85%;
+      padding: 0.2em 0.4em;
     }
     /* A quote holds blocks just as the page does. Without the page's gap,
        two paragraphs in one quote run together and read as one. */
@@ -632,7 +639,8 @@ foam.CLASS({
         },
 
         function inlineCode(v) {
-          return function() { this.start('code').add(v); };
+          let self = this;
+          return function() { this.start('code').addClass(self.myClass('inlineCode')).add(v); };
         },
 
         function htmlText(v) {

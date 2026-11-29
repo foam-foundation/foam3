@@ -58,6 +58,8 @@ foam.CLASS({
       x.test(qa(v, 'ol li').length == 2, 'ordered list renders');
       x.test(q(v, 'td strong'), 'table body cells take inline markdown');
       x.test(q(v, 'pre code') && q(v, 'pre code').innerText.indexOf('let a = 1;') != -1, 'code block renders');
+      // The inline-code style (small, grey background) must not reach the code inside a block.
+      x.test(q(v, '.mdParagraph code.foam-u2-view-MarkdownView-inlineCode') && ! q(v, 'pre code.foam-u2-view-MarkdownView-inlineCode'), 'only inline code takes the inlineCode class');
       x.test(q(v, 'hr'), 'horizontal rule renders');
       x.test(q(v, 'img[src="images/a.png"]'), 'block image renders');
       x.test(text(v).indexOf('**') == -1 && text(v).indexOf('](') == -1, 'no markdown syntax shows as text');

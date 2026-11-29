@@ -42,7 +42,7 @@ foam.CLASS({
     }
 
     <<title {
-      font-weight: 600;
+      font-weight: $font-medium;
       margin-bottom: 4px;
     }
 

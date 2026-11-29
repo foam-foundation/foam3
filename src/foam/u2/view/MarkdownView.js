@@ -41,6 +41,11 @@ foam.CLASS({
 
   exports: [ 'markdownContext' ],
 
+  requires: [
+    'foam.u2.markdown.Hint',
+    'foam.u2.markdown.HintCategory'
+  ],
+
   imports: [
     'document',
     'window'
@@ -120,6 +125,7 @@ foam.CLASS({
             sym('codeBlock'),
             sym('heading'),
             sym('horizontalRule'),
+            sym('alert'),
             sym('blockquote'),
             sym('table'),
             sym('unorderedList'),
@@ -220,8 +226,31 @@ foam.CLASS({
             repeat('_', null, 3)
           ),
 
+          // A GitHub alert is a quote whose first line is only a marker such as
+          // "> [!WARNING]". It renders as a <hint> of the matching category,
+          // titled as GitHub titles it ("Warning"), so a .md file shows the
+          // same callout on GitHub and in the app. NOTE and TIP have no
+          // category of their own and borrow HINT and SUCCESS; CAUTION is
+          // DANGER. Any other first line leaves a plain quote.
+          alert: seq(
+            '>',
+            optional(' '),
+            alt(
+              litIC('[!NOTE]',      [ 'HINT',      'Note' ]),
+              litIC('[!TIP]',       [ 'SUCCESS',   'Tip' ]),
+              litIC('[!IMPORTANT]', [ 'IMPORTANT', 'Important' ]),
+              litIC('[!WARNING]',   [ 'WARNING',   'Warning' ]),
+              litIC('[!CAUTION]',   [ 'DANGER',    'Caution' ])
+            ),
+            repeat(' '),
+            '\n',
+            sym('quoteLines')
+          ),
+
+          blockquote: sym('quoteLines'),
+
           // A bare ">" line is the blank line between two paragraphs of one quote.
-          blockquote: repeat(seq1(2,
+          quoteLines: repeat(seq1(2,
             '>',
             optional(' '),
             str(repeat(notChars('\n'))),
@@ -515,6 +544,15 @@ foam.CLASS({
 
         function horizontalRule(v) {
           return function() { this.tag('hr'); };
+        },
+
+        function alert(v) {
+          let self     = this;
+          let category = this.HintCategory[v[2][0]], title = v[2][1];
+          let fs       = this.markdownGrammar.parseString(v[5].join('\n') + '\n') || [];
+          return function() {
+            this.start(self.Hint, { category: category, title: title }).call(function() { fs.forEach(f => this.call(f)); });
+          };
         },
 
         function blockquote(v) {

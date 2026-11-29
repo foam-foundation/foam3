@@ -131,6 +131,41 @@ foam.CLASS({
       x.test(q(v, 'blockquote') && q(v, 'blockquote').innerText.trim() == 'plain quote', 'a one-line quote still renders');
       v.remove();
 
+      // A GitHub alert ("> [!WARNING]") renders as a hint of the matching category.
+      for ( var [ marker, cls, title ] of [
+        [ 'NOTE', 'hint', 'Note' ], [ 'TIP', 'success', 'Tip' ], [ 'IMPORTANT', 'important', 'Important' ],
+        [ 'WARNING', 'warning', 'Warning' ], [ 'caution', 'danger', 'Caution' ]
+      ] ) {
+        v = await render('> [!' + marker + ']\n> Avoid **this**.\n');
+        var h = q(v, '.foam-u2-markdown-Hint');
+        var t = q(v, '.foam-u2-markdown-Hint-title');
+        x.test(h && h.classList.contains('foam-u2-markdown-Hint-' + cls), '[!' + marker + '] renders a ' + cls + ' hint');
+        x.test(t && t.innerText.trim() == title, '[!' + marker + '] is titled ' + title + ', got ' + JSON.stringify(t && t.innerText));
+        x.test(! q(v, 'blockquote') && text(v).indexOf('[!') == -1, '[!' + marker + '] shows no quote and no marker');
+        v.remove();
+      }
+
+      v = await render('> [!TIP]\n> See [the guide](Some Flow (DOC)).\n>\n> - one\n> - two\n');
+      x.test(q(v, '.foam-u2-markdown-Hint a') && qa(v, '.foam-u2-markdown-Hint li').length == 2, 'an alert holds a link and a list');
+      v.remove();
+
+      // A hint with no title shows only its text; title="..." adds the line.
+      v = await render('<hint category="warning">\nRead this.\n</hint>\n');
+      x.test(text(v).trim() == 'Read this.', 'a hint with no title shows no title, got ' + JSON.stringify(text(v)));
+      v.remove();
+
+      v = await render('<hint category="warning" title="Heads up">\nRead this.\n</hint>\n');
+      // The tag's attributes are set after the hint renders, so the title text lands a tick later.
+      await new Promise(r => setTimeout(r, 50));
+      t = q(v, '.foam-u2-markdown-Hint-title');
+      x.test(t && t.innerText.trim() == 'Heads up', 'title="Heads up" shows as the title');
+      x.test(! v.el_().querySelector('.foam-u2-markdown-Hint').hasAttribute('title'), 'the title is no DOM attribute, so no hover tooltip');
+      v.remove();
+
+      v = await render('> [!FOO]\n> text\n');
+      x.test(q(v, 'blockquote') && ! q(v, '.foam-u2-markdown-Hint'), 'an unknown marker stays a quote');
+      v.remove();
+
       // Header cells take inline markdown like body cells.
       v = await render('| **Type** | Plain | |\n|---|---|---|\n| a | b | c |\n');
       var ths = qa(v, 'th');
@@ -148,6 +183,8 @@ foam.CLASS({
 
       // <tabs>: one button per <tab label>, the first shown, markdown inside.
       v = await render('<tabs>\n<tab label="One">\nFirst **tab**.\n</tab>\n\n<tab label="Two">\nSecond tab.\n</tab>\n</tabs>\n');
+      // Each label is set by the tag's attributes after the tab renders, so it lands a tick later.
+      await new Promise(r => setTimeout(r, 50));
       var tabs = find(v, e => self.Tabs.isInstance(e));
       x.test(tabs, '<tabs> renders a Tabs view');
       var buttons = tabs ? [...tabs.el_().querySelectorAll('.foam-u2-Tabs-tab')] : [];

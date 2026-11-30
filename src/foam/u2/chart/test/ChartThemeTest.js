@@ -46,12 +46,12 @@ foam.CLASS({
         'Theme: Classic bars are square and the chart writes no gradient');
       this.unmount(chart);
 
-      // Mono takes its colours from the primary shades, dark and light in turn.
+      // Mono takes its colours from the primary shades, mid then light.
       chart = this.BarChart.create({ labels: [ 'A', 'B' ], datasets: data, chartTheme: 'MONO' }, x);
       el    = await this.mount(chart);
       f     = this.fills(el, chart);
-      x.test(f[0] === this.token(chart, '$primary600') && f[1] === this.token(chart, '$primary300'),
-        'Theme: Mono colours are $primary600 then $primary300. Got ' + f.join());
+      x.test(f[0] === this.token(chart, '$primary400') && f[1] === this.token(chart, '$primary200'),
+        'Theme: Mono colours are $primary400 then $primary200. Got ' + f.join());
       x.test(this.num(this.all(el, chart, 'bar')[0], 'rx') === 2, 'Theme: Mono rounds a bar by 2 px');
       this.unmount(chart);
 

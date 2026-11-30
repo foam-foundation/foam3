@@ -77,7 +77,9 @@ foam.ENUM({
     {
       name: 'PASTEL',
       label: 'Pastel',
-      colors: [ '$primary100', '$orange200', '$green200', '$purple200', '$red200', '$yellow300', '$grey300' ],
+      // The 200 shades: an app whose primary100 is near white would draw a bar
+      // that barely shows.
+      colors: [ '$primary200', '$orange200', '$green200', '$purple200', '$red200', '$yellow300', '$grey300' ],
       barRadiusPx: 4,
       areaOpacity: 0.4,
       lineDefaults: { tension: 0.4, borderWidth: 1.5, pointRadius: 0 }
@@ -85,8 +87,9 @@ foam.ENUM({
     {
       name: 'MONO',
       label: 'Mono',
-      // Dark and light shades take turns, so two neighbouring series never look alike.
-      colors: [ '$primary600', '$primary300', '$primary500', '$primary200', '$primary400', '$primary100' ],
+      // Mid, light and dark shades take turns, so two neighbouring series never
+      // look alike; 500 and 600 can both be near black, so they sit apart.
+      colors: [ '$primary400', '$primary200', '$primary600', '$primary300', '$primary500', '$primary100' ],
       barRadiusPx: 2,
       areaOpacity: 0.2,
       lineDefaults: { pointRadius: 2 }

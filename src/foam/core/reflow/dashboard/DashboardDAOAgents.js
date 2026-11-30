@@ -159,11 +159,19 @@ foam.CLASS({
   properties: [
     {
       class: 'Enum',
-      of: 'foam.u2.chart.ChartTheme',
-      name: 'chartTheme',
-      label: 'Theme',
+      of: 'foam.u2.chart.ChartStyle',
+      name: 'chartStyle',
+      label: 'Style',
       value: 'CLASSIC',
-      help: 'Colors and drawing style. Colors picked in the Colors section win over the theme.'
+      help: 'How the chart draws: bar corners, gradients, line curves, dots and area shading.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartPalette',
+      name: 'chartPalette',
+      label: 'Palette',
+      value: 'CLASSIC',
+      help: 'Default colors for the series. Colors added under Chart Colors win over the palette.'
     },
     {
       class: 'Enum',
@@ -804,7 +812,7 @@ foam.CLASS({
           ? this.DashboardMultiLineSink.create({}, this)
           : this.singleLineSink_ || this.DashboardLineSink.create({}, this);
         if ( wantMulti ) this.singleLineSink_ = old;
-        [ 'chartTheme', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
+        [ 'chartStyle', 'chartPalette', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
           'showPoints', 'pointRadius', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
           'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum',
           'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale',

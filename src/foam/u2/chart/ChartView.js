@@ -21,9 +21,10 @@ foam.CLASS({
     written as SVG attributes. Text, grid and axis colours come from CSS
     tokens, so they follow a light or dark theme switch.
 
-    chartTheme (a ChartTheme) picks the default colours and the drawing style.
-    A chart type reads it through defaultColor, fillFor, startBar and styled,
-    so a new theme needs no change in any chart.
+    chartPalette (a ChartPalette) picks the default colours and chartStyle (a
+    ChartStyle) the drawing style, each on its own. A chart type reads them
+    through defaultColor, fillFor, startBar and styled, so a new palette or
+    style needs no change in any chart.
   `,
 
   requires: [
@@ -159,10 +160,17 @@ foam.CLASS({
     },
     {
       class: 'Enum',
-      of: 'foam.u2.chart.ChartTheme',
-      name: 'chartTheme',
+      of: 'foam.u2.chart.ChartPalette',
+      name: 'chartPalette',
       value: 'CLASSIC',
-      documentation: 'The default colours and the drawing style. Not named theme, which views import as the app theme.'
+      documentation: 'The colours a series takes when the caller sets none.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartStyle',
+      name: 'chartStyle',
+      value: 'CLASSIC',
+      documentation: 'How bars, lines and areas draw: corners, gradients, line curves, dots and area shading.'
     },
     { class: 'Boolean', name: 'showTooltips', value: true },
     {
@@ -266,7 +274,7 @@ foam.CLASS({
 
     function seriesColor(i, opt_index) {
       // A dataset's colour: its backgroundColor, a per-value array of them
-      // (opt_index picks one), or a default from the theme.
+      // (opt_index picks one), or a default from the palette.
       var ds = this.datasets[i] || this.Dataset.create();
       var c  = ds.borderColor || ds.backgroundColor;
       if ( Array.isArray(ds.backgroundColor) && ds.backgroundColor.length ) {
@@ -277,7 +285,7 @@ foam.CLASS({
 
     function valueColor(j) {
       // A chart with one colour per value (a pie slice, a funnel step) colours
-      // value j from the first dataset's colours in turn, then from the theme:
+      // value j from the first dataset's colours in turn, then from the palette:
       // three colours and five slices give colours 0, 1, 2, 0, 1.
       var bg = this.datasets[0] && this.datasets[0].backgroundColor;
       if ( Array.isArray(bg) && bg.length ) return bg[j % bg.length];
@@ -285,12 +293,12 @@ foam.CLASS({
     },
 
     function defaultColor(i) {
-      var colors = this.chartTheme.colors;
+      var colors = this.chartPalette.colors;
       return foam.CSS.returnTokenValue(colors[i % colors.length], this.cls_, this.__subContext__);
     },
 
     function fillFor(parent, color, opt_horizontal, opt_negative) {
-      // The fill of a bar or an area in color. With a gradient theme it is a
+      // The fill of a bar or an area in color. With a gradient style it is a
       // url(#id) to a gradient that fades from color at the tip toward the
       // base: top to bottom for an upright bar, right to left for a
       // horizontal one, and the other way for a bar below zero, whose tip is
@@ -298,7 +306,7 @@ foam.CLASS({
       // written into a <defs> in parent. The id carries the chart's $UID: two
       // charts on a page each get their own, otherwise the second would
       // paint with the first one's gradient.
-      if ( ! this.chartTheme.gradient ) return color;
+      if ( ! this.chartStyle.gradient ) return color;
       var key = color + ( opt_horizontal ? '|h' : '|v' ) + ( opt_negative ? '-' : '+' );
       if ( ! this.gradients_ ) {
         var defs = parent.start('defs');
@@ -328,7 +336,7 @@ foam.CLASS({
     function startBar(parent, r, color, opt) {
       // Starts a bar at r ({ x, y, width, height }) in color inside parent
       // and returns it, so the caller adds its class and ends it. Under a
-      // theme with rounded bars only the tip is rounded: a bar standing on
+      // style with rounded bars only the tip is rounded: a bar standing on
       // the axis keeps square feet. A floating bar, which has no base, rounds
       // both ends, and a segment of a stack stays square so its neighbours
       // meet without gaps. The radius never passes half the bar, so a 3-pixel
@@ -337,7 +345,7 @@ foam.CLASS({
       // bottom or the left) and floating, each false if left out.
       opt = opt || {};
       var fill   = this.fillFor(parent, color, opt.horizontal, opt.negative);
-      var radius = opt.stacked ? 0 : Math.min(this.chartTheme.barRadiusPx, r.width / 2, r.height / 2);
+      var radius = opt.stacked ? 0 : Math.min(this.chartStyle.barRadiusPx, r.width / 2, r.height / 2);
       if ( ! ( radius > 0 ) ) return parent.start('rect').attrs(Object.assign({ fill: fill }, r));
       // Which corners round, clockwise from the top left.
       var corners = opt.floating ? [ 1, 1, 1, 1 ] :
@@ -362,11 +370,11 @@ foam.CLASS({
     },
 
     function styled(ds) {
-      // ds with the theme's lineDefaults for each option its caller left
-      // unset. A caller's tension: 0 stays straight under a smooth theme. ds
-      // itself comes back when the theme changes nothing, otherwise a shallow
+      // ds with the style's lineDefaults for each option its caller left
+      // unset. A caller's tension: 0 stays straight under a smooth style. ds
+      // itself comes back when the style changes nothing, otherwise a shallow
       // copy, which shares the data array: this runs on every redraw.
-      var defaults = this.chartTheme.lineDefaults, out = ds;
+      var defaults = this.chartStyle.lineDefaults, out = ds;
       for ( var key in defaults ) {
         if ( ! ds.cls_.getAxiomByName(key) || ds.hasOwnProperty(key) ) continue;
         if ( out === ds ) out = ds.shallowClone();

@@ -22,8 +22,12 @@ foam.CLASS({
   javaImports: [
     'foam.dao.DAO',
     'foam.core.boot.CSpec',
+    'foam.core.logger.Logger',
+    'foam.core.logger.Loggers',
+    'foam.lang.FObject',
     'java.io.ByteArrayInputStream',
     'java.io.ByteArrayOutputStream',
+    'java.util.Base64',
     'java.util.zip.GZIPInputStream',
     'foam.lib.json.JSONParser',
     'foam.lib.json.ExprParser',
@@ -176,31 +180,24 @@ foam.CLASS({
         context of the user who submitted the batch, because a row's class can be one built at
         runtime that only that context can resolve; no Java class has its name. It runs from
         execute(), never from a factory on data: the jobDAO freezes a copy of every Job it stores,
-        freezing runs every factory, and that copy has no context, so such a batch failed with
-        "Failed to parse decompressed JSON" before the Job was even stored.`,
+        freezing runs every factory, and that copy has no context.`,
       args: 'X x',
       javaCode: `
-        foam.core.logger.Logger logger = foam.core.logger.Loggers.logger(x, this);
+        Logger logger = Loggers.logger(x, this);
         try {
-          byte[] compressedData = java.util.Base64.getDecoder().decode(getCompressed());
-
-          java.io.ByteArrayInputStream  bais = new java.io.ByteArrayInputStream(compressedData);
-          java.util.zip.GZIPInputStream gzis = new java.util.zip.GZIPInputStream(bais);
-          java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-
-          byte[] buffer = new byte[1024];
-          int len;
-          while ( (len = gzis.read(buffer)) != -1 ) {
-            baos.write(buffer, 0, len);
+          ByteArrayOutputStream baos = new ByteArrayOutputStream();
+          try ( GZIPInputStream gzis = new GZIPInputStream(
+                  new ByteArrayInputStream(Base64.getDecoder().decode(getCompressed()))) ) {
+            byte[] buffer = new byte[1024];
+            int len;
+            while ( (len = gzis.read(buffer)) != -1 ) {
+              baos.write(buffer, 0, len);
+            }
           }
-
-          gzis.close();
-          bais.close();
-          baos.close();
 
           String decompressedJson = new String(baos.toByteArray(), "UTF-8");
 
-          foam.lib.json.JSONParser parser = new foam.lib.json.JSONParser();
+          JSONParser parser = new JSONParser();
           parser.setX(x);
 
           // Parse the JSON - returns null on error (doesn't throw by default)
@@ -217,17 +214,17 @@ foam.CLASS({
             throw new RuntimeException("Failed to parse decompressed JSON: " + message);
           }
 
-          foam.lang.FObject[] fObjectArray = new foam.lang.FObject[arrayResult.length];
-          for ( int i = 0; i < arrayResult.length; i++ ) {
-            if ( arrayResult[i] instanceof foam.lang.FObject ) {
-              fObjectArray[i] = (foam.lang.FObject) arrayResult[i];
+          FObject[] fObjectArray = new FObject[arrayResult.length];
+          for ( int i = 0 ; i < arrayResult.length ; i++ ) {
+            if ( arrayResult[i] instanceof FObject ) {
+              fObjectArray[i] = (FObject) arrayResult[i];
             } else {
-              logger.warning("UploadAgent", "Array element is not FObject", "index", i,
+              logger.warning("Array element is not FObject", "index", i,
                 "type", arrayResult[i] != null ? arrayResult[i].getClass().getName() : "null");
             }
           }
           return fObjectArray;
-        } catch ( Exception e ) {
+        } catch (Exception e) {
           throw new RuntimeException("UploadAgent exception: " + e.getMessage(), e);
         }
       `

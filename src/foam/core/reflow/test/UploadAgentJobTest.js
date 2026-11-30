@@ -23,18 +23,14 @@ foam.CLASS({
     'foam.dao.DAO',
     'foam.lang.FObject',
     'foam.lang.X',
-    'foam.lib.formatter.JSONFObjectFormatter',
     'foam.mlang.sink.Count',
-    'java.io.ByteArrayOutputStream',
-    'java.util.Base64',
     'java.util.UUID',
-    'java.util.zip.GZIPOutputStream',
     'static foam.mlang.MLang.COUNT'
   ],
 
   constants: [
-    { name: 'AWAIT_TIMEOUT', type: 'Long',   value: 30000 },
-    { name: 'UPLOAD_DAO',       type: 'String', value: 'uploadJobTestDAO' },
+    { name: 'AWAIT_TIMEOUT',        type: 'Long',   value: 30000 },
+    { name: 'UPLOAD_DAO',           type: 'String', value: 'uploadJobTestDAO' },
     { name: 'SUBMITTER_ONLY_CLASS', type: 'String', value: 'foam.core.reflow.test.SubmitterOnlyRow' }
   ],
 
@@ -120,7 +116,7 @@ foam.CLASS({
             return super.getClassInfo(clsName, cx);
           }
         });
-        String json = json(x, 2, "submitter").replace(
+        String json = BrowserUploadBatch.json(x, new FObject[] { row("submitter-0"), row("submitter-1") }).replace(
           "\\"" + UploadTestRow.getOwnClassInfo().getId() + "\\"", "\\"" + SUBMITTER_ONLY_CLASS + "\\"");
         test(json.contains(SUBMITTER_ONLY_CLASS), "the batch names its rows' class SUBMITTER_ONLY_CLASS");
 
@@ -128,7 +124,7 @@ foam.CLASS({
         Job    done    = null;
         String failure = "";
         try {
-          done = submitAndWait(sx, agentFor(UPLOAD_DAO, json));
+          done = submitAndWait(sx, BrowserUploadBatch.agent(UPLOAD_DAO, json));
         } catch ( RuntimeException e ) {
           failure = e.getMessage();
         }
@@ -218,43 +214,9 @@ foam.CLASS({
       type: 'foam.core.reflow.UploadAgent',
       args: 'X x, String key, int n, String tag',
       javaCode: `
-        return agentFor(key, json(x, n, tag));
-      `
-    },
-    {
-      name: 'json',
-      documentation: 'n rows as the JSON array a browser compresses.',
-      type: 'String',
-      args: 'X x, int n, String tag',
-      javaCode: `
-        StringBuilder json = new StringBuilder("[");
-        for ( int i = 0 ; i < n ; i++ ) {
-          JSONFObjectFormatter f = new JSONFObjectFormatter(x);
-          f.output(row(tag + "-" + i));
-          if ( i > 0 ) json.append(',');
-          json.append(f.builder());
-        }
-        return json.append(']').toString();
-      `
-    },
-    {
-      name: 'agentFor',
-      documentation: 'A batch carrying this JSON array of rows in the compressed property.',
-      type: 'foam.core.reflow.UploadAgent',
-      args: 'String key, String json',
-      javaCode: `
-        try {
-          ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-          try ( GZIPOutputStream gz = new GZIPOutputStream(bytes) ) {
-            gz.write(json.getBytes("UTF-8"));
-          }
-          foam.core.reflow.UploadAgent agent = new foam.core.reflow.UploadAgent();
-          agent.setDaoKey(key);
-          agent.setCompressed(Base64.getEncoder().encodeToString(bytes.toByteArray()));
-          return agent;
-        } catch ( java.io.IOException e ) {
-          throw new RuntimeException(e);
-        }
+        FObject[] rows = new FObject[n];
+        for ( int i = 0 ; i < n ; i++ ) rows[i] = row(tag + "-" + i);
+        return BrowserUploadBatch.agent(x, key, rows);
       `
     },
     {

@@ -18,7 +18,9 @@ foam.CLASS({
 
     Each LineDataset sets how its line is drawn: borderColor for the line,
     backgroundColor for the area when fill is on, then borderWidth,
-    tension, stepped, pointRadius and pointHoverRadius.
+    tension, stepped, pointRadius, pointHoverRadius, and the dots' shape
+    (pointStyle), when they show (pointDisplay) and hollowPoints. An option
+    the dataset leaves unset comes from the chart's look properties.
 
     With stacked on, the lines stack: each visible line is drawn on top of
     the ones below it as a filled band, so the top edge is their total. A line
@@ -27,7 +29,8 @@ foam.CLASS({
     each line's own value. Stack values that are not negative.
 
     Moving the pointer over the plot marks the nearest x with a dashed guide
-    and shows every visible line's value there in one tooltip.
+    and shows the visible lines' values there in one tooltip: every line, or
+    only the one nearest the pointer, as tooltipMode says.
   `,
 
   requires: [
@@ -224,6 +227,7 @@ foam.CLASS({
             if ( ! px.length ) return;
             var color = self.seriesColor(s.i);
             var ds    = self.styled(s.ds);
+            var dotR  = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).dot;
             this.start('g').addClass(self.myClass('series'))
               .callIf(ds.fill || self.stacked, function() {
                 // A stacked band stays solid whatever the style, so the band
@@ -237,17 +241,15 @@ foam.CLASS({
                   .attrs({
                     d: self.path_(px, ds, a).lineTo(px[px.length - 1].x, base).lineTo(px[0].x, base).close(),
                     fill: self.stacked ? fill : self.fillFor(this, fill, false, below),
-                    'fill-opacity': self.chartStyle.areaOpacity
+                    'fill-opacity': self.areaOpacity
                   })
                 .end();
               })
               .start('path').addClass(self.myClass('line'))
                 .attrs({ d: self.path_(px, ds, a), stroke: color, 'stroke-width': ds.borderWidth })
               .end()
-              .callIf(ds.pointRadius > 0, function() {
-                this.forEach(px, function(p) {
-                  this.start('circle').attrs({ cx: p.x, cy: p.y, r: ds.pointRadius, fill: color }).end();
-                });
+              .callIf(dotR > 0, function() {
+                this.forEach(px, function(p) { self.drawPoint(this, p.x, p.y, dotR, color, ds).end(); });
               })
             .end();
           })
@@ -286,19 +288,22 @@ foam.CLASS({
               return Math.abs(xScale.map(s) - mx) < Math.abs(xScale.map(best) - mx) ? s : best;
             }, stops[0]);
             var gx = xScale.map(v);
-            var rows = [], values = [];
+            var rows = [], values = [], hits = [];
             marker.removeAllChildren();
             marker.start('line').addClass(self.myClass('guide')).attrs({ x1: gx, x2: gx, y1: a.top, y2: a.top + a.height }).end();
             sets.forEach(function(s) {
               var j = s.pts.findIndex(function(p, k) { return p.y != null && self.xOf_(p, k) === v; });
               if ( j < 0 ) return;
-              var y     = Number(s.pts[j].y);
-              var own   = s.pts[j].own !== undefined ? s.pts[j].own : y;
-              var color = self.seriesColor(s.i);
-              var r     = s.ds.pointHoverRadius;
-              if ( r > 0 ) marker.start('circle').attrs({ cx: gx, cy: yScale.map(y), r: r, fill: color }).end();
-              rows.push({ color: color, label: s.ds.label || '', value: self.formatValue(own) });
-              values.push(own);
+              var y = Number(s.pts[j].y);
+              hits.push({ s: s, py: yScale.map(y), own: s.pts[j].own !== undefined ? s.pts[j].own : y });
+            });
+            self.tooltipMode.pick(hits, evt.clientY - box.top).forEach(function(h) {
+              var color = self.seriesColor(h.s.i);
+              var ds    = self.styled(h.s.ds);
+              var r     = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).hover;
+              if ( r > 0 ) self.drawPoint(marker, gx, h.py, r, color, ds).end();
+              rows.push({ color: color, label: h.s.ds.label || '', value: self.formatValue(h.own) });
+              values.push(h.own);
             });
             var title = xLabel(v, true);
             self.showTooltip(evt, title, rows, self.showTooltipSum && rows.length > 1 ? self.sumLine(values) : undefined);

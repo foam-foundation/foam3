@@ -173,6 +173,27 @@ foam.CLASS({
       value: 'CLASSIC',
       help: 'Default colors for the series. Colors added under Chart Colors win over the palette.'
     },
+    // Bar Corner Radius and Gradient Fill follow the Style until the user
+    // changes them, so a chart can take Vivid and still turn its gradient
+    // off. Only a sink whose chart draws bars or areas lists them.
+    {
+      class: 'Int',
+      name: 'barRadiusPx',
+      label: 'Bar Corner Radius',
+      expression: function(chartStyle) {
+        return chartStyle.lookValue('barRadiusPx', this.ChartView.LOOK_DEFAULTS.barRadiusPx);
+      },
+      help: 'Rounds the tip of each bar, in pixels; 0 keeps square corners.'
+    },
+    {
+      class: 'Boolean',
+      name: 'gradient',
+      label: 'Gradient Fill',
+      expression: function(chartStyle) {
+        return chartStyle.lookValue('gradient', this.ChartView.LOOK_DEFAULTS.gradient);
+      },
+      help: 'Bars and areas fade toward their base instead of one flat color.'
+    },
     {
       class: 'Enum',
       of: 'foam.core.reflow.dashboard.MetricAlignment',
@@ -813,7 +834,8 @@ foam.CLASS({
           : this.singleLineSink_ || this.DashboardLineSink.create({}, this);
         if ( wantMulti ) this.singleLineSink_ = old;
         [ 'chartStyle', 'chartPalette', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
-          'showPoints', 'pointRadius', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
+          'showPoints', 'pointRadius', 'pointDisplay', 'pointStyle', 'hollowPoints', 'pointBorderWidth',
+          'lineWidth', 'areaOpacity', 'gradient', 'tooltipMode', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
           'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum',
           'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale',
           'xDateAxisMinScale', 'xDateAxisMaxScale', 'toggleCustomYScale', 'yAxisMinScale',

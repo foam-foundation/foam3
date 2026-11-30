@@ -9,6 +9,7 @@ foam.POM({
   files: [
     { name: 'ChartScaleTest', flags: 'js|java' },
     { name: 'ChartViewTest',  flags: 'js|java' },
-    { name: 'ChartPaletteStyleTest', flags: 'js|java' }
+    { name: 'ChartPaletteStyleTest', flags: 'js|java' },
+    { name: 'ChartLookTest',  flags: 'js|java' }
   ]
 });

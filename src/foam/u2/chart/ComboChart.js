@@ -14,7 +14,7 @@ foam.CLASS({
     as bars on the left axis and the average load time as a line with dots on
     the right axis, say. labels name the categories. The first of datasets
     holds the bar values (one per label), the second the line values; a
-    LineDataset's tension, borderWidth and pointRadius shape the line.
+    LineDataset's tension, borderWidth and dot options shape the line.
 
     Each axis has its own scale and title: yAxisLabel for the bars on the
     left, lineAxisLabel for the line on the right. The legend lists the two
@@ -216,14 +216,13 @@ foam.CLASS({
       var self  = this;
       var color = this.seriesColor(this.LINE);
       ds = this.styled(ds);
+      var dotR = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).dot;
       svg.start('g').addClass(this.myClass('series'))
         .start('path').addClass(this.myClass('line'))
           .attrs({ d: this.path_(px, ds, a), stroke: color, 'stroke-width': ds.borderWidth })
         .end()
-        .callIf(ds.pointRadius > 0, function() {
-          this.forEach(px, function(p) {
-            this.start('circle').addClass(self.myClass('dot')).attrs({ cx: p.x, cy: p.y, r: ds.pointRadius, fill: color }).end();
-          });
+        .callIf(dotR > 0, function() {
+          this.forEach(px, function(p) { self.drawPoint(this, p.x, p.y, dotR, color, ds).addClass(self.myClass('dot')).end(); });
         })
       .end();
     },

@@ -9,47 +9,39 @@ foam.ENUM({
   name: 'ChartStyle',
 
   documentation: `
-    How a chart draws its bars, lines and areas: corners, gradients, line
-    curves, dots and area shading. CLASSIC is the look every chart had before
-    styles, so a chart or a saved flow that never picks one draws as it always
+    A preset for how a chart draws its bars, lines and areas. A style only
+    gives starting values for the chart's look properties (ChartView
+    barRadiusPx, gradient, areaOpacity, lineWidth, lineTension, pointRadius,
+    pointStyle, pointDisplay and hollowPoints); a value set on the chart, or
+    in a dashboard chart's form, wins over the style. CLASSIC sets nothing,
+    so a chart or a saved flow that never picks a style draws as it always
     did. The colours are the chart's ChartPalette, chosen separately, so any
     style goes with any palette.
 
-    A line option set on the dataset beats the style: lineDefaults fill in
-    only what the caller left unset.
-
     Java knows the values only by name, because a dashboard sink stores the
-    choice; only the browser draws, so the look properties stay out of Java.
+    choice; only the browser draws, so the presets stay out of Java.
   `,
 
   properties: [
     {
-      class: 'Int',
-      name: 'barRadiusPx',
-      generateJava: false,
-      documentation: 'Corner radius of a bar\'s tip, in pixels; segments inside a stack stay square so they meet without gaps.'
-    },
-    {
-      class: 'Boolean',
-      name: 'gradient',
-      generateJava: false,
-      documentation: 'Fill bars and areas with their colour fading toward the base, instead of one flat colour.'
-    },
-    {
-      class: 'Float',
-      name: 'areaOpacity',
-      generateJava: false,
-      value: 0.25,
-      documentation: 'How solid the shaded area under a filled line is: 0.25 lets the grid show through.'
-    },
-    {
       class: 'Map',
-      name: 'lineDefaults',
+      name: 'defaults',
       generateJava: false,
       documentation: `
-        LineDataset values the style gives a line whose caller left them unset,
-        such as { tension: 0.4, pointRadius: 3 } for smooth lines with dots.
+        The starting value of each ChartView look property this style sets,
+        by property name, such as { lineTension: 0.4, pointRadius: 3 } for
+        smooth lines with dots. A property left out keeps its own default.
       `
+    },
+    {
+      class: 'Function',
+      name: 'lookValue',
+      generateJava: false,
+      documentation: 'lookValue(name, fallback): the value this style gives the look property name, or fallback when it gives none.',
+      value: function(name, fallback) {
+        var d = this.defaults;
+        return d && d.hasOwnProperty(name) ? d[name] : fallback;
+      }
     }
   ],
 
@@ -61,17 +53,12 @@ foam.ENUM({
     {
       name: 'VIVID',
       label: 'Vivid',
-      barRadiusPx: 4,
-      gradient: true,
-      areaOpacity: 0.35,
-      lineDefaults: { tension: 0.4, borderWidth: 2.5, pointRadius: 3 }
+      defaults: { barRadiusPx: 4, gradient: true, areaOpacity: 0.35, lineTension: 0.4, lineWidth: 2.5, pointRadius: 3 }
     },
     {
       name: 'SOFT',
       label: 'Soft',
-      barRadiusPx: 4,
-      areaOpacity: 0.4,
-      lineDefaults: { tension: 0.4, borderWidth: 1.5, pointRadius: 0 }
+      defaults: { barRadiusPx: 4, areaOpacity: 0.4, lineTension: 0.4, lineWidth: 1.5, pointRadius: 0 }
     },
     {
       name: 'BOLD',
@@ -79,8 +66,7 @@ foam.ENUM({
       // Heavy lines and large dots over a light area, for a chart read from
       // across a room or by someone who needs clearer marks. Classic already
       // draws 2 px lines with 3 px dots, so less would look the same.
-      areaOpacity: 0.15,
-      lineDefaults: { borderWidth: 3.5, pointRadius: 5 }
+      defaults: { areaOpacity: 0.15, lineWidth: 3.5, pointRadius: 5 }
     }
   ]
 });

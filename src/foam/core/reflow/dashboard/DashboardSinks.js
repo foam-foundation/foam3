@@ -85,7 +85,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors'] }
   ],
@@ -143,7 +143,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(chartStyle, chartPalette, groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount) {
 
@@ -223,6 +223,8 @@ foam.CLASS({
           animate:           animate,
           animationDuration: animationDuration,
           chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
           chartPalette:      chartPalette
         });
       }
@@ -270,7 +272,9 @@ foam.CLASS({
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
       properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['chartPalette', 'colors'] }
+      properties: ['chartPalette', 'colors'] },
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['barRadiusPx', 'gradient'] }
   ],
 
   css: `
@@ -469,7 +473,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors'] }
   ],
@@ -517,7 +521,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(chartStyle, chartPalette, cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount, onClickScript) {
 
@@ -652,6 +656,8 @@ foam.CLASS({
           animate:           animate,
           animationDuration: animationDuration,
           chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
           chartPalette:      chartPalette,
           onBarClick: typeof clickHandler !== 'function' ? null : function(di, i, evt) {
             try {
@@ -698,7 +704,10 @@ foam.CLASS({
 
   requires: [
     'foam.u2.chart.LineChart',
-    'foam.u2.chart.LineDataset'
+    'foam.u2.chart.LineDataset',
+    'foam.u2.chart.PointDisplay',
+    'foam.u2.chart.PointStyle',
+    'foam.u2.chart.TooltipMode'
   ],
 
   constants: [
@@ -724,28 +733,73 @@ foam.CLASS({
     { class: 'String', name: 'xAxisLabel', label: 'X-Axis Label' },
     { class: 'String', name: 'yAxisLabel', label: 'Y-Axis Label' },
     { class: 'Boolean', name: 'fill', label: 'Fill Area', value: false },
-    // Tension and Point Radius follow the Style until the user types a value:
-    // picking Vivid turns an untouched 0.1 into its smooth 0.4. The sink sets
-    // both on every dataset it draws, so ChartView.styled(), which fills in
-    // the style's lineDefaults on a plain chart, leaves them alone here. A new
-    // lineDefaults option that is also a field of this form needs the same
-    // expression.
-    { class: 'Double', name: 'tension', label: 'Line Tension',
+    // The look fields below follow the Style until the user changes them:
+    // picking Vivid turns an untouched Line Tension of 0.1 into its smooth
+    // 0.4, while a value the user typed stays. Each reads the style through
+    // chartStyle.lookValue, with the chart's own default (ChartView
+    // LOOK_DEFAULTS) when the style gives none.
+    { class: 'Float', name: 'areaOpacity', label: 'Area Opacity',
       expression: function(chartStyle) {
-        var d = chartStyle.lineDefaults;
-        return 'tension' in d ? d.tension : this.DEFAULT_TENSION;
+        return chartStyle.lookValue('areaOpacity', this.ChartView.LOOK_DEFAULTS.areaOpacity);
       },
+      visibility: function(fill) { return fill ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'How solid the shaded area is, from 0 (clear) to 1 (solid)' },
+    { class: 'Double', name: 'tension', label: 'Line Tension',
+      expression: function(chartStyle) { return chartStyle.lookValue('lineTension', this.DEFAULT_TENSION); },
       help: 'Bezier curve tension (0 = straight lines)' },
+    { class: 'Float', name: 'lineWidth', label: 'Line Width',
+      expression: function(chartStyle) {
+        return chartStyle.lookValue('lineWidth', this.ChartView.LOOK_DEFAULTS.lineWidth);
+      },
+      help: 'Line thickness in pixels' },
     { class: 'Boolean', name: 'stepped', label: 'Stepped Line', value: false },
-    { class: 'Boolean', name: 'showPoints', label: 'Show Points', value: true },
+    // Show Points was a yes/no field; Points replaced it, as it also offers
+    // dots only on hover. Saved flows still carry showPoints (the Network
+    // Fees line charts set it to false), so it stays, hidden, and a false
+    // there starts Points at Never.
+    { class: 'Boolean', name: 'showPoints', hidden: true, value: true },
+    { class: 'Enum', of: 'foam.u2.chart.PointDisplay', name: 'pointDisplay', label: 'Points',
+      expression: function(chartStyle, showPoints) {
+        if ( ! showPoints ) return this.PointDisplay.NEVER;
+        return this.PointDisplay[chartStyle.lookValue('pointDisplay', this.ChartView.LOOK_DEFAULTS.pointDisplay)];
+      },
+      help: 'When the dots on the line show: always, only on the point under the pointer, or never' },
+    { class: 'Enum', of: 'foam.u2.chart.PointStyle', name: 'pointStyle', label: 'Point Shape',
+      expression: function(chartStyle) {
+        return this.PointStyle[chartStyle.lookValue('pointStyle', this.ChartView.LOOK_DEFAULTS.pointStyle)];
+      },
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      } },
     { class: 'Int', name: 'pointRadius', label: 'Point Radius',
       expression: function(chartStyle) {
-        var d = chartStyle.lineDefaults;
-        return 'pointRadius' in d ? d.pointRadius : this.LineDataset.POINT_RADIUS.value;
+        return chartStyle.lookValue('pointRadius', this.ChartView.LOOK_DEFAULTS.pointRadius);
       },
-      visibility: function(showPoints) {
-        return showPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       } },
+    { class: 'Boolean', name: 'hollowPoints', label: 'Hollow Points',
+      expression: function(chartStyle) {
+        return chartStyle.lookValue('hollowPoints', this.ChartView.LOOK_DEFAULTS.hollowPoints);
+      },
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      },
+      help: 'Draw each dot as a ring in the line color' },
+    { class: 'Float', name: 'pointBorderWidth', label: 'Point Outline Width',
+      expression: function(chartStyle) {
+        return chartStyle.lookValue('pointBorderWidth', this.ChartView.LOOK_DEFAULTS.pointBorderWidth);
+      },
+      visibility: function(pointDisplay, hollowPoints) {
+        return pointDisplay !== this.PointDisplay.NEVER && hollowPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      },
+      help: 'Width of the ring of a hollow dot, in pixels' },
+    { class: 'Enum', of: 'foam.u2.chart.TooltipMode', name: 'tooltipMode', label: 'Tooltip Shows',
+      expression: function(chartStyle) {
+        return this.TooltipMode[chartStyle.lookValue('tooltipMode', this.ChartView.LOOK_DEFAULTS.tooltipMode)];
+      },
+      visibility: function(showTooltips) { return showTooltips ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'Every line at the hovered point, or only the line nearest the pointer' },
     { class: 'Boolean', name: 'showGridLines', label: 'Show Grid Lines', value: true },
     // Custom axis scaling. Each sink defines isTimeScale from its x-axis property.
     { class: 'Boolean', name: 'isTimeScale', hidden: true, transient: true },
@@ -867,7 +921,15 @@ foam.CLASS({
         animate:           animate,
         animationDuration: animationDuration,
         chartStyle:        this.chartStyle,
-        chartPalette:      this.chartPalette
+        chartPalette:      this.chartPalette,
+        gradient:          this.gradient,
+        areaOpacity:       this.areaOpacity,
+        lineWidth:         this.lineWidth,
+        pointDisplay:      this.pointDisplay,
+        pointStyle:        this.pointStyle,
+        hollowPoints:      this.hollowPoints,
+        pointBorderWidth:  this.pointBorderWidth,
+        tooltipMode:       this.tooltipMode
       });
     },
 
@@ -976,16 +1038,18 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['arg1', 'yFunc', 'aggregation', 'topN', 'includeOthers', 'sortOrder', 'othersLabel', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['fill', 'tension', 'stepped', 'showPoints', 'pointRadius', 'showGridLines', 'timeUnit'] },
+      properties: ['fill', 'areaOpacity', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['chartPalette', 'colors', 'borderColors'] }
+      properties: ['chartPalette', 'colors', 'borderColors'] },
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['barRadiusPx'] }
   ],
 
   properties: [
@@ -1040,7 +1104,8 @@ foam.CLASS({
     hidden: true,
     transient: true,
     expression: function(chartStyle, chartPalette, groups, arg1, arg2, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
-                        fill, tension, stepped, showPoints, pointRadius, showGridLines,
+                        fill, tension, stepped, pointDisplay, pointRadius, lineWidth, areaOpacity, gradient,
+                        pointStyle, hollowPoints, pointBorderWidth, tooltipMode, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
                         periodCount, toggleCustomXScale, toggleCustomYScale,
@@ -1120,8 +1185,8 @@ foam.CLASS({
         fill: fill,
         tension: tension,
         stepped: stepped,
-        pointRadius: showPoints ? pointRadius : 0,
-        pointHoverRadius: showPoints ? pointRadius + 2 : 0
+        pointRadius: pointRadius,
+        pointHoverRadius: pointRadius + 2
       };
 
       // Apply colors
@@ -1183,16 +1248,18 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['xFunc', 'yFunc', 'aggregation', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['stacked', 'fill', 'tension', 'stepped', 'showPoints', 'pointRadius', 'showGridLines', 'timeUnit'] },
+      properties: ['stacked', 'fill', 'areaOpacity', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['chartPalette', 'colors', 'borderColors'] }
+      properties: ['chartPalette', 'colors', 'borderColors'] },
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['barRadiusPx'] }
   ],
 
   constants: [
@@ -1239,7 +1306,8 @@ foam.CLASS({
     hidden: true,
     transient: true,
     expression: function(chartStyle, chartPalette, cols, rows, xFunc, yFunc, acc, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
-                        fill, tension, stepped, showPoints, pointRadius, showGridLines,
+                        fill, tension, stepped, pointDisplay, pointRadius, lineWidth, areaOpacity, gradient,
+                        pointStyle, hollowPoints, pointBorderWidth, tooltipMode, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
                         periodCount, toggleCustomXScale, toggleCustomYScale,
@@ -1332,8 +1400,8 @@ foam.CLASS({
           fill: fill,
           tension: tension,
           stepped: stepped,
-          pointRadius: showPoints ? pointRadius : 0,
-          pointHoverRadius: showPoints ? pointRadius + 2 : 0
+          pointRadius: pointRadius,
+          pointHoverRadius: pointRadius + 2
         };
 
         // Apply colors
@@ -1826,7 +1894,7 @@ foam.CLASS({
     // mixin's properties install after this class's own, so an override cannot
     // hide them; this section, never shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['chartStyle', 'chartPalette', 'showTooltips', 'showTooltipSum'] }
+      properties: ['chartStyle', 'chartPalette', 'showTooltips', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   constants: [
@@ -1965,7 +2033,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   messages: [
@@ -2193,7 +2261,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   properties: [
@@ -2341,7 +2409,7 @@ foam.CLASS({
     // install after this class's own, so an override cannot hide it; this
     // section, never shown, holds it instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['maintainAspectRatio'] }
+      properties: ['maintainAspectRatio', 'barRadiusPx', 'gradient'] }
   ],
 
   constants: [
@@ -2497,7 +2565,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   constants: [
@@ -2653,7 +2721,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   constants: [
@@ -2808,7 +2876,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Histogram Settings', order: 1, collapsable: true,
       properties: ['binCount', 'xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['chartPalette', 'colors'] },
     // The histogram has no alignment, aspect ratio or tooltip sum, but
@@ -2907,6 +2975,8 @@ foam.CLASS({
           animate:           this.animate,
           animationDuration: this.animationDuration,
           chartStyle:        this.chartStyle,
+          barRadiusPx:       this.barRadiusPx,
+          gradient:          this.gradient,
           chartPalette:      this.chartPalette,
           onBinClick: typeof click !== 'function' ? null : function(di, j, evt) {
             try {
@@ -2984,7 +3054,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors'] },
     // The waterfall has no alignment, aspect ratio or tooltip sum, but
@@ -3037,7 +3107,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(chartStyle, chartPalette, groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
@@ -3082,6 +3152,8 @@ foam.CLASS({
           animate:           animate,
           animationDuration: animationDuration,
           chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
           chartPalette:      chartPalette,
           onStepClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
@@ -3147,7 +3219,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   properties: [
@@ -3287,7 +3359,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   messages: [
@@ -3449,7 +3521,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   properties: [
@@ -3603,7 +3675,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   properties: [
@@ -3798,7 +3870,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: [ 'alignment', 'maintainAspectRatio', 'showTooltipSum' ] }
+      properties: [ 'alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient' ] }
   ],
 
   messages: [
@@ -3942,7 +4014,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   messages: [
@@ -4120,7 +4192,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
   ],
 
   constants: [
@@ -4266,7 +4338,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'lineAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors'] },
     // The two values have different units, so a tooltip sum means nothing;
@@ -4323,7 +4395,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(chartStyle, chartPalette, groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
                           xAxisLabel, yAxisLabel, lineAxisLabel, showLegend, legendPosition,
                           showTooltips, animate, animationDuration) {
         var self = this;
@@ -4382,6 +4454,8 @@ foam.CLASS({
           animate:           animate,
           animationDuration: animationDuration,
           chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
           chartPalette:      chartPalette,
           onCategoryClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
@@ -4449,7 +4523,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors'] },
     // The range bar has no alignment, aspect ratio or tooltip sum, but
@@ -4497,7 +4571,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(chartStyle, chartPalette, groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
                           showLegend, legendPosition, showTooltips, animate, animationDuration) {
         var self = this;
 
@@ -4567,6 +4641,8 @@ foam.CLASS({
           animate:           animate,
           animationDuration: animationDuration,
           chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
           chartPalette:      chartPalette,
           onBarClick: typeof click !== 'function' ? null : function(di, i, evt) {
             try {

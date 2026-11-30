@@ -587,7 +587,7 @@ foam.CLASS({
       var ds = chart.datasets[0];
       var ys = ds.data.map(function(p) { return p.y; }).join();
       x.test(ys === '40,60', 'Line: sums amount per month, 40 and 60. Got ' + ys);
-      x.test(ds.fill && ds.stepped && ds.pointRadius === 0, 'Line: Fill Area, Stepped Line and Show Points off reach the line');
+      x.test(ds.fill && ds.stepped && chart.pointDisplay === foam.u2.chart.PointDisplay.NEVER, 'Line: Fill Area, Stepped Line and Show Points off reach the line');
       x.test(chart.yMin === 0 && chart.yMax === 100, 'Line: a custom y scale sets the axis to 0..100. Got ' + chart.yMin + '..' + chart.yMax);
       x.test(chart.xAxisLabel === R.MONTH.label, 'Line: with no X-Axis Label the axis is titled with the field\'s label');
       x.test(ds.label === R.AMOUNT.label, 'Line: the series is named after the summed field. Got ' + ds.label);

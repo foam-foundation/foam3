@@ -39,6 +39,7 @@ Passing tests are not enough for a dashboard chart. A flow copies the sink and c
 | an old flow shape still loading | `DashboardAgentShimTest`, `DashboardAgentJsonTest`, `DashboardAgentBaselineTest` |
 | a chart field (Property, X Property) | `DashboardChartFieldTest` |
 | a palette or style: colours, corners, gradients, line options, the form's Style and Palette | `ChartPaletteStyleTest`, `DashboardChartPaletteStyleTest` |
+| a look property a chart or form sets: bar corners, gradient, area, line width, dots, tooltip mode | `ChartLookTest`, `DashboardChartLookTest` |
 
 ## A ChartViewTest case
 
@@ -51,7 +52,7 @@ Add an `async function testX(x)`, call it from `runTest`, and use the helpers al
 - `redraw(done)` waits after a legend click until `done()` is true, for up to a second: pass the check you are about to make, such as `function() { return this.all(el, chart, 'bar').length === 1; }.bind(this)`;
 - `unmount(view)` cleans up.
 
-A chart draws its `<svg>` only once its ResizeObserver reports a size (`ChartView.js:244`, the redraw depends on `size_`). In `DashboardChartRenderTest`, a check right after the sink's `addToE` finds no `<svg>`: poll for it, as `mount` does.
+A chart draws its `<svg>` only once its ResizeObserver reports a size (`ChartView.js:366`, the redraw depends on `size_`). In `DashboardChartRenderTest`, a check right after the sink's `addToE` finds no `<svg>`: poll for it, as `mount` does.
 
 Assert what a user would see:
 - the count of marks;

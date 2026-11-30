@@ -57,6 +57,7 @@ foam.CLASS({
         testConcurrentCreatesRunOnce(jobDAO, "");
         testRemovedRunningJobRunsOnce(jobDAO);
         testResentPutOnSuspendedJob(jobDAO);
+        testDirectRunIsNotStored(x, jobDAO);
 
         // Run-once is the submit rule's own requiresLock, not a side effect of another rule's.
         DAO  ruleDAO = (DAO) x.get("localRuleDAO");
@@ -481,6 +482,29 @@ foam.CLASS({
           if ( runs == null || runs.get() != 1 ) wrong++;
         }
         expect(wrong, 0, "8 puts of one new id at the same moment run the Job once, in every round" + when);
+      `
+    },
+    {
+      name: 'testDirectRunIsNotStored',
+      documentation: `A Job can also run without the jobDAO, as a DAO command does
+        (dao.cmd(job)). It has no id, so its progress reports must not put it in the jobDAO:
+        that put would be a SCHEDULED create, and the submit rule would run it a second time.`,
+      args: 'X x, foam.dao.DAO jobDAO',
+      javaCode: `
+        String tag = "direct-" + UUID.randomUUID();
+        CountingJob job = new CountingJob();
+        job.setTag(tag);
+        long before = ((foam.mlang.sink.Count) jobDAO.select(new foam.mlang.sink.Count())).getValue();
+        job.reportProgress(x, "running directly", 50);
+        job.save(x);
+
+        try {
+          Thread.sleep(300);
+        } catch ( InterruptedException e ) { }
+        long after = ((foam.mlang.sink.Count) jobDAO.select(new foam.mlang.sink.Count())).getValue();
+        test(SafetyUtil.isEmpty(job.getId()), "a Job run directly keeps no id, actual: " + job.getId());
+        expect(after - before, 0L, "a Job run directly is not put in the jobDAO");
+        test(CountingJob.RUNS.get(tag) == null, "a Job run directly is not started by the submit rule");
       `
     },
     {

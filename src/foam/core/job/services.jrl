@@ -32,6 +32,7 @@ p({
     return new foam.dao.EasyDAO.Builder(x)
       .setPm(true)
       .setRuler(true)
+      .setGuid(true)
       .setJournalType(foam.dao.JournalType.NO_JOURNAL)
       .setOf(foam.core.job.Job.getOwnClassInfo())
       .build();

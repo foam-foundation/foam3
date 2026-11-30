@@ -65,6 +65,12 @@ Two things a client test meets that a server test does not:
 - **A `JSTest` runs in the signed-in app** (`src/foam/core/test/TestBorder.js`), so `x.<name>DAO` is the real client DAO talking to the server. That makes it the way to prove what a browser put or `cmd` actually sends, such as whether an id made by a factory goes over the wire (`src/foam/core/job/test/JobClientTest.js`).
 - **`requires:` takes classes only.** A `foam.LIB` such as `foam.core.job.Jobs` fails there with `Requires: Unknown class:` and the test stops before it runs; call the library by its full name instead (`foam.core.job.Jobs.poll(x, job)`).
 
+### A class only the caller's context can resolve
+
+Code that parses or decodes in some other context than the caller's fails only for classes the default context cannot find, such as a collection a user generated at runtime. A test with an ordinary class passes either way. Make the class unresolvable anywhere else: put an anonymous `SimpleFacetManager` whose `getClassInfo` answers for one made-up class name under `facetManager` in a sub-context, submit in that sub-context, and assert the rows arrive. Example: `src/foam/core/reflow/test/UploadAgentJobTest.js`, `testRowClassOnlyTheSubmitterKnows`.
+
+Send the input the way the real caller does. An `UploadAgent` test that sets `data` directly skips the decode the browser path runs; build the batch with `foam.core.reflow.test.BrowserUploadBatch`, which gzips and base64-encodes the rows as `UploadAgent.compressData` does.
+
 ### A test that checks permissions as a user
 
 Putting only a subject on the context does not make checks run as that user: `x.put("subject", new Subject(user))` keeps the test runner's session and group, so `auth.check(ux, "*")` stays true and every authorization assertion passes for the wrong reason. Pick one of two levers:

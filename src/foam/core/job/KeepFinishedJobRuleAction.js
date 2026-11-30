@@ -24,8 +24,10 @@ foam.CLASS({
     Job's own saves carry RUNNING, SUSPENDING or its end, so they pass.
 
     The resend can arrive while the runner saves the end. The rule sets requiresLock,
-    so the jobDAO reads oldObj and writes under one lock, and oldObj is the Job as
-    stored at the write.`,
+    so the jobDAO holds its lock from this rule until the write and reads oldObj again
+    under it; the runner's saves are updates too, so they wait on it. The rule also runs
+    on a create: two puts of one new id can both read no Job, and the second must not
+    write SCHEDULED over the Job the first one started.`,
 
   javaImports: [
     'foam.lang.PropertyInfo'
@@ -35,15 +37,19 @@ foam.CLASS({
     {
       name: 'applyAction',
       javaCode: `
+        // Nothing stored: a first create, or a Job removed since it was read.
+        if ( oldObj == null ) return;
+        Job current = (Job) oldObj;
+
         JobStatus incoming = ( (Job) obj ).getStatus();
-        JobStatus stored   = ( (Job) oldObj ).getStatus();
+        JobStatus stored   = current.getStatus();
         boolean   resent   = incoming == JobStatus.SCHEDULED && stored != JobStatus.SCHEDULED;
         boolean   reopened = stored.getTerminal() && incoming != stored;
         if ( ! resent && ! reopened ) return;
 
         for ( Object o : obj.getClassInfo().getAxiomsByClass(PropertyInfo.class) ) {
           PropertyInfo p = (PropertyInfo) o;
-          if ( p.isSet(oldObj) ) p.set(obj, p.get(oldObj));
+          if ( p.isSet(current) ) p.set(obj, p.get(current));
           else                   p.clear(obj);
         }
       `

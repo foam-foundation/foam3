@@ -55,7 +55,6 @@ foam.CLASS({
         }
 
         if ( ! rule.getEnabled() || rule.getLifecycleState() == foam.core.auth.LifecycleState.DELETED ) {
-          dao_.updateRequiresLock();
           return;
         }
 

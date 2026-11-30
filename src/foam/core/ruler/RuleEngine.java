@@ -19,6 +19,7 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 public class RuleEngine extends ContextAwareSupport {
   protected DAO                      delegate_         = null;
@@ -28,6 +29,12 @@ public class RuleEngine extends ContextAwareSupport {
   protected Map<String, RuleHistory> savedRuleHistory_ = new HashMap<>();
   protected X                        userX_;
   protected CompoundContextAgency    asyncAgency_      = new CompoundContextAgency();
+  protected Semaphore                lock_             = null;
+
+  public RuleEngine(X x, X systemX, DAO delegate, Semaphore lock) {
+    this(x, systemX, delegate);
+    lock_ = lock;
+  }
 
   public RuleEngine(X x, X systemX, DAO delegate) {
     setX(systemX);
@@ -59,10 +66,11 @@ public class RuleEngine extends ContextAwareSupport {
    * @param oldObj - Old FObject supplied to rules for execution
    */
 
-  public void execute(List<Rule> rules, FObject obj, FObject oldObj) {
+  public boolean execute(List<Rule> rules, FObject obj, FObject oldObj) {
     CompoundContextAgency compoundAgency = new CompoundContextAgency();
     ContextualizingAgency agency         = new ContextualizingAgency(compoundAgency, userX_, getX());
     Logger                logger         = (Logger) getX().get("logger");
+    boolean               locked         = false;
 
     for ( Rule rule : rules ) {
       PM pm = PM.create(getX(), RulerDAO.getOwnClassInfo(), rule.getDaoKey(), rule.getId());
@@ -72,8 +80,23 @@ public class RuleEngine extends ContextAwareSupport {
         if ( ! checkPermission(rule, obj)  ) continue;
         if ( ! rule.ruleF(userX_, oldObj, obj) ) continue;
 
+        // Only a before rule takes the lock: RulerDAO releases it after the write, and after
+        // and async rules run once the write is done, so their lock would never be released.
+        if ( ! locked && lock_ != null && rule.getRequiresLock() && ! rule.getAfter() && ! rule.getAsync() ) {
+          locked = true;
+          // Ignores interrupts: an interrupted acquire used to count as taken, and RulerDAO's
+          // release then left the lock with a second permit.
+          lock_.acquireUninterruptibly();
+          // RulerDAO read oldObj before this lock, so another write may have landed since:
+          // a resend can read RUNNING while the runner saves COMPLETED. Read it again, so
+          // this rule and the ones after it decide on the object as it is stored now.
+          oldObj = getDelegate().find_(userX_, obj);
+          if ( ! rule.ruleF(userX_, oldObj, obj) ) continue;
+        }
+
         applyRule(rule, obj, oldObj, agency);
       } catch (Exception e) {
+        if ( locked ) lock_.release();
         // To be expected if a rule blocks an operation. Not an error.
         logger.debug(this.getClass().getSimpleName(), "id", rule.getId(), "\\nrule", rule, "\\nobj", obj, "\\nold", oldObj, "\\n", e);
         throw e;
@@ -112,6 +135,8 @@ public class RuleEngine extends ContextAwareSupport {
       logger.error(message, e);
       throw new RuntimeException(message, e);
     }
+
+    return locked;
  }
 
   /**

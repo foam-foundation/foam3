@@ -160,7 +160,7 @@ foam.CLASS({
       name: 'requiresLock',
       readPermissionRequired: true,
       writePermissionRequired: true,
-      documentation: `Set on a rule whose decision must still hold when the object is written: a before rule that checks oldObj, or an after rule that must run once per create. While any enabled rule of a DAO sets it, every put and remove on that DAO reads the stored object, runs its before rules and writes under one lock, so another write cannot land in between and two creates of one id cannot both see no object. After and async rules themselves run outside the lock.`
+      documentation: `Set on a before rule whose decision must still hold when the object is written. When the rule matches, the DAO's lock is taken and held until the write, and the stored object is read again, so this rule and the rules after it see oldObj as stored at the write. Only puts this rule matches wait. Ignored on after and async rules.`
     },
     {
       class: 'Boolean',

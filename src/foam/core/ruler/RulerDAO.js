@@ -29,7 +29,7 @@ foam.CLASS({
     'foam.core.dao.Operation',
     'foam.core.logger.Logger',
     'java.util.ArrayList',
-    'java.util.concurrent.locks.ReentrantLock',
+    'java.util.concurrent.Semaphore',
     'java.util.List',
     'java.util.Map',
     'static foam.mlang.MLang.*'
@@ -40,6 +40,12 @@ foam.CLASS({
       class: 'String',
       name: 'daoKey',
       documentation: 'The dao name that rule needs to be applied on.'
+    },
+    {
+      class: 'Object',
+      name: 'lock',
+      javaType: 'java.util.concurrent.Semaphore',
+      javaFactory: 'return new Semaphore(1, true);'
     },
     {
       class: 'FObjectProperty',
@@ -163,20 +169,14 @@ foam.CLASS({
   methods: [
     {
       name: 'put_',
-      javaCode: `// The read below decides create or update and is the oldObj every rule sees. A rule
-// that sets requiresLock needs that read to still be true at the write, so the lock
-// covers both: two puts of one new id cannot both see no object and both create.
-// After and async rules run outside the lock.
-ReentrantLock lock = requiresLock_ ? lock_ : null;
-if ( lock != null ) lock.lock();
-FObject oldObj;
+      javaCode: `FObject oldObj = getDelegate().find_(x, obj);
+boolean locked = false;
 FObject ret;
 try {
-  oldObj = getDelegate().find_(x, obj);
   if ( oldObj == null ) {
-    applyRules(x, obj, oldObj, getCreateBefore());
+    locked = applyRules(x, obj, oldObj, getCreateBefore());
   } else {
-    applyRules(x, obj, oldObj, getUpdateBefore());
+    locked = applyRules(x, obj, oldObj, getUpdateBefore());
   }
 
   // Clone and pass unfrozen object to 'sync' 'after' rules so, similar
@@ -186,7 +186,7 @@ try {
 
   ret = getDelegate().put_(x, obj);
 } finally {
-  if ( lock != null ) lock.unlock();
+  if ( locked ) getLock().release();
 }
 
 if ( ret != null ) {
@@ -218,18 +218,9 @@ return ret;`
     },
     {
       name: 'remove_',
-      javaCode: `// A remove takes the same lock, so it cannot land between a locked put's read and write.
-ReentrantLock lock = requiresLock_ ? lock_ : null;
-if ( lock != null ) lock.lock();
-FObject oldObj;
-FObject ret;
-try {
-  oldObj = getDelegate().find_(x, obj);
-  applyRules(x, obj, oldObj, getRemoveBefore());
-  ret = getDelegate().remove_(x, obj);
-} finally {
-  if ( lock != null ) lock.unlock();
-}
+      javaCode: `FObject oldObj = getDelegate().find_(x, obj);
+applyRules(x, obj, oldObj, getRemoveBefore());
+FObject ret =  getDelegate().remove_(x, obj);
 applyRules(x, ret, oldObj, getRemoveAfter());
 applyRules(x, ret, oldObj, getRemoveAsync());
 return ret;`
@@ -247,35 +238,22 @@ return ret;`
 return groups != null && ! groups.isEmpty();`
     },
     {
-      name: 'updateRequiresLock',
-      documentation: `Sets requiresLock_ to whether any enabled rule of this DAO sets requiresLock.
-        Called whenever the cached rule lists change, so a write reads one field.`,
-      javaCode: `for ( GroupBy groups : getRulesList().values() ) {
-  for ( Object key : groups.getGroupKeys() ) {
-    for ( Object rule : ((ArraySink) groups.getGroups().get(key)).getArray() ) {
-      if ( ((Rule) rule).getRequiresLock() ) {
-        requiresLock_ = true;
-        return;
-      }
-    }
-  }
-}
-requiresLock_ = false;`
-    },
-    {
       name: 'applyRules',
+      type: 'boolean',
       args: 'Context x, foam.lang.FObject obj, foam.lang.FObject oldObj, Predicate pred',
       javaCode: `var logger = (Logger) x.get("logger");
-var ruleGroups = getRuleGroups().get(pred);
-var sink       = getRulesList().get(pred);
+var     ruleGroups = getRuleGroups().get(pred);
+var     sink       = getRulesList().get(pred);
+boolean locked     = false;
 for ( var rg : ruleGroups ) {
   if ( rg.ruleF(x, oldObj, obj) ) {
     var rules = ((ArraySink) sink.getGroups().get(rg.getId())).getArray();
     if ( ! rules.isEmpty() ) {
-      new RuleEngine(x, getX(), getDelegate()).execute(rules, obj, oldObj);
+      locked |= new RuleEngine(x, getX(), getDelegate(), getLock()).execute(rules, obj, oldObj);
     }
   }
 }
+return locked;
 `
     },
     {
@@ -399,7 +377,6 @@ dao.where(IN(RuleGroup.ID, groupIds)).select(new AbstractSink() {
   }
 });
 getRuleGroups().put(predicate, ruleGroups);
-updateRequiresLock();
 
 // Log rule group not found error
 var logger = (Logger) getX().get("logger");
@@ -410,14 +387,6 @@ for ( var groupId : groupIds ) {
   ],
 
   javaCode: `
-    // Held from the read of the stored object to the write while requiresLock_ is true.
-    // Built with the DAO, so two first writers cannot each build their own. Reentrant, so
-    // a before rule that writes to the same DAO on the same thread does not wait on itself.
-    protected final ReentrantLock lock_ = new ReentrantLock(true);
-
-    // Whether any enabled rule of this DAO sets requiresLock; see updateRequiresLock().
-    protected volatile boolean requiresLock_ = false;
-
     public RulerDAO(foam.lang.X x, foam.dao.DAO delegate, String serviceName) {
       setX(x);
       setDelegate(delegate);

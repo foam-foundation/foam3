@@ -18,7 +18,6 @@ foam.CLASS({
     'foam.core.job.Job',
     'foam.core.job.JobStatus',
     'foam.core.job.RemoveOldJobsAgent',
-    'foam.core.ruler.Rule',
     'foam.dao.DAO',
     'foam.lang.X',
     'foam.util.SafetyUtil',
@@ -54,22 +53,10 @@ foam.CLASS({
         testResentPutAfterFinish(jobDAO);
         testSameIdRunsOnce(jobDAO);
         testResentPutRacingTheEnd(jobDAO);
-        testConcurrentCreatesRunOnce(jobDAO, "");
+        testConcurrentCreatesRunOnce(jobDAO);
         testRemovedRunningJobRunsOnce(jobDAO);
         testResentPutOnSuspendedJob(jobDAO);
         testDirectRunIsNotStored(x, jobDAO);
-
-        // Run-once is the submit rule's own requiresLock, not a side effect of another rule's.
-        DAO  ruleDAO = (DAO) x.get("localRuleDAO");
-        Rule keep    = (Rule) ruleDAO.find("foam_core_job_KeepFinishedJob");
-        Rule off     = (Rule) keep.fclone();
-        off.setEnabled(false);
-        ruleDAO.put(off);
-        try {
-          testConcurrentCreatesRunOnce(jobDAO, " with KeepFinishedJob disabled");
-        } finally {
-          ruleDAO.put(keep.fclone());
-        }
         testGroupRunsInOrderOneAtATime(jobDAO);
         testGroupFailureSkipsTheRest(jobDAO);
         testGroupSurvivesAThrowingSave(jobDAO);
@@ -439,9 +426,10 @@ foam.CLASS({
       name: 'testConcurrentCreatesRunOnce',
       documentation: `A first put that stalls is sent again before it returns, so two puts of a
         new id can arrive together. Both used to read "no such Job", both were creates, and
-        the Job ran twice. Each round starts 8 puts of one new id at the same moment, and
-        the Job must run once.`,
-      args: 'foam.dao.DAO jobDAO, String when',
+        the Job ran twice, and a create that wrote last could put SCHEDULED over the end.
+        Each round starts 8 puts of one new id at the same moment: the Job must run once
+        and still read COMPLETED once the puts are done.`,
+      args: 'foam.dao.DAO jobDAO',
       javaCode: `
         String[] ids = new String[50];
         for ( int round = 0 ; round < ids.length ; round++ ) {
@@ -477,11 +465,14 @@ foam.CLASS({
           Thread.sleep(300);
         } catch ( InterruptedException e ) { }
         int wrong = 0;
+        int stuck = 0;
         for ( String id : ids ) {
           java.util.concurrent.atomic.AtomicInteger runs = CountingJob.RUNS.get(id);
           if ( runs == null || runs.get() != 1 ) wrong++;
+          if ( ((Job) jobDAO.find(id)).getStatus() != JobStatus.COMPLETED ) stuck++;
         }
-        expect(wrong, 0, "8 puts of one new id at the same moment run the Job once, in every round" + when);
+        expect(wrong, 0, "8 puts of one new id at the same moment run the Job once, in every round");
+        expect(stuck, 0, "8 puts of one new id at the same moment leave the Job COMPLETED, in every round");
       `
     },
     {

@@ -17,9 +17,10 @@ Submitting is an ordinary `put`. Everything after it is wiring:
 ```
 client                jobDAO                        threadPool
   |                     |                                |
-  |-- put(job + UUID) ->| MDAO stores it, SCHEDULED      |
+  |-- put(job) -------->| GUIDDAO stamps a UUID          |
+  |                     | MDAO stores it, SCHEDULED      |
   |                     | foam_core_job_SubmitJob rule --> JobRunner
-  |<-- job ------------|                                |  RUNNING   -> put
+  |<-- job (+ UUID) ----|                                |  RUNNING   -> put
   |                     |                                |  execute()
   |-- find(id) -------->| RUNNING, 40%                   |  COMPLETED -> put
   |-- find(id) -------->| COMPLETED                      |

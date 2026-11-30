@@ -104,26 +104,33 @@ foam.CLASS({
             // reach this agent after the first run has ended and left running_; the stored
             // Job then reads RUNNING or later, never SCHEDULED, so it is skipped too.
             if ( ! running_.add(job.getId()) ) return;
-            Job stored = (Job) ruler.getDelegate().find_(x, job);
-            if ( stored != null && stored.getStatus() != JobStatus.SCHEDULED ) {
-              running_.remove(job.getId());
-              return;
-            }
+            try {
+              Job stored = (Job) ruler.getDelegate().find_(x, job);
+              if ( stored != null && stored.getStatus() != JobStatus.SCHEDULED ) {
+                running_.remove(job.getId());
+                return;
+              }
 
-            if ( SafetyUtil.isEmpty(job.getGroup()) ) {
-              ContextAgent runner = new JobRunner.Builder(x).setJob(job).build();
-              pool.submit(x, new ContextAgent() {
-                @Override
-                public void execute(X x) {
-                  try {
-                    runner.execute(x);
-                  } finally {
-                    running_.remove(job.getId());
+              if ( SafetyUtil.isEmpty(job.getGroup()) ) {
+                ContextAgent runner = new JobRunner.Builder(x).setJob(job).build();
+                pool.submit(x, new ContextAgent() {
+                  @Override
+                  public void execute(X x) {
+                    try {
+                      runner.execute(x);
+                    } finally {
+                      running_.remove(job.getId());
+                    }
                   }
-                }
-              }, job.getClass().getSimpleName() + ":" + job.getId());
-            } else {
-              enqueue(pool, x, job);
+                }, job.getClass().getSimpleName() + ":" + job.getId());
+              } else {
+                enqueue(pool, x, job);
+              }
+            } catch ( RuntimeException e ) {
+              // Not handed to a runner, for example a pool refusing work at shutdown: nothing
+              // will remove the id, so remove it here.
+              running_.remove(job.getId());
+              throw e;
             }
           }
         }, "Submitting job " + job.getId());

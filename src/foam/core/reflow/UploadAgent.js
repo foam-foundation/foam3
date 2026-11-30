@@ -22,8 +22,12 @@ foam.CLASS({
   javaImports: [
     'foam.dao.DAO',
     'foam.core.boot.CSpec',
+    'foam.core.logger.Logger',
+    'foam.core.logger.Loggers',
+    'foam.lang.FObject',
     'java.io.ByteArrayInputStream',
     'java.io.ByteArrayOutputStream',
+    'java.util.Base64',
     'java.util.zip.GZIPInputStream',
     'foam.lib.json.JSONParser',
     'foam.lib.json.ExprParser',
@@ -42,69 +46,8 @@ foam.CLASS({
       of: 'foam.lang.FObject',
       transient: true,
       name: 'data',
-      javaFactory: `
-        // Decompress the compressed base64 string data
-        foam.core.logger.Logger logger = foam.core.logger.Loggers.logger(getX(), this);
-        String compressed = getCompressed();
-
-        if ( compressed != null && ! compressed.isEmpty() ) {
-          try {
-            // Decode base64 to get compressed data
-            byte[] compressedData = java.util.Base64.getDecoder().decode(compressed);
-
-            // Decompress using GZIP
-            java.io.ByteArrayInputStream  bais = new java.io.ByteArrayInputStream(compressedData);
-            java.util.zip.GZIPInputStream gzis = new java.util.zip.GZIPInputStream(bais);
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-
-            byte[] buffer = new byte[1024];
-            int len;
-            while ( (len = gzis.read(buffer)) != -1 ) {
-              baos.write(buffer, 0, len);
-            }
-
-            gzis.close();
-            bais.close();
-            baos.close();
-
-            // Deserialize the decompressed data back to FObject array
-            String decompressedJson = new String(baos.toByteArray(), "UTF-8");
-
-            foam.lib.json.JSONParser parser = new foam.lib.json.JSONParser();
-            parser.setX(getX());
-
-            // Parse the JSON - returns null on error (doesn't throw by default)
-            Object[] arrayResult;
-            try {
-              arrayResult = parser.parseStringForArray(decompressedJson, null);
-            } catch (RuntimeException t) {
-              String message = getParsingError(getX(), decompressedJson);
-              throw new RuntimeException("Failed to parse decompressed JSON: " + message, t);
-            }
-
-            if ( arrayResult == null ) {
-              String message = getParsingError(getX(), decompressedJson);
-              throw new RuntimeException("Failed to parse decompressed JSON: " + message);
-            }
-
-            // Convert Object[] to foam.lang.FObject[] since each object is an FObject
-            foam.lang.FObject[] fObjectArray = new foam.lang.FObject[arrayResult.length];
-            for ( int i = 0; i < arrayResult.length; i++ ) {
-              if ( arrayResult[i] instanceof foam.lang.FObject ) {
-                fObjectArray[i] = (foam.lang.FObject) arrayResult[i];
-              } else {
-                logger.warning("UploadAgent", "Array element is not FObject", "index", i,
-                  "type", arrayResult[i] != null ? arrayResult[i].getClass().getName() : "null");
-              }
-            }
-            return fObjectArray;
-          } catch ( Exception e ) {
-            throw new RuntimeException("UploadAgent exception: " + e.getMessage(), e);
-          }
-        }
-        logger.warning("UploadAgent", "No compressed data, returning empty array");
-        return new foam.lang.FObject[0];
-      `
+      documentation: `The rows, when the sender sends them as they are (the Node client). A browser
+        sends them in compressed instead, and execute() decodes that.`
     },
     {
       class: 'String',
@@ -231,11 +174,67 @@ foam.CLASS({
       `
     },
     {
+      name: 'decode',
+      type: 'foam.lang.FObject[]',
+      documentation: `Unzip and parse the rows a browser sent in compressed. It parses in x, the
+        context of the user who submitted the batch, because a row's class can be one built at
+        runtime that only that context can resolve; no Java class has its name. It runs from
+        execute(), never from a factory on data: the jobDAO freezes a copy of every Job it stores,
+        freezing runs every factory, and that copy has no context.`,
+      args: 'X x',
+      javaCode: `
+        Logger logger = Loggers.logger(x, this);
+        try {
+          ByteArrayOutputStream baos = new ByteArrayOutputStream();
+          try ( GZIPInputStream gzis = new GZIPInputStream(
+                  new ByteArrayInputStream(Base64.getDecoder().decode(getCompressed()))) ) {
+            byte[] buffer = new byte[1024];
+            int len;
+            while ( (len = gzis.read(buffer)) != -1 ) {
+              baos.write(buffer, 0, len);
+            }
+          }
+
+          String decompressedJson = new String(baos.toByteArray(), "UTF-8");
+
+          JSONParser parser = new JSONParser();
+          parser.setX(x);
+
+          // Parse the JSON - returns null on error (doesn't throw by default)
+          Object[] arrayResult;
+          try {
+            arrayResult = parser.parseStringForArray(decompressedJson, null);
+          } catch (RuntimeException t) {
+            String message = getParsingError(x, decompressedJson);
+            throw new RuntimeException("Failed to parse decompressed JSON: " + message, t);
+          }
+
+          if ( arrayResult == null ) {
+            String message = getParsingError(x, decompressedJson);
+            throw new RuntimeException("Failed to parse decompressed JSON: " + message);
+          }
+
+          FObject[] fObjectArray = new FObject[arrayResult.length];
+          for ( int i = 0 ; i < arrayResult.length ; i++ ) {
+            if ( arrayResult[i] instanceof FObject ) {
+              fObjectArray[i] = (FObject) arrayResult[i];
+            } else {
+              logger.warning("Array element is not FObject", "index", i,
+                "type", arrayResult[i] != null ? arrayResult[i].getClass().getName() : "null");
+            }
+          }
+          return fObjectArray;
+        } catch (Exception e) {
+          throw new RuntimeException("UploadAgent exception: " + e.getMessage(), e);
+        }
+      `
+    },
+    {
       name: 'execute',
       javaCode: `
         try {
           DAO dao = resolveDAO(x);
-          foam.lang.FObject[] data = getData(); // This will trigger decompression via javaFactory
+          foam.lang.FObject[] data = foam.util.SafetyUtil.isEmpty(getCompressed()) ? getData() : decode(x);
 
           // A batch whose payload is gone would otherwise complete with nothing stored.
           if ( data.length == 0 ) throw new RuntimeException("UploadAgent received no rows");
@@ -246,10 +245,8 @@ foam.CLASS({
           setProcessed(data.length);
         } finally {
           // The Job stays in the jobDAO after it ends; do not keep thousands of rows with it.
-          // data is set to an empty array rather than cleared: a cleared data reruns its factory
-          // the next time the stored Job is read, which logs "No compressed data" once per batch.
           clearProperty("compressed");
-          setData(new foam.lang.FObject[0]);
+          clearProperty("data");
         }
       `
     }

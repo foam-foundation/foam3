@@ -4,7 +4,7 @@ Follow `src/foam/u2/chart/PieChart.js`. It is the smallest complete chart: no ax
 
 ## 1. Pick the base
 
-- **`ChartView`** when the chart has no axes: a pie, a gauge or a treemap. You get the legend, size, tooltip and colours. You do not get `label_()`, the cut-to-fit text helper, which is on `CartesianChartView` only (`CartesianChartView.js:277`); write labels with `truncate(s, maxPx)` (`ChartView.js:371`).
+- **`ChartView`** when the chart has no axes: a pie, a gauge or a treemap. You get the legend, size, tooltip and colours. You do not get `label_()`, the cut-to-fit text helper, which is on `CartesianChartView` only (`CartesianChartView.js:277`); write labels with `truncate(s, maxPx)` (`ChartView.js:394`).
 - **`CartesianChartView`** when values sit against an x and a y axis: a scatter, an area or a heatmap. You also get `layout()`, `layoutForValues()` and `drawAxes()` (`CartesianChartView.js:122-284`).
 - **An existing chart type** when the new one is a variant of it. A stacked bar is `BarChart` with `stacked: true`, not a new class.
 - **A subclass of a chart** when the new one adds to it: a bubble is a scatter whose dots have a size. Override small hook methods the parent calls (how to read a point, a dot's radius, the tooltip rows) instead of copying its `drawChart`; add those hooks to the parent if it has none. The parent's `css:` is expanded again under the subclass's own name, so `<<dot` becomes `.foam-u2-chart-BubbleChart-dot` (`u2/CSS.js:76-80`, one copy per `cls.id`), and `myClass()` returns the subclass's name, never the parent's (`u2/Element2.js:947-960`). A test passes the subclass view: `this.all(el, bubble, 'dot')`. A chart that keeps the parent's marks but reads its data another way overrides the parent's data hook: a sunburst extends `PieChart` and overrides `values_()` (`PieChart.js:95`), and the inherited legend, percentages and colours follow.
@@ -64,7 +64,7 @@ foam.CLASS({
    - **An arc of a full turn draws nothing:** its start and end are the same point. Split a sweep near a full turn in two, as `slicePath` does (`PieChart.js:164-169`). A whole ring with nothing cut from it is a `circle` element, not a path.
    - **Text on a mark** picks dark or light with `foam.Color.getBestForeground(fill, dark, light)` (`color/colorlib.js:287`), the two colours read from text tokens so a theme switch follows. Fit text to the mark's width at the text's own top and bottom lines: on a tapered mark, the narrow end alone hides labels that fit.
    - **A lighter shade of a colour** (an outer ring under its parent): `ColorScale.blend(a, b, t)` mixes two resolved colours (`ColorScale.js:42`), for example the parent and the background token.
-5. **Hover.** Use `.on('mousemove', evt => self.showTooltip(evt, title, rows, footer))` and `.on('mouseleave', self.hideTooltip)`. Each row is `{ color, label, value }`, written as "label: value", with the value passed through `formatValue`, which keeps at most `MAX_DECIMALS` (2) digits after the point (`ChartView.js:383`).
+5. **Hover.** Use `.on('mousemove', evt => self.showTooltip(evt, title, rows, footer))` and `.on('mouseleave', self.hideTooltip)`. Each row is `{ color, label, value }`, written as "label: value", with the value passed through `formatValue`, which keeps at most `MAX_DECIMALS` (2) digits after the point (`ChartView.js:406`).
    - When `showTooltipSum` is on, the footer is `this.sumLine(values)`.
    - **Small or overlapping marks** need a bigger target, so the pointer always lands on something:
      - with categories, put one transparent hit shape per category on top, as `BarChart` does (`BarChart.js:183-201`);
@@ -101,7 +101,7 @@ Put a keyframe on the marks' group under `<<animated`, inside `prefers-reduced-m
 
 - [ ] every tuning number is a documented constant
 - [ ] every path is built with `SVGPath`
-- [ ] colours come from `seriesColor` or `defaultColor`, fills from `barAttrs` or `fillFor`, line options through `styled`, and text colours from CSS tokens
+- [ ] colours come from `seriesColor` or `defaultColor`, bars from `startBar`, other fills from `fillFor`, line options through `styled`, and text colours from CSS tokens
 - [ ] hidden series are skipped by `isHidden(i)`, and the indexes stay the dataset indexes
 - [ ] the tooltip rows use `formatValue`
 - [ ] no message shares a name with an inherited method (`IN`, `OUT`): it replaces the method, and the only sign is "Change of Axiom … type from Method to MessageAxiom" in the test log

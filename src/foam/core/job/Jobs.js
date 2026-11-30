@@ -20,10 +20,11 @@ foam.LIB({
         if the Job is not found, e.g. it was removed or swept.`,
       code: async function poll(x, job, opt_onStatus, interval = 1000) {
         var jobDAO = x.jobDAO;
-        // The id is chosen here, not by the jobDAO, so a put the network sends again is
-        // the same Job: without an id, each copy would get its own and run on its own.
-        if ( ! job.id ) job.id = foam.uuid.randomGUID();
-        var id     = (await jobDAO.put(job)).id;
+        // Read before the put: the network sends only properties a Job owns, and the id's
+        // factory runs on first read, so an unread id would be left out and the server would
+        // make a new one for each copy of the put.
+        var id     = job.id;
+        await jobDAO.put(job);
         var Job    = foam.core.job.Job;
         var Status = foam.core.job.JobStatus;
         var E      = foam.mlang.Expressions.create();

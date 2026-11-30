@@ -1042,8 +1042,8 @@ foam.CLASS({
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors', 'borderColors'] },
-    // A single line lists one value per point, so Tooltip Shows has nothing
-    // to choose between, and it has nothing to stack.
+    // A single line has one value per point, so Tooltip Shows has nothing to
+    // choose between. It has nothing to stack either.
     { name: 'unused', isAvailable: function() { return false; },
       properties: ['stacked', 'tooltipMode'] }
   ],

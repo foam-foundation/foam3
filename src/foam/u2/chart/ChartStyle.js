@@ -27,7 +27,9 @@ foam.ENUM({
       name: 'BASE',
       documentation: `
         Each look property's value when a style gives none: the look every
-        chart had before styles. The keys are ChartView property names, and
+        chart had before styles. A dashboard line form starts Line Tension at
+        0.1 instead of 0, as it did before styles, by passing its own
+        fallback to look(). The keys are ChartView property names, and
         a dashboard form field has the same name, except lineTension, which
         saved flows already store as tension. A key with no property sets
         nothing; DashboardChartLookTest checks every key.

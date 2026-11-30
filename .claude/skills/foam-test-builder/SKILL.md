@@ -60,6 +60,11 @@ foam.CLASS({
 
 `test(boolean, message)` and `expect(value, expected, message)` are methods on the test instance in Java, and on the sub-context `x` in JS (`Test.js`), so JS writes `x.test(...)`. `async function` with `await` is fine in JS. Objects from `find` and `select` are frozen: `fclone()` before a setter.
 
+Two things a client test meets that a server test does not:
+
+- **A `JSTest` runs in the signed-in app** (`src/foam/core/test/TestBorder.js`), so `x.<name>DAO` is the real client DAO talking to the server. That makes it the way to prove what a browser put or `cmd` actually sends, such as whether an id made by a factory goes over the wire (`src/foam/core/job/test/JobClientTest.js`).
+- **`requires:` takes classes only.** A `foam.LIB` such as `foam.core.job.Jobs` fails there with `Requires: Unknown class:` and the test stops before it runs; call the library by its full name instead (`foam.core.job.Jobs.poll(x, job)`).
+
 ### A test that checks permissions as a user
 
 Putting only a subject on the context does not make checks run as that user: `x.put("subject", new Subject(user))` keeps the test runner's session and group, so `auth.check(ux, "*")` stays true and every authorization assertion passes for the wrong reason. Pick one of two levers:

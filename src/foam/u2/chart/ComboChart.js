@@ -22,7 +22,8 @@ foam.CLASS({
     now alone, rescales to its own values.
 
     Hovering a category shows one tooltip with the bar value and the line
-    value. Clicking a category calls onCategoryClick(index, event).
+    value, and marks the line's point with its hover dot. Clicking a
+    category calls onCategoryClick(index, event).
   `,
 
   requires: [
@@ -91,6 +92,14 @@ foam.CLASS({
       // the pointer cursor on a chart nobody can click.
       value: null,
       documentation: 'Called with (index, event) when the category at that index is clicked.'
+    },
+    {
+      name: 'lineHover_',
+      documentation: `
+        What a hovered category needs to mark the line's point: { marker, px,
+        ds, color }, with marker the group the hover dot is drawn in and px
+        the line's points. Null while the line is hidden or empty.
+      `
     }
   ],
 
@@ -191,6 +200,7 @@ foam.CLASS({
       }
 
       var px = [];
+      this.lineHover_ = null;
       if ( line ) {
         ( line.data || [] ).forEach(function(v, j) {
           if ( typeof v === 'number' && isFinite(v) && j < n ) px.push({ x: band.center(j), y: rScale.map(v), j: j });
@@ -205,7 +215,7 @@ foam.CLASS({
         this.start('rect').addClass(self.myClass('hit'))
           .attrs({ x: band.center(j) - step / 2, y: a.top, width: step, height: a.height })
           .on('mousemove', function(evt) { self.showCategoryTooltip_(evt, j); })
-          .on('mouseleave', self.hideTooltip)
+          .on('mouseleave', function() { self.markLinePoint_(-1); self.hideTooltip(); })
           .on('click', function(evt) { if ( self.onCategoryClick ) self.onCategoryClick(j, evt); })
         .end();
       }).end();
@@ -224,7 +234,20 @@ foam.CLASS({
         .callIf(dotR > 0, function() {
           this.forEach(px, function(p) { self.drawPoint(this, p.x, p.y, dotR, color, ds).addClass(self.myClass('dot')).end(); });
         })
+        .start('g').call(function() { self.lineHover_ = { marker: this, px: px, ds: ds, color: color }; }).end()
       .end();
+    },
+
+    function markLinePoint_(j) {
+      // Draws the hover dot on the line's point in category j, as a line
+      // chart does, so On Hover shows a dot here too; -1 clears it. A
+      // category with no line value gets no dot.
+      var h = this.lineHover_;
+      if ( ! h ) return;
+      h.marker.removeAllChildren();
+      var p = h.px.find(function(p) { return p.j === j; });
+      var r = h.ds.pointDisplay.radii(h.ds.pointRadius, h.ds.pointHoverRadius).hover;
+      if ( p && r > 0 ) this.drawPoint(h.marker, p.x, p.y, r, h.color, h.ds).end();
     },
 
     function drawLineAxis_(svg, a, scale, w, opt_grid) {
@@ -261,6 +284,7 @@ foam.CLASS({
 
     function showCategoryTooltip_(evt, j) {
       var self = this;
+      this.markLinePoint_(j);
       var rows = [ this.BAR, this.LINE ]
         .filter(function(i) { return self.series_(i); })
         .map(function(i) {

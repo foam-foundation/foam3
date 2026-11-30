@@ -22,6 +22,32 @@ foam.ENUM({
     choice; only the browser draws, so the presets stay out of Java.
   `,
 
+  constants: [
+    {
+      name: 'BASE',
+      documentation: `
+        Each look property's value when a style gives none: the look every
+        chart had before styles. The keys are ChartView property names, and
+        a dashboard form field has the same name, except lineTension, which
+        saved flows already store as tension. A key with no property sets
+        nothing; DashboardChartLookTest checks every key.
+      `,
+      value: {
+        barRadiusPx:      0,
+        gradient:         false,
+        areaOpacity:      0.25,
+        lineWidth:        2,
+        lineTension:      0,
+        pointRadius:      3,
+        pointStyle:       'CIRCLE',
+        pointDisplay:     'ALWAYS',
+        hollowPoints:     false,
+        pointBorderWidth: 2,
+        tooltipMode:      'INDEX'
+      }
+    }
+  ],
+
   properties: [
     {
       class: 'Map',
@@ -30,17 +56,21 @@ foam.ENUM({
       documentation: `
         The starting value of each ChartView look property this style sets,
         by property name, such as { lineTension: 0.4, pointRadius: 3 } for
-        smooth lines with dots. A property left out keeps its own default.
+        smooth lines with dots. A property left out takes BASE.
       `
     },
     {
       class: 'Function',
-      name: 'lookValue',
+      name: 'look',
       generateJava: false,
-      documentation: 'lookValue(name, fallback): the value this style gives the look property name, or fallback when it gives none.',
-      value: function(name, fallback) {
+      documentation: `
+        look(name, opt_fallback): the value this style gives the look property
+        name; when it gives none, opt_fallback if passed, otherwise BASE.
+      `,
+      value: function(name, opt_fallback) {
         var d = this.defaults;
-        return d && d.hasOwnProperty(name) ? d[name] : fallback;
+        if ( d && d.hasOwnProperty(name) ) return d[name];
+        return opt_fallback !== undefined ? opt_fallback : this.BASE[name];
       }
     }
   ],

@@ -133,6 +133,36 @@ foam.CLASS({
 
 foam.CLASS({
   package: 'foam.core.reflow.dashboard',
+  name: 'BarLookMixin',
+
+  documentation: `
+    Bar Corner Radius and Gradient Fill for the sinks whose chart draws bars.
+    Each follows the Style until the user changes it, so a chart can take
+    Vivid and still turn its gradient off. A sink that draws no bars leaves
+    this mixin out, so its form never shows a field that changes nothing.
+    Needs the sink's chartStyle, from ChartDisplayMixin.
+  `,
+
+  properties: [
+    {
+      class: 'Int',
+      name: 'barRadiusPx',
+      label: 'Bar Corner Radius',
+      expression: function(chartStyle) { return chartStyle.look('barRadiusPx'); },
+      help: 'Rounds the tip of each bar, in pixels; 0 keeps square corners.'
+    },
+    {
+      class: 'Boolean',
+      name: 'gradient',
+      label: 'Gradient Fill',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      help: 'Bars fade toward their base instead of one flat color.'
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
   name: 'ChartDisplayMixin',
 
   documentation: 'Mixin for common chart display options',
@@ -172,27 +202,6 @@ foam.CLASS({
       label: 'Palette',
       value: 'CLASSIC',
       help: 'Default colors for the series. Colors added under Chart Colors win over the palette.'
-    },
-    // Bar Corner Radius and Gradient Fill follow the Style until the user
-    // changes them, so a chart can take Vivid and still turn its gradient
-    // off. Only a sink whose chart draws bars or areas lists them.
-    {
-      class: 'Int',
-      name: 'barRadiusPx',
-      label: 'Bar Corner Radius',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('barRadiusPx', this.ChartView.LOOK_DEFAULTS.barRadiusPx);
-      },
-      help: 'Rounds the tip of each bar, in pixels; 0 keeps square corners.'
-    },
-    {
-      class: 'Boolean',
-      name: 'gradient',
-      label: 'Gradient Fill',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('gradient', this.ChartView.LOOK_DEFAULTS.gradient);
-      },
-      help: 'Bars and areas fade toward their base instead of one flat color.'
     },
     {
       class: 'Enum',

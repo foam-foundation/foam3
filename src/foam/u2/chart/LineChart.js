@@ -115,9 +115,12 @@ foam.CLASS({
     },
 
     function visibleSets_() {
+      // Each visible line with its dataset already styled, once per drawing:
+      // the line, its dots and every hover then read the same options without
+      // copying the dataset again on each pointer move.
       var self = this;
       return this.datasets
-        .map(function(ds, i) { return { ds: ds, i: i, pts: self.points_(ds) }; })
+        .map(function(ds, i) { return { ds: self.styled(ds), i: i, pts: self.points_(ds) }; })
         .filter(function(s) { return ! self.isHidden(s.i); });
     },
 
@@ -226,7 +229,7 @@ foam.CLASS({
             });
             if ( ! px.length ) return;
             var color = self.seriesColor(s.i);
-            var ds    = self.styled(s.ds);
+            var ds    = s.ds;
             var dotR  = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).dot;
             this.start('g').addClass(self.myClass('series'))
               .callIf(ds.fill || self.stacked, function() {
@@ -299,7 +302,7 @@ foam.CLASS({
             });
             self.tooltipMode.pick(hits, evt.clientY - box.top).forEach(function(h) {
               var color = self.seriesColor(h.s.i);
-              var ds    = self.styled(h.s.ds);
+              var ds    = h.s.ds;
               var r     = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).hover;
               if ( r > 0 ) self.drawPoint(marker, gx, h.py, r, color, ds).end();
               rows.push({ color: color, label: h.s.ds.label || '', value: self.formatValue(h.own) });

@@ -50,29 +50,8 @@ foam.CLASS({
     },
     {
       name: 'HOLLOW_FILL',
-      documentation: 'Theme token for the inside of a hollow dot: the card behind the chart, so the line seems to pass behind the ring.',
-      value: '$white'
-    },
-    {
-      name: 'LOOK_DEFAULTS',
-      documentation: `
-        Each look property's value when the chart's style gives none: the
-        look every chart had before styles. A dashboard chart form starts its
-        own look fields from the same values.
-      `,
-      value: {
-        barRadiusPx:  0,
-        gradient:     false,
-        areaOpacity:  0.25,
-        lineWidth:    2,
-        lineTension:  0,
-        pointRadius:  3,
-        pointStyle:   'CIRCLE',
-        pointDisplay: 'ALWAYS',
-        hollowPoints: false,
-        pointBorderWidth: 2,
-        tooltipMode:  'INDEX'
-      }
+      documentation: 'Theme token for the inside of a hollow dot: the page behind the chart, so the line seems to pass behind the ring, in a light or a dark theme.',
+      value: '$backgroundDefault'
     },
     {
       name: 'LINE_LOOK',
@@ -223,41 +202,41 @@ foam.CLASS({
     },
     // The look properties. Each follows chartStyle until it is set, so a
     // chart can take Vivid and still turn its gradient off. A style that
-    // gives no value leaves LOOK_DEFAULTS.
+    // gives no value leaves ChartStyle.BASE, the look before styles.
     {
       class: 'Int',
       name: 'barRadiusPx',
-      expression: function(chartStyle) { return chartStyle.lookValue('barRadiusPx', this.LOOK_DEFAULTS.barRadiusPx); },
+      expression: function(chartStyle) { return chartStyle.look('barRadiusPx'); },
       documentation: 'Corner radius of a bar\'s tip, in pixels; segments inside a stack stay square so they meet without gaps.'
     },
     {
       class: 'Boolean',
       name: 'gradient',
-      expression: function(chartStyle) { return chartStyle.lookValue('gradient', this.LOOK_DEFAULTS.gradient); },
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
       documentation: 'Fill bars and areas with their colour fading toward the base, instead of one flat colour.'
     },
     {
       class: 'Float',
       name: 'areaOpacity',
-      expression: function(chartStyle) { return chartStyle.lookValue('areaOpacity', this.LOOK_DEFAULTS.areaOpacity); },
+      expression: function(chartStyle) { return chartStyle.look('areaOpacity'); },
       documentation: 'How solid the shaded area under a filled line is: 0.25 lets the grid show through.'
     },
     {
       class: 'Float',
       name: 'lineWidth',
-      expression: function(chartStyle) { return chartStyle.lookValue('lineWidth', this.LOOK_DEFAULTS.lineWidth); },
+      expression: function(chartStyle) { return chartStyle.look('lineWidth'); },
       documentation: 'Line thickness, in pixels, for a line whose LineDataset sets no borderWidth.'
     },
     {
       class: 'Float',
       name: 'lineTension',
-      expression: function(chartStyle) { return chartStyle.lookValue('lineTension', this.LOOK_DEFAULTS.lineTension); },
+      expression: function(chartStyle) { return chartStyle.look('lineTension'); },
       documentation: 'How much a line bends through its points, for a LineDataset that sets no tension: 0 is straight, 0.4 a smooth curve.'
     },
     {
       class: 'Float',
       name: 'pointRadius',
-      expression: function(chartStyle) { return chartStyle.lookValue('pointRadius', this.LOOK_DEFAULTS.pointRadius); },
+      expression: function(chartStyle) { return chartStyle.look('pointRadius'); },
       documentation: 'Radius of a line\'s dots, in pixels, for a LineDataset that sets none; 0 draws no dots.'
     },
     {
@@ -265,33 +244,33 @@ foam.CLASS({
       of: 'foam.u2.chart.PointStyle',
       name: 'pointStyle',
       // A style names the shape, such as 'SQUARE', as its map holds plain values.
-      expression: function(chartStyle) { return this.PointStyle[chartStyle.lookValue('pointStyle', this.LOOK_DEFAULTS.pointStyle)]; },
+      expression: function(chartStyle) { return this.PointStyle[chartStyle.look('pointStyle')]; },
       documentation: 'The shape of a line\'s dots, for a LineDataset that sets none.'
     },
     {
       class: 'Enum',
       of: 'foam.u2.chart.PointDisplay',
       name: 'pointDisplay',
-      expression: function(chartStyle) { return this.PointDisplay[chartStyle.lookValue('pointDisplay', this.LOOK_DEFAULTS.pointDisplay)]; },
+      expression: function(chartStyle) { return this.PointDisplay[chartStyle.look('pointDisplay')]; },
       documentation: 'When a line shows its dots: always, only on the hovered point, or never.'
     },
     {
       class: 'Boolean',
       name: 'hollowPoints',
-      expression: function(chartStyle) { return chartStyle.lookValue('hollowPoints', this.LOOK_DEFAULTS.hollowPoints); },
+      expression: function(chartStyle) { return chartStyle.look('hollowPoints'); },
       documentation: 'Draw a line\'s dots as rings in the line\'s colour, for a LineDataset that sets nothing.'
     },
     {
       class: 'Float',
       name: 'pointBorderWidth',
-      expression: function(chartStyle) { return chartStyle.lookValue('pointBorderWidth', this.LOOK_DEFAULTS.pointBorderWidth); },
+      expression: function(chartStyle) { return chartStyle.look('pointBorderWidth'); },
       documentation: 'Width, in pixels, of the ring of a hollow dot, for a LineDataset that sets none.'
     },
     {
       class: 'Enum',
       of: 'foam.u2.chart.TooltipMode',
       name: 'tooltipMode',
-      expression: function(chartStyle) { return this.TooltipMode[chartStyle.lookValue('tooltipMode', this.LOOK_DEFAULTS.tooltipMode)]; },
+      expression: function(chartStyle) { return this.TooltipMode[chartStyle.look('tooltipMode')]; },
       documentation: 'Which lines a line chart\'s tooltip lists: every line at the hovered x, or only the nearest one.'
     },
     { class: 'Boolean', name: 'showTooltips', value: true },
@@ -323,6 +302,10 @@ foam.CLASS({
     {
       name: 'gradients_',
       documentation: 'The gradients the current drawing holds: { defs, ids } with ids[key] the id of one already written.'
+    },
+    {
+      name: 'hollowFill_',
+      documentation: 'HOLLOW_FILL resolved to a colour once per drawing, not once per dot.'
     },
     {
       name: 'measureCtx_',
@@ -365,7 +348,8 @@ foam.CLASS({
           })
           .add(this.dynamic(function(labels, datasets, hidden_, size_) {
             if ( ! size_ || size_.w < self.MIN_PLOT_PX || size_.h < self.MIN_PLOT_PX ) return;
-            self.gradients_ = null;
+            self.gradients_   = null;
+            self.hollowFill_  = null;
             this.start('svg')
               .attrs({ width: size_.w, height: size_.h, role: 'img' })
               .on('mouseleave', self.hideTooltip)
@@ -514,8 +498,8 @@ foam.CLASS({
       // shape (pointStyle) and whether it is hollow: a hollow dot is a ring
       // of pointBorderWidth in color around the card's colour.
       if ( ! ds.hollowPoints ) return ds.pointStyle.draw(parent, x, y, r, color);
-      var inside = foam.CSS.returnTokenValue(this.HOLLOW_FILL, this.cls_, this.__subContext__);
-      return ds.pointStyle.draw(parent, x, y, r, inside, color, ds.pointBorderWidth);
+      if ( ! this.hollowFill_ ) this.hollowFill_ = foam.CSS.returnTokenValue(this.HOLLOW_FILL, this.cls_, this.__subContext__);
+      return ds.pointStyle.draw(parent, x, y, r, this.hollowFill_, color, ds.pointBorderWidth);
     },
 
     function textWidth(s) {

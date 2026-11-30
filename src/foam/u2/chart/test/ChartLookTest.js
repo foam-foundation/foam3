@@ -153,6 +153,23 @@ foam.CLASS({
       this.hoverAt(el, chart, [ 0.5, 0.05 ]);
       x.test(rows(el, chart).length === 2, 'Hover: All Lines lists both lines, as before. Got ' + rows(el, chart).join(' | '));
       this.unmount(chart);
+
+      // A combo chart's line follows On Hover too: no dots, then one on the
+      // hovered category's point, gone once the pointer leaves.
+      chart = this.ComboChart.create({ labels: [ 'a', 'b', 'c' ], pointDisplay: 'ON_HOVER', pointStyle: 'SQUARE',
+        datasets: [ { data: [ 5, 6, 7 ] }, { data: [ 1, 3, 2 ] } ] }, x);
+      el    = await this.mount(chart);
+      var series = this.all(el, chart, 'series')[0];
+      var marks  = function() { return Array.from(series.querySelectorAll('circle, path:not(.' + chart.myClass('line') + ')')); };
+      var before = marks().length;
+      var hit    = this.all(el, chart, 'hit')[1];
+      var box    = hit.getBoundingClientRect();
+      this.fire(hit, 'mousemove', box.left + box.width / 2, box.top + box.height / 2);
+      var during = marks();
+      this.fire(hit, 'mouseleave', box.left, box.top);
+      x.test(before === 0 && during.length === 1 && during[0].tagName === 'path' && marks().length === 0,
+        'Hover: a combo line On Hover draws one square on the hovered category and clears it on leave. Got ' + before + ', ' + during.length + ', ' + marks().length);
+      this.unmount(chart);
     }
   ]
 });

@@ -69,6 +69,7 @@ foam.CLASS({
   mixins: [
     'foam.core.reflow.dashboard.TimeSeriesGapFillingSinkMixin',
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -272,9 +273,7 @@ foam.CLASS({
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
       properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['chartPalette', 'colors'] },
-    { name: 'unused', isAvailable: function() { return false; },
-      properties: ['barRadiusPx', 'gradient'] }
+      properties: ['chartPalette', 'colors'] }
   ],
 
   css: `
@@ -457,6 +456,7 @@ foam.CLASS({
   mixins: [
     'foam.core.reflow.dashboard.TimeSeriesGapFillingSinkMixin',
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -736,68 +736,62 @@ foam.CLASS({
     // The look fields below follow the Style until the user changes them:
     // picking Vivid turns an untouched Line Tension of 0.1 into its smooth
     // 0.4, while a value the user typed stays. Each reads the style through
-    // chartStyle.lookValue, with the chart's own default (ChartView
-    // LOOK_DEFAULTS) when the style gives none.
+    // chartStyle.look, which falls back to Classic's value.
     { class: 'Float', name: 'areaOpacity', label: 'Area Opacity',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('areaOpacity', this.ChartView.LOOK_DEFAULTS.areaOpacity);
-      },
+      expression: function(chartStyle) { return chartStyle.look('areaOpacity'); },
       visibility: function(fill) { return fill ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
       help: 'How solid the shaded area is, from 0 (clear) to 1 (solid)' },
+    // Only a shaded area takes a gradient, and stacked bands keep a flat
+    // color so each band reads apart from the next: the field shows when
+    // Fill Area is on and Stacked is off.
+    { class: 'Boolean', name: 'gradient', label: 'Gradient Fill',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      visibility: function(fill, stacked) { return fill && ! stacked ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'The shaded area fades toward the base instead of one flat color' },
+    // Only the multi-line chart stacks; the single-line sink hides the field.
+    { class: 'Boolean', name: 'stacked', label: 'Stacked',
+      help: 'Stack the lines on top of each other as filled bands, so the top edge is their total' },
     { class: 'Double', name: 'tension', label: 'Line Tension',
-      expression: function(chartStyle) { return chartStyle.lookValue('lineTension', this.DEFAULT_TENSION); },
+      expression: function(chartStyle) { return chartStyle.look('lineTension', this.DEFAULT_TENSION); },
       help: 'Bezier curve tension (0 = straight lines)' },
     { class: 'Float', name: 'lineWidth', label: 'Line Width',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('lineWidth', this.ChartView.LOOK_DEFAULTS.lineWidth);
-      },
+      expression: function(chartStyle) { return chartStyle.look('lineWidth'); },
       help: 'Line thickness in pixels' },
     { class: 'Boolean', name: 'stepped', label: 'Stepped Line', value: false },
     // Show Points was a yes/no field; Points replaced it, as it also offers
-    // dots only on hover. Saved flows still carry showPoints (the Network
-    // Fees line charts set it to false), so it stays, hidden, and a false
-    // there starts Points at Never.
+    // dots only on hover. Saved flows still carry showPoints, some set to
+    // false, so it stays, hidden, and a false there starts Points at Never.
     { class: 'Boolean', name: 'showPoints', hidden: true, value: true },
     { class: 'Enum', of: 'foam.u2.chart.PointDisplay', name: 'pointDisplay', label: 'Points',
       expression: function(chartStyle, showPoints) {
         if ( ! showPoints ) return this.PointDisplay.NEVER;
-        return this.PointDisplay[chartStyle.lookValue('pointDisplay', this.ChartView.LOOK_DEFAULTS.pointDisplay)];
+        return this.PointDisplay[chartStyle.look('pointDisplay')];
       },
       help: 'When the dots on the line show: always, only on the point under the pointer, or never' },
     { class: 'Enum', of: 'foam.u2.chart.PointStyle', name: 'pointStyle', label: 'Point Shape',
-      expression: function(chartStyle) {
-        return this.PointStyle[chartStyle.lookValue('pointStyle', this.ChartView.LOOK_DEFAULTS.pointStyle)];
-      },
+      expression: function(chartStyle) { return this.PointStyle[chartStyle.look('pointStyle')]; },
       visibility: function(pointDisplay) {
         return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       } },
     { class: 'Int', name: 'pointRadius', label: 'Point Radius',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('pointRadius', this.ChartView.LOOK_DEFAULTS.pointRadius);
-      },
+      expression: function(chartStyle) { return chartStyle.look('pointRadius'); },
       visibility: function(pointDisplay) {
         return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       } },
     { class: 'Boolean', name: 'hollowPoints', label: 'Hollow Points',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('hollowPoints', this.ChartView.LOOK_DEFAULTS.hollowPoints);
-      },
+      expression: function(chartStyle) { return chartStyle.look('hollowPoints'); },
       visibility: function(pointDisplay) {
         return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       },
       help: 'Draw each dot as a ring in the line color' },
     { class: 'Float', name: 'pointBorderWidth', label: 'Point Outline Width',
-      expression: function(chartStyle) {
-        return chartStyle.lookValue('pointBorderWidth', this.ChartView.LOOK_DEFAULTS.pointBorderWidth);
-      },
+      expression: function(chartStyle) { return chartStyle.look('pointBorderWidth'); },
       visibility: function(pointDisplay, hollowPoints) {
         return pointDisplay !== this.PointDisplay.NEVER && hollowPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       },
       help: 'Width of the ring of a hollow dot, in pixels' },
     { class: 'Enum', of: 'foam.u2.chart.TooltipMode', name: 'tooltipMode', label: 'Tooltip Shows',
-      expression: function(chartStyle) {
-        return this.TooltipMode[chartStyle.lookValue('tooltipMode', this.ChartView.LOOK_DEFAULTS.tooltipMode)];
-      },
+      expression: function(chartStyle) { return this.TooltipMode[chartStyle.look('tooltipMode')]; },
       visibility: function(showTooltips) { return showTooltips ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
       help: 'Every line at the hovered point, or only the line nearest the pointer' },
     { class: 'Boolean', name: 'showGridLines', label: 'Show Grid Lines', value: true },
@@ -1038,18 +1032,20 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['arg1', 'yFunc', 'aggregation', 'topN', 'includeOthers', 'sortOrder', 'othersLabel', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['fill', 'areaOpacity', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
+      properties: ['fill', 'areaOpacity', 'gradient', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['chartPalette', 'colors', 'borderColors'] },
+    // A single line lists one value per point, so Tooltip Shows has nothing
+    // to choose between, and it has nothing to stack.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['barRadiusPx'] }
+      properties: ['stacked', 'tooltipMode'] }
   ],
 
   properties: [
@@ -1248,18 +1244,16 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['xFunc', 'yFunc', 'aggregation', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['stacked', 'fill', 'areaOpacity', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
+      properties: ['stacked', 'fill', 'areaOpacity', 'gradient', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['chartStyle', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['chartPalette', 'colors', 'borderColors'] },
-    { name: 'unused', isAvailable: function() { return false; },
-      properties: ['barRadiusPx'] }
+      properties: ['chartPalette', 'colors', 'borderColors'] }
   ],
 
   constants: [
@@ -1281,10 +1275,6 @@ foam.CLASS({
       view: { class: 'foam.core.reflow.SinkView',
               choice: 'foam.core.reflow.CountDAOAgent',
               disabledTypes: [ 'structure', 'format', 'chart' ] }
-    },
-    {
-      class: 'Boolean', name: 'stacked', label: 'Stacked',
-      help: 'Stack the lines on top of each other as filled bands, so the top edge is their total'
     },
     // GridBy parent-class internals — wired programmatically by createSink()
     { name: 'acc', hidden: true, label: 'Aggregation Sink', help: 'Sink to aggregate y-values for each x-value/line combination' },
@@ -1894,7 +1884,7 @@ foam.CLASS({
     // mixin's properties install after this class's own, so an override cannot
     // hide them; this section, never shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['chartStyle', 'chartPalette', 'showTooltips', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['chartStyle', 'chartPalette', 'showTooltips', 'showTooltipSum'] }
   ],
 
   constants: [
@@ -2033,7 +2023,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   messages: [
@@ -2261,7 +2251,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   properties: [
@@ -2409,7 +2399,7 @@ foam.CLASS({
     // install after this class's own, so an override cannot hide it; this
     // section, never shown, holds it instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['maintainAspectRatio', 'barRadiusPx', 'gradient'] }
+      properties: ['maintainAspectRatio'] }
   ],
 
   constants: [
@@ -2565,7 +2555,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   constants: [
@@ -2721,7 +2711,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   constants: [
@@ -2854,6 +2844,7 @@ foam.CLASS({
   extends: 'foam.dao.AbstractSink',
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -3027,6 +3018,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -3219,7 +3211,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   properties: [
@@ -3359,7 +3351,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   messages: [
@@ -3521,7 +3513,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   properties: [
@@ -3675,7 +3667,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   properties: [
@@ -3870,7 +3862,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: [ 'alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient' ] }
+      properties: [ 'alignment', 'maintainAspectRatio', 'showTooltipSum' ] }
   ],
 
   messages: [
@@ -4014,7 +4006,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   messages: [
@@ -4192,7 +4184,7 @@ foam.CLASS({
     // class's own, so an override cannot hide them; this section, never
     // shown, holds them instead.
     { name: 'unused', isAvailable: function() { return false; },
-      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum', 'barRadiusPx', 'gradient'] }
+      properties: ['alignment', 'maintainAspectRatio', 'showTooltipSum'] }
   ],
 
   constants: [
@@ -4310,6 +4302,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -4494,6 +4487,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 

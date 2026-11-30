@@ -66,8 +66,9 @@ foam.ENUM({
     {
       name: 'SQUARE',
       label: 'Square',
-      // A square of side 2r looks larger than a circle of radius r, so its
-      // half-side is shrunk to keep the same area: r * 0.886 (sqrt(pi) / 2).
+      // Every shape has the area of a circle dot of radius r, so no shape
+      // looks bigger than another: a square of half-side r would be 27%
+      // larger, so its half-side is r * sqrt(pi) / 2, about 0.886 r.
       draw: function(parent, x, y, r, fill, stroke, strokeWidth) {
         var h = r * Math.sqrt(Math.PI) / 2;
         return this.polygon_(parent, [ [ x - h, y - h ], [ x + h, y - h ], [ x + h, y + h ], [ x - h, y + h ] ], fill, stroke, strokeWidth);
@@ -76,20 +77,20 @@ foam.ENUM({
     {
       name: 'TRIANGLE',
       label: 'Triangle',
-      // Points up, its corners on a circle a third larger than r, so it reads
-      // about as big as a circle dot of radius r.
+      // Points up. Its corners sit R from its centre, with R chosen so its
+      // area, (3 sqrt(3) / 4) R squared, equals the circle's: about 1.555 r.
       draw: function(parent, x, y, r, fill, stroke, strokeWidth) {
-        var R = r * 4 / 3, dx = R * Math.sqrt(3) / 2;
+        var R = r * Math.sqrt(4 * Math.PI / ( 3 * Math.sqrt(3) )), dx = R * Math.sqrt(3) / 2;
         return this.polygon_(parent, [ [ x, y - R ], [ x + dx, y + R / 2 ], [ x - dx, y + R / 2 ] ], fill, stroke, strokeWidth);
       }
     },
     {
       name: 'DIAMOND',
       label: 'Diamond',
-      // A square turned 45 degrees: its corners a quarter further out than
-      // r, so it reads about as big as a circle dot of radius r.
+      // A square turned 45 degrees. Its corners sit R from its centre, with
+      // R chosen so its area, 2 R squared, equals the circle's: about 1.253 r.
       draw: function(parent, x, y, r, fill, stroke, strokeWidth) {
-        var R = r * 1.25;
+        var R = r * Math.sqrt(Math.PI / 2);
         return this.polygon_(parent, [ [ x, y - R ], [ x + R, y ], [ x, y + R ], [ x - R, y ] ], fill, stroke, strokeWidth);
       }
     }

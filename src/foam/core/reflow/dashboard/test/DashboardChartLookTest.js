@@ -27,6 +27,14 @@ foam.CLASS({
       await this.testBarLook(x);
       this.testOldPoints(x);
       this.testLookFieldsShown(x);
+      this.testGradientShown(x);
+      this.testStyleKeys(x);
+    },
+
+    function mode(s, prop) {
+      // How the form shows prop on sink s: RW or HIDDEN.
+      var C = foam.lang.ConstantSlot;
+      return prop.createVisibilityFor(C.create({ value: s }), C.create({ value: foam.u2.ControllerMode.EDIT })).get();
     },
 
     async function testLineLook(x) {
@@ -93,6 +101,41 @@ foam.CLASS({
       LINES.forEach(function(n) { if ( shown(n, 'barRadiusPx') || ! shown(n, 'gradient') || ! shown(n, 'pointDisplay') ) wrong.push(n); });
       OTHER.forEach(function(n) { if ( shown(n, 'barRadiusPx') || shown(n, 'gradient') ) wrong.push(n); });
       x.test(wrong.length === 0, 'Fields: bar charts show Bar Corner Radius and Gradient Fill, line charts Gradient Fill and Points, others neither. Wrong on: ' + ( wrong.join(', ') || 'none' ));
+      x.test(! shown('Line', 'tooltipMode') && shown('MultiLine', 'tooltipMode'),
+        'Fields: Tooltip Shows is on the multi-line form only; a single line has one value to list');
+    },
+
+    function testGradientShown(x) {
+      // Only a shaded area takes a gradient, and stacked bands keep one flat
+      // color, so Gradient Fill shows when Fill Area is on and Stacked is off.
+      var RW = foam.u2.DisplayMode.RW, HIDDEN = foam.u2.DisplayMode.HIDDEN;
+      var s  = foam.lookup('foam.core.reflow.dashboard.DashboardMultiLineSink').create({}, x);
+      var seen = [ this.mode(s, s.GRADIENT) ];
+      s.fill = true;
+      seen.push(this.mode(s, s.GRADIENT));
+      s.stacked = true;
+      seen.push(this.mode(s, s.GRADIENT));
+      x.test(seen[0] === HIDDEN && seen[1] === RW && seen[2] === HIDDEN,
+        'Fields: Gradient Fill is hidden without Fill Area, shown with it, hidden again when Stacked. Got ' + seen.map(function(m) { return m.name; }).join(', '));
+    },
+
+    function testStyleKeys(x) {
+      // A style names each value by its ChartView property, and the form
+      // field has the same name, except Line Tension, which saved flows
+      // already store as tension. A key with no property or field would set
+      // nothing.
+      var FIELD = { lineTension: 'tension' };
+      var V     = foam.u2.chart.ChartView;
+      var sinks = [ 'MultiLine', 'Bar' ].map(function(n) { return foam.lookup('foam.core.reflow.dashboard.Dashboard' + n + 'Sink'); });
+      var keys  = Object.keys(this.ChartStyle.BASE);
+      var wrong = keys.filter(function(k) {
+        return ! foam.lang.Property.isInstance(V.getAxiomByName(k)) ||
+          ! sinks.some(function(s) { return foam.lang.Property.isInstance(s.getAxiomByName(FIELD[k] || k)); });
+      });
+      this.ChartStyle.VALUES.forEach(function(st) {
+        Object.keys(st.defaults || {}).forEach(function(k) { if ( keys.indexOf(k) === -1 ) wrong.push(st.name + '.' + k); });
+      });
+      x.test(wrong.length === 0, 'Style keys: every look value is a chart property and a form field, and every style sets only those. Wrong: ' + ( wrong.join(', ') || 'none' ));
     }
   ]
 });

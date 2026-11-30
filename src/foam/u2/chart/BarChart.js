@@ -173,11 +173,11 @@ foam.CLASS({
             var c  = stacked ? c0 : c0 + k * groupW;
             rects[j].push({ di: s.i, lo: lo, hi: lo + len });
             if ( ! len ) return;
-            g.start('rect').addClass(self.myClass('bar'))
-              .attrs(self.barAttrs(g, self.horizontal ?
+            self.startBar(g, self.horizontal ?
                 { x: lo, y: c, width: len, height: groupW } :
                 { x: c, y: lo, width: groupW, height: len },
-                self.seriesColor(s.i, j), { horizontal: self.horizontal, stacked: stacked, negative: v < 0 }))
+                self.seriesColor(s.i, j), { horizontal: self.horizontal, stacked: stacked, negative: v < 0 })
+              .addClass(self.myClass('bar'))
             .end();
           });
         }

@@ -228,12 +228,15 @@ foam.CLASS({
               .callIf(ds.fill || self.stacked, function() {
                 // A stacked band stays solid whatever the theme, so the band
                 // below never shows through: the stackedArea class overrides
-                // areaOpacity, and the band takes no fading gradient.
+                // areaOpacity, and the band takes no fading gradient. An area
+                // that lies wholly below zero hangs down from the axis, so its
+                // gradient is solid at the bottom, where the line is.
                 var fill = self.fillColor_(ds, color);
+                var below = px.every(function(p) { return p.y >= base; });
                 this.start('path').addClass(self.myClass('area')).enableClass(self.myClass('stackedArea'), self.stacked)
                   .attrs({
                     d: self.path_(px, ds, a).lineTo(px[px.length - 1].x, base).lineTo(px[0].x, base).close(),
-                    fill: self.stacked ? fill : self.fillFor(this, fill),
+                    fill: self.stacked ? fill : self.fillFor(this, fill, false, below),
                     'fill-opacity': self.chartTheme.areaOpacity
                   })
                 .end();

@@ -42,7 +42,7 @@ foam.CLASS({
       x.test(chart.chartTheme === this.ChartTheme.CLASSIC, 'Theme: a chart that picks none is Classic');
       x.test(f[0] === this.token(chart, '$primary400') && f[1] === this.token(chart, '$orange400'),
         'Theme: Classic colours are $primary400 then $orange400. Got ' + f.join());
-      x.test(this.all(el, chart, 'bar').every(function(b) { return ! b.hasAttribute('rx'); }) && ! el.querySelector('defs'),
+      x.test(this.all(el, chart, 'bar').every(function(b) { return b.tagName === 'rect'; }) && ! el.querySelector('defs'),
         'Theme: Classic bars are square and the chart writes no gradient');
       this.unmount(chart);
 
@@ -52,7 +52,7 @@ foam.CLASS({
       f     = this.fills(el, chart);
       x.test(f[0] === this.token(chart, '$primary400') && f[1] === this.token(chart, '$primary200'),
         'Theme: Mono colours are $primary400 then $primary200. Got ' + f.join());
-      x.test(this.num(this.all(el, chart, 'bar')[0], 'rx') === 2, 'Theme: Mono rounds a bar by 2 px');
+      x.test(/A2,2 /.test(this.all(el, chart, 'bar')[0].getAttribute('d')), 'Theme: Mono rounds a bar by 2 px');
       this.unmount(chart);
 
       // A colour the caller sets beats the theme's colours.
@@ -70,13 +70,19 @@ foam.CLASS({
       x.test(!! grad, 'Theme: a Vivid bar is filled with a gradient the chart wrote. Got ' + bar.getAttribute('fill'));
       x.test(grad && Array.from(grad.querySelectorAll('stop')).every(function(s) { return s.getAttribute('stop-color') === '#ff0000'; }),
         'Theme: the gradient fades the bar\'s own colour, #ff0000');
-      x.test(this.num(bar, 'rx') === 4, 'Theme: a Vivid bar has 4 px corners. Got ' + bar.getAttribute('rx'));
+      // Only the tip is rounded: two arcs, both at the top, so the bar
+      // stands on the axis with square feet.
+      var d    = bar.getAttribute('d') || '';
+      var top  = Number(/^M[^,]+,([^ ]+)/.exec(d)[1]);
+      var arcs = d.match(/A4,4 0 0 1 [^ ]+/g) || [];
+      x.test(arcs.length === 2 && arcs.every(function(a) { return Number(a.split(',').pop()) <= top + 4.01; }),
+        'Theme: a Vivid bar has 4 px corners at its tip only. Got ' + d);
       this.unmount(chart);
 
       // A stack keeps square segments, so they meet without notches.
       chart = this.BarChart.create({ labels: [ 'A' ], datasets: data, stacked: true, chartTheme: 'VIVID' }, x);
       el    = await this.mount(chart);
-      x.test(this.all(el, chart, 'bar').every(function(b) { return ! b.hasAttribute('rx'); }), 'Theme: stacked segments stay square under Vivid');
+      x.test(this.all(el, chart, 'bar').every(function(b) { return b.tagName === 'rect'; }), 'Theme: stacked segments stay square under Vivid');
       this.unmount(chart);
 
       // Two Vivid charts on one page: each fill points at a gradient inside
@@ -110,6 +116,19 @@ foam.CLASS({
         return g.getAttribute('y1') + '>' + g.getAttribute('y2');
       });
       x.test(ends[0] === '0>1' && ends[1] === '1>0', 'Theme: an upright bar fades downward and a bar below zero upward. Got ' + ends.join());
+      // Its rounded corners are at its tip, the bottom, too.
+      var neg  = this.all(el, chart, 'bar')[1];
+      var bb   = neg.getBBox();
+      var negArcs = neg.getAttribute('d').match(/A4,4 0 0 1 [^ ]+/g) || [];
+      x.test(negArcs.length === 2 && negArcs.every(function(a) { return Number(a.split(',').pop()) >= bb.y + bb.height - 4.01; }),
+        'Theme: a bar below zero rounds its bottom corners only. Got ' + neg.getAttribute('d'));
+      this.unmount(chart);
+
+      // A range bar floats, with no base on the axis, so both its ends are round.
+      chart = this.RangeBarChart.create({ labels: [ 'A' ], datasets: [ { data: [ { start: 2, end: 8 } ] } ], chartTheme: 'VIVID' }, x);
+      el    = await this.mount(chart);
+      var range = this.all(el, chart, 'bar')[0];
+      x.test(( range.getAttribute('d').match(/A4,4 /g) || [] ).length === 4, 'Theme: a Vivid range bar rounds all four corners. Got ' + range.getAttribute('d'));
       this.unmount(chart);
     },
 
@@ -150,6 +169,15 @@ foam.CLASS({
       el    = await this.mount(chart);
       var area = this.all(el, chart, 'area')[0];
       x.test(Number(getComputedStyle(area).fillOpacity) === 0.25, 'Theme: a Classic area stays 0.25 solid, as before themes');
+      this.unmount(chart);
+
+      // An area wholly below zero hangs from the axis, so its gradient is
+      // solid at the bottom, where the line is, like a bar below zero.
+      chart = this.LineChart.create({ labels: [ 'a', 'b' ], chartTheme: 'VIVID', datasets: [ { data: [ -1, -3 ], fill: true } ] }, x);
+      el    = await this.mount(chart);
+      var down = this.all(el, chart, 'area')[0];
+      var dg   = el.querySelector('linearGradient[id="' + /#(.+)\)/.exec(down.getAttribute('fill'))[1] + '"]');
+      x.test(dg.getAttribute('y1') === '1' && dg.getAttribute('y2') === '0', 'Theme: an area below zero is solid at the bottom. Got ' + dg.getAttribute('y1') + '>' + dg.getAttribute('y2'));
       this.unmount(chart);
     }
   ]

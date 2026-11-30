@@ -138,7 +138,6 @@ foam.CLASS({
   documentation: 'Mixin for common chart display options',
 
   requires: [
-    'foam.u2.chart.ChartTheme',
     'foam.u2.chart.ChartView',
     'foam.u2.chart.LegendPosition',
     'foam.core.reflow.dashboard.MetricAlignment'

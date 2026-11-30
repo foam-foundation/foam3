@@ -63,14 +63,17 @@ foam.CLASS({
       var SINKS = [ 'Bar', 'Pie', 'StackedBar', 'Line', 'MultiLine', 'Scatter', 'Bubble', 'Candlestick', 'Radar',
         'Heatmap', 'Sunburst', 'Histogram', 'Waterfall', 'Funnel', 'BoxPlot', 'Treemap', 'PolarArea', 'Gauge',
         'Bullet', 'Sankey', 'Combo', 'RangeBar' ];
-      var hidden = SINKS.filter(function(name) {
+      var shown = function(name) {
         var cls = foam.lookup('foam.core.reflow.dashboard.Dashboard' + name + 'Sink');
         var section = cls.getAxiomsByClass(foam.layout.SectionAxiom).find(function(s) {
           return ( s.properties || [] ).indexOf('chartTheme') !== -1;
         });
-        return ! section || ! section.isAvailable();
-      });
+        return !! section && section.isAvailable();
+      };
+      var hidden = SINKS.filter(function(name) { return ! shown(name); });
       x.test(hidden.length === 0, 'Theme: every chart sink shows the Theme field. Hidden on: ' + ( hidden.join(', ') || 'none' ));
+      // The calendar draws no themed marks, so a Theme field there would do nothing.
+      x.test(! shown('Calendar'), 'Theme: the calendar hides the Theme field');
     },
 
     function testLineSwitchKeepsTheme(x) {

@@ -184,8 +184,8 @@ foam.CLASS({
           var p0   = lScale.map(0), p1 = lScale.map(v);
           var len  = Math.abs(p1 - p0);
           if ( ! len ) return;
-          this.start('rect').addClass(self.myClass('bar'))
-            .attrs(self.barAttrs(this, { x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len }, self.seriesColor(self.BAR, j), { negative: v < 0 }))
+          self.startBar(this, { x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len }, self.seriesColor(self.BAR, j), { negative: v < 0 })
+            .addClass(self.myClass('bar'))
           .end();
         }).end();
       }

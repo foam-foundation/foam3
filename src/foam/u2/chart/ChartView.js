@@ -22,15 +22,15 @@ foam.CLASS({
     tokens, so they follow a light or dark theme switch.
 
     chartTheme (a ChartTheme) picks the default colours and the drawing style.
-    A chart type reads it through defaultColor, fillFor, barAttrs and styled,
+    A chart type reads it through defaultColor, fillFor, startBar and styled,
     so a new theme needs no change in any chart.
   `,
 
   requires: [
     'foam.u2.chart.ChartLegend',
-    'foam.u2.chart.ChartTheme',
     'foam.u2.chart.Dataset',
-    'foam.u2.chart.LegendPosition'
+    'foam.u2.chart.LegendPosition',
+    'foam.u2.chart.SVGPath'
   ],
 
   constants: [
@@ -325,17 +325,40 @@ foam.CLASS({
       return negative ? { y1: 1, y2: 0 } : { y1: 0, y2: 1 };
     },
 
-    function barAttrs(parent, r, color, opt) {
-      // The attributes of a bar at r ({ x, y, width, height }) in color: the
-      // theme's fill, and its rounded corners unless the bar is a segment of
-      // a stack, where square ends meet without gaps. The radius never passes
-      // half the bar, so a 3-pixel bar is a pill, not a blot. opt holds
-      // horizontal, stacked and negative (a bar below zero), each false if left out.
+    function startBar(parent, r, color, opt) {
+      // Starts a bar at r ({ x, y, width, height }) in color inside parent
+      // and returns it, so the caller adds its class and ends it. Under a
+      // theme with rounded bars only the tip is rounded: a bar standing on
+      // the axis keeps square feet. A floating bar, which has no base, rounds
+      // both ends, and a segment of a stack stays square so its neighbours
+      // meet without gaps. The radius never passes half the bar, so a 3-pixel
+      // bar is a pill, not a blot. A square bar stays a <rect>. opt holds
+      // horizontal, stacked, negative (a bar below zero, whose tip is at the
+      // bottom or the left) and floating, each false if left out.
       opt = opt || {};
-      var attrs  = Object.assign({ fill: this.fillFor(parent, color, opt.horizontal, opt.negative) }, r);
+      var fill   = this.fillFor(parent, color, opt.horizontal, opt.negative);
       var radius = opt.stacked ? 0 : Math.min(this.chartTheme.barRadiusPx, r.width / 2, r.height / 2);
-      if ( radius > 0 ) { attrs.rx = radius; attrs.ry = radius; }
-      return attrs;
+      if ( ! ( radius > 0 ) ) return parent.start('rect').attrs(Object.assign({ fill: fill }, r));
+      // Which corners round, clockwise from the top left.
+      var corners = opt.floating ? [ 1, 1, 1, 1 ] :
+        opt.horizontal ? ( opt.negative ? [ 1, 0, 0, 1 ] : [ 0, 1, 1, 0 ] ) :
+                         ( opt.negative ? [ 0, 0, 1, 1 ] : [ 1, 1, 0, 0 ] );
+      return parent.start('path').attrs({ fill: fill, d: this.barPath_(r, corners.map(function(c) { return c * radius; })).toString() });
+    },
+
+    function barPath_(r, c) {
+      // The outline of r with corner radii c, clockwise from the top left; a
+      // 0 radius leaves that corner square.
+      var x = r.x, y = r.y, w = r.width, h = r.height;
+      var p = this.SVGPath.create().moveTo(x + c[0], y).lineTo(x + w - c[1], y);
+      if ( c[1] ) p.arcTo(c[1], false, true, x + w, y + c[1]);
+      p.lineTo(x + w, y + h - c[2]);
+      if ( c[2] ) p.arcTo(c[2], false, true, x + w - c[2], y + h);
+      p.lineTo(x + c[3], y + h);
+      if ( c[3] ) p.arcTo(c[3], false, true, x, y + h - c[3]);
+      p.lineTo(x, y + c[0]);
+      if ( c[0] ) p.arcTo(c[0], false, true, x + c[0], y);
+      return p.close();
     },
 
     function styled(ds) {

@@ -694,7 +694,8 @@ foam.CLASS({
   ],
 
   requires: [
-    'foam.u2.chart.LineChart'
+    'foam.u2.chart.LineChart',
+    'foam.u2.chart.LineDataset'
   ],
 
   constants: [
@@ -702,11 +703,6 @@ foam.CLASS({
       name: 'DEFAULT_TENSION',
       documentation: 'Line Tension when the theme sets none: 0.1 bends a line slightly through its points.',
       value: 0.1
-    },
-    {
-      name: 'DEFAULT_POINT_RADIUS',
-      documentation: 'Point Radius, in pixels, when the theme sets none.',
-      value: 3
     }
   ],
 
@@ -726,7 +722,11 @@ foam.CLASS({
     { class: 'String', name: 'yAxisLabel', label: 'Y-Axis Label' },
     { class: 'Boolean', name: 'fill', label: 'Fill Area', value: false },
     // Tension and Point Radius follow the Theme until the user types a value:
-    // picking Vivid turns an untouched 0.1 into its smooth 0.4.
+    // picking Vivid turns an untouched 0.1 into its smooth 0.4. The sink sets
+    // both on every dataset it draws, so ChartView.styled(), which fills in
+    // the theme's lineDefaults on a plain chart, leaves them alone here. A new
+    // lineDefaults option that is also a field of this form needs the same
+    // expression.
     { class: 'Double', name: 'tension', label: 'Line Tension',
       expression: function(chartTheme) {
         var d = chartTheme.lineDefaults;
@@ -738,7 +738,7 @@ foam.CLASS({
     { class: 'Int', name: 'pointRadius', label: 'Point Radius',
       expression: function(chartTheme) {
         var d = chartTheme.lineDefaults;
-        return 'pointRadius' in d ? d.pointRadius : this.DEFAULT_POINT_RADIUS;
+        return 'pointRadius' in d ? d.pointRadius : this.LineDataset.POINT_RADIUS.value;
       },
       visibility: function(showPoints) {
         return showPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
@@ -1817,11 +1817,12 @@ foam.CLASS({
       properties: ['alignment', 'maintainAspectRatio', 'height', 'showLegend', 'legendPosition', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 2, collapsable: true,
       properties: ['colors'] },
-    // The calendar draws no tooltips, but ChartDisplayMixin adds two tooltip
-    // switches. A mixin's properties install after this class's own, so an
-    // override cannot hide them; this section, never shown, holds them instead.
-    { name: 'unusedTooltips', isAvailable: function() { return false; },
-      properties: ['showTooltips', 'showTooltipSum'] }
+    // The calendar draws no tooltips and takes no theme, but ChartDisplayMixin
+    // adds the two tooltip switches and Theme. A mixin's properties install
+    // after this class's own, so an override cannot hide them; this section,
+    // never shown, holds them instead.
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['chartTheme', 'showTooltips', 'showTooltipSum'] }
   ],
 
   constants: [

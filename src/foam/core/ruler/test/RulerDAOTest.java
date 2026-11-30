@@ -50,6 +50,119 @@ public class RulerDAOTest extends Test {
     testThrowingRuleBlocksPut(x);
     testAgencyThrowBlocksPut(x);
     testNoAfterRuleWritesOnce(x);
+    testLockRuleSeesStoredObject(x);
+    testInterruptedPutKeepsOnePermit(x);
+    testAfterAndAsyncLockRulesReleaseTheLock(x);
+  }
+
+  /** A rule that sets requiresLock, on daoKey, recording the oldObj it is given. */
+  Rule lockRule(X x, String id, String daoKey, boolean after, boolean async, List<Object> seen) {
+    Rule rule = new Rule();
+    rule.setId(id);
+    rule.setName("rule. " + id);
+    rule.setRuleGroup("users:lock rule");
+    rule.setDaoKey(daoKey);
+    rule.setOperation(Operation.CREATE_OR_UPDATE);
+    rule.setAfter(after);
+    rule.setAsync(async);
+    rule.setRequiresLock(true);
+    rule.setPriority(100);
+    rule.setLifecycleState(LifecycleState.ACTIVE);
+    rule.setAction((x1, obj, oldObj, ruler, r, agent) -> seen.add(oldObj == null ? null : ((User) oldObj).getLastName()));
+    return (Rule) localRuleDAO.put_(x, rule);
+  }
+
+  /**
+   * RulerDAO reads the stored object before any rule runs, so another write can land
+   * between that read and a rule's lock: a resend reads RUNNING while the job saves
+   * COMPLETED. A rule that sets requiresLock must decide on the object as stored once
+   * it holds the lock. Here a higher-priority rule writes lastName "Stored" straight
+   * to the store, after RulerDAO's read and before the lock rule runs.
+   */
+  public void testLockRuleSeesStoredObject(X x) {
+    MDAO store = new MDAO(User.getOwnClassInfo());
+    DAO lockDAO = new RulerDAO(x, store, "lockSeesUserDAO");
+    RuleGroup rg = new RuleGroup();
+    rg.setId("users:lock rule");
+    rgDAO.put(rg);
+
+    User user = new User();
+    user.setId(31);
+    user.setFirstName("Nadia");
+    user.setLastName("Original");
+    store.put_(x, user);
+
+    Rule writer = new Rule();
+    writer.setId("lockSeesWriter");
+    writer.setName("rule. another write lands after the read");
+    writer.setRuleGroup("users:lock rule");
+    writer.setDaoKey("lockSeesUserDAO");
+    writer.setOperation(Operation.UPDATE);
+    writer.setPriority(200);
+    writer.setLifecycleState(LifecycleState.ACTIVE);
+    writer.setAction((x1, obj, oldObj, ruler, r, agent) -> {
+      User stored = (User) ((User) oldObj).fclone();
+      stored.setLastName("Stored");
+      store.put_(x1, stored);
+    });
+    writer = (Rule) localRuleDAO.put_(x, writer);
+    List<Object> seen = new java.util.ArrayList<>();
+    Rule locker = lockRule(x, "lockSeesLocker", "lockSeesUserDAO", false, false, seen);
+
+    User update = (User) user.fclone();
+    update.setFirstName("Nadia B");
+    lockDAO.put_(x, update);
+    test(seen.size() == 1 && "Stored".equals(seen.get(0)),
+      "A requiresLock rule sees the object as stored once it holds the lock, actual: " + seen);
+
+    localRuleDAO.remove_(x, writer);
+    localRuleDAO.remove_(x, locker);
+  }
+
+  /**
+   * An interrupted thread used to fail its acquire, count the lock as taken, and then
+   * release it, leaving the lock with two permits: two writers could then hold it at once.
+   */
+  public void testInterruptedPutKeepsOnePermit(X x) {
+    RulerDAO lockDAO = new RulerDAO(x, new MDAO(User.getOwnClassInfo()), "lockInterruptUserDAO");
+    List<Object> seen = new java.util.ArrayList<>();
+    Rule locker = lockRule(x, "lockInterruptLocker", "lockInterruptUserDAO", false, false, seen);
+
+    User user = new User();
+    user.setId(32);
+    user.setFirstName("Omar");
+    Thread.currentThread().interrupt();
+    try {
+      lockDAO.put_(x, user);
+    } finally {
+      Thread.interrupted();
+    }
+    int permits = lockDAO.getLock().availablePermits();
+    test(permits == 1, "A put on an interrupted thread leaves the lock with one permit, actual: " + permits);
+
+    localRuleDAO.remove_(x, locker);
+  }
+
+  /**
+   * RulerDAO releases the lock right after the write, before after and async rules run,
+   * so one of those that took the lock used to hold it for good, and the next put waited forever.
+   */
+  public void testAfterAndAsyncLockRulesReleaseTheLock(X x) {
+    for ( String kind : new String[] { "after", "async" } ) {
+      String daoKey = "lock" + kind + "UserDAO";
+      RulerDAO lockDAO = new RulerDAO(x, new MDAO(User.getOwnClassInfo()), daoKey);
+      List<Object> seen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+      Rule locker = lockRule(x, daoKey + "Locker", daoKey, kind.equals("after"), kind.equals("async"), seen);
+
+      User user = new User();
+      user.setId(33);
+      user.setFirstName("Leila");
+      lockDAO.put_(x, user);
+      int permits = lockDAO.getLock().availablePermits();
+      test(permits == 1, "An " + kind + " rule with requiresLock leaves the lock free after the put, actual permits: " + permits);
+
+      localRuleDAO.remove_(x, locker);
+    }
   }
 
   /**

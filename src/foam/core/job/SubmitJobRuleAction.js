@@ -25,12 +25,6 @@ foam.CLASS({
     without running (except a Job with runAfterFailure). The state of a group that failed is
     kept, a few bytes per group, so a late put is still refused.
 
-    Two puts of one new id at the same moment can both be creates, since RulerDAO decides
-    create or update before any rule's lock. The second one finds the id in running_, or,
-    once the first run has ended, a stored Job that is no longer SCHEDULED, and does not
-    submit it again. The rule cannot take the lock instead: the jobDAO takes it only
-    for before rules, and create or update is decided before it.
-
     The Agency lookup happens outside the agency agent so that a dao.cmd()
     probe reports a missing threadPool instead of failing inside it, and so
     that a probe never actually runs the Job. The submit itself only queues,
@@ -44,9 +38,7 @@ foam.CLASS({
     'foam.util.SafetyUtil',
     'java.util.ArrayDeque',
     'java.util.HashMap',
-    'java.util.Map',
-    'java.util.Set',
-    'java.util.concurrent.ConcurrentHashMap'
+    'java.util.Map'
   ],
 
   javaCode: `
@@ -68,11 +60,6 @@ foam.CLASS({
     // every put to that DAO, so the map lives as long as the rule; another DAO that uses this
     // action keeps its own groups, and a group "batch-1" on each never waits for the other.
     protected final Map<String, GroupQueue> groups_ = new HashMap<>();
-
-    // Ids submitted and not ended yet, so a second create of
-    // the same id does not run it twice. An id leaves when its runner ends; by then the Job
-    // is stored, so a later put of it is an update and never reaches this rule.
-    protected final Set<String> running_ = ConcurrentHashMap.newKeySet();
   `,
 
   properties: [
@@ -99,37 +86,13 @@ foam.CLASS({
         agency.submit(x, new ContextAgent() {
           @Override
           public void execute(X x) {
-            // A second create of an id is skipped (see running_). It can also
-            // reach this agent after the first run has ended and left running_; the stored
-            // Job then reads RUNNING or later, never SCHEDULED, so it is skipped too.
-            if ( ! running_.add(job.getId()) ) return;
-            try {
-              Job stored = (Job) ruler.getDelegate().find_(x, job);
-              if ( stored != null && stored.getStatus() != JobStatus.SCHEDULED ) {
-                running_.remove(job.getId());
-                return;
-              }
-
-              if ( SafetyUtil.isEmpty(job.getGroup()) ) {
-                ContextAgent runner = new JobRunner.Builder(x).setJob(job).build();
-                pool.submit(x, new ContextAgent() {
-                  @Override
-                  public void execute(X x) {
-                    try {
-                      runner.execute(x);
-                    } finally {
-                      running_.remove(job.getId());
-                    }
-                  }
-                }, job.getClass().getSimpleName() + ":" + job.getId());
-              } else {
-                enqueue(pool, x, job);
-              }
-            } catch ( RuntimeException e ) {
-              // Not handed to a runner, for example a pool refusing work at shutdown: nothing
-              // will remove the id, so remove it here.
-              running_.remove(job.getId());
-              throw e;
+            if ( SafetyUtil.isEmpty(job.getGroup()) ) {
+              pool.submit(
+                x,
+                new JobRunner.Builder(x).setJob(job).build(),
+                job.getClass().getSimpleName() + ":" + job.getId());
+            } else {
+              enqueue(pool, x, job);
             }
           }
         }, "Submitting job " + job.getId());
@@ -191,8 +154,6 @@ foam.CLASS({
             e.job.setStatus(JobStatus.FAILED);
             e.job.setException(String.valueOf(t));
             try { e.job.save(e.x); } catch ( Throwable ignore ) {}
-          } finally {
-            running_.remove(e.job.getId());
           }
 
           if ( e.job.getStatus() == JobStatus.FAILED ) {

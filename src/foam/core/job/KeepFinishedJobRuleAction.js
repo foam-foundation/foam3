@@ -10,27 +10,20 @@ foam.CLASS({
 
   implements: [ 'foam.core.ruler.RuleAction' ],
 
-  documentation: `Stops a put from reopening a Job that has already ended.
+  documentation: `Stops a resent put from undoing a Job that has already started.
 
     A submitter that never saw its first reply sends the same Job again, with the
-    same id and status SCHEDULED. If the Job had finished by then, that put would
-    write SCHEDULED over COMPLETED, and a poller waiting for COMPLETED would wait
-    forever. This rule is an update rule that runs before the write: when the
-    stored Job is COMPLETED or FAILED and the incoming one is SCHEDULED, it makes
-    the incoming Job a copy of the stored one, so the put changes nothing. An
-    update that carries any other status, such as one that backdates a finished
-    Job, is left alone.
+    same id and status SCHEDULED. A put of an existing id is an update, and only a
+    create submits a Job, so SCHEDULED on an update never runs anything: written over
+    COMPLETED or FAILED it would leave a poller waiting forever, and written over
+    SUSPENDED it would leave a Job nothing runs or sweeps. So when the incoming Job is
+    SCHEDULED and the stored one has any other status, this before rule makes the
+    incoming Job a copy of the stored one, and the put changes nothing. A running Job's
+    own saves carry RUNNING, SUSPENDING or an end status, so they pass.
 
-    A Job that is RUNNING is not guarded. A Job legitimately writes itself while
-    running (SuspendableJob puts SUSPENDING), and its own runner saves again when
-    it ends.
-
-    The resend can arrive while the runner saves COMPLETED. The RulerDAO reads the
-    old Job before any rule runs, so that old Job can still say RUNNING when the
-    stored one already says COMPLETED. The rule therefore sets requiresLock, which
-    holds the jobDAO's lock from here until the write, and checks the Job it reads
-    from the store under that lock, not oldObj. The runner's saves are updates too,
-    so they wait on the same lock.`,
+    The resend can arrive while the runner saves the end. The rule sets requiresLock,
+    so the jobDAO reads oldObj and writes under one lock, and oldObj is the Job as
+    stored at the write.`,
 
   javaImports: [
     'foam.lang.PropertyInfo'
@@ -41,13 +34,11 @@ foam.CLASS({
       name: 'applyAction',
       javaCode: `
         if ( ( (Job) obj ).getStatus() != JobStatus.SCHEDULED ) return;
-        Job stored = (Job) ruler.getDelegate().find_(x, obj);
-        if ( stored == null ) return;
-        if ( stored.getStatus() != JobStatus.COMPLETED && stored.getStatus() != JobStatus.FAILED ) return;
+        if ( ( (Job) oldObj ).getStatus() == JobStatus.SCHEDULED ) return;
 
         for ( Object o : obj.getClassInfo().getAxiomsByClass(PropertyInfo.class) ) {
           PropertyInfo p = (PropertyInfo) o;
-          if ( p.isSet(stored) ) p.set(obj, p.get(stored));
+          if ( p.isSet(oldObj) ) p.set(obj, p.get(oldObj));
           else                   p.clear(obj);
         }
       `

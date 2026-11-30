@@ -19,7 +19,6 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.Semaphore;
 
 public class RuleEngine extends ContextAwareSupport {
   protected DAO                      delegate_         = null;
@@ -29,12 +28,6 @@ public class RuleEngine extends ContextAwareSupport {
   protected Map<String, RuleHistory> savedRuleHistory_ = new HashMap<>();
   protected X                        userX_;
   protected CompoundContextAgency    asyncAgency_      = new CompoundContextAgency();
-  protected Semaphore                lock_             = null;
-
-  public RuleEngine(X x, X systemX, DAO delegate, Semaphore lock) {
-    this(x, systemX, delegate);
-    lock_ = lock;
-  }
 
   public RuleEngine(X x, X systemX, DAO delegate) {
     setX(systemX);
@@ -66,11 +59,10 @@ public class RuleEngine extends ContextAwareSupport {
    * @param oldObj - Old FObject supplied to rules for execution
    */
 
-  public boolean execute(List<Rule> rules, FObject obj, FObject oldObj) {
+  public void execute(List<Rule> rules, FObject obj, FObject oldObj) {
     CompoundContextAgency compoundAgency = new CompoundContextAgency();
     ContextualizingAgency agency         = new ContextualizingAgency(compoundAgency, userX_, getX());
     Logger                logger         = (Logger) getX().get("logger");
-    boolean               locked         = false;
 
     for ( Rule rule : rules ) {
       PM pm = PM.create(getX(), RulerDAO.getOwnClassInfo(), rule.getDaoKey(), rule.getId());
@@ -80,16 +72,8 @@ public class RuleEngine extends ContextAwareSupport {
         if ( ! checkPermission(rule, obj)  ) continue;
         if ( ! rule.ruleF(userX_, oldObj, obj) ) continue;
 
-        // Uninterruptible: an interrupted acquire() would leave locked true with no permit
-        // held, and the release after the write would then add a second permit.
-        if ( ! locked && lock_ != null && rule.getRequiresLock() ) {
-          lock_.acquireUninterruptibly();
-          locked = true;
-        }
-
         applyRule(rule, obj, oldObj, agency);
       } catch (Exception e) {
-        if ( locked ) lock_.release();
         // To be expected if a rule blocks an operation. Not an error.
         logger.debug(this.getClass().getSimpleName(), "id", rule.getId(), "\\nrule", rule, "\\nobj", obj, "\\nold", oldObj, "\\n", e);
         throw e;
@@ -107,9 +91,6 @@ public class RuleEngine extends ContextAwareSupport {
     try {
       compoundAgency.execute(x_);
     } catch (Exception e) {
-      // The caller never learns it holds the lock when this throws, so release it here.
-      if ( locked ) lock_.release();
-
       // Allow network exceptions to pass through
       // TODO: use foam.lang.Exception when interface properties
       //       are supported in Java generation
@@ -131,8 +112,6 @@ public class RuleEngine extends ContextAwareSupport {
       logger.error(message, e);
       throw new RuntimeException(message, e);
     }
-
-    return locked;
  }
 
   /**

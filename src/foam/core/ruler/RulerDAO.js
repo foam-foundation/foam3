@@ -29,7 +29,7 @@ foam.CLASS({
     'foam.core.dao.Operation',
     'foam.core.logger.Logger',
     'java.util.ArrayList',
-    'java.util.concurrent.Semaphore',
+    'java.util.concurrent.locks.ReentrantLock',
     'java.util.List',
     'java.util.Map',
     'static foam.mlang.MLang.*'
@@ -44,8 +44,11 @@ foam.CLASS({
     {
       class: 'Object',
       name: 'lock',
-      javaType: 'java.util.concurrent.Semaphore',
-      javaFactory: 'return new Semaphore(1, true);'
+      documentation: `Held from the read of the stored object to the write when a before rule
+        sets requiresLock. Reentrant, so a before rule that writes to the same DAO on the
+        same thread does not wait on itself.`,
+      javaType: 'java.util.concurrent.locks.ReentrantLock',
+      javaFactory: 'return new ReentrantLock(true);'
     },
     {
       class: 'FObjectProperty',
@@ -169,14 +172,19 @@ foam.CLASS({
   methods: [
     {
       name: 'put_',
-      javaCode: `FObject oldObj = getDelegate().find_(x, obj);
-boolean locked = false;
+      javaCode: `// The read below decides create or update and is the oldObj every rule sees. A rule
+// that sets requiresLock needs that read to still be true at the write, so the lock
+// covers both: two puts of one new id cannot both see no object and both create.
+boolean locked = requiresLock();
+if ( locked ) getLock().lock();
+FObject oldObj;
 FObject ret;
 try {
+  oldObj = getDelegate().find_(x, obj);
   if ( oldObj == null ) {
-    locked = applyRules(x, obj, oldObj, getCreateBefore());
+    applyRules(x, obj, oldObj, getCreateBefore());
   } else {
-    locked = applyRules(x, obj, oldObj, getUpdateBefore());
+    applyRules(x, obj, oldObj, getUpdateBefore());
   }
 
   // Clone and pass unfrozen object to 'sync' 'after' rules so, similar
@@ -186,7 +194,7 @@ try {
 
   ret = getDelegate().put_(x, obj);
 } finally {
-  if ( locked ) getLock().release();
+  if ( locked ) getLock().unlock();
 }
 
 if ( ret != null ) {
@@ -218,9 +226,18 @@ return ret;`
     },
     {
       name: 'remove_',
-      javaCode: `FObject oldObj = getDelegate().find_(x, obj);
-applyRules(x, obj, oldObj, getRemoveBefore());
-FObject ret =  getDelegate().remove_(x, obj);
+      javaCode: `// A remove takes the same lock, so it cannot land between a locked put's read and write.
+boolean locked = requiresLock();
+if ( locked ) getLock().lock();
+FObject oldObj;
+FObject ret;
+try {
+  oldObj = getDelegate().find_(x, obj);
+  applyRules(x, obj, oldObj, getRemoveBefore());
+  ret = getDelegate().remove_(x, obj);
+} finally {
+  if ( locked ) getLock().unlock();
+}
 applyRules(x, ret, oldObj, getRemoveAfter());
 applyRules(x, ret, oldObj, getRemoveAsync());
 return ret;`
@@ -238,30 +255,36 @@ return ret;`
 return groups != null && ! groups.isEmpty();`
     },
     {
-      name: 'applyRules',
+      name: 'requiresLock',
       type: 'boolean',
-      args: 'Context x, foam.lang.FObject obj, foam.lang.FObject oldObj, Predicate pred',
-      javaCode: `var logger = (Logger) x.get("logger");
-var     ruleGroups = getRuleGroups().get(pred);
-var     sink       = getRulesList().get(pred);
-boolean locked     = false;
-try {
-  for ( var rg : ruleGroups ) {
-    if ( rg.ruleF(x, oldObj, obj) ) {
-      var rules = ((ArraySink) sink.getGroups().get(rg.getId())).getArray();
-      if ( ! rules.isEmpty() ) {
-        // Each rule group gets its own engine. Once one group holds the lock, the next
-        // gets none to take: the lock is not reentrant, so a second acquire would wait forever.
-        locked |= new RuleEngine(x, getX(), getDelegate(), locked ? null : getLock()).execute(rules, obj, oldObj);
-      }
+      documentation: `Whether an enabled before rule of this DAO sets requiresLock. Read on every
+        write from the same cached lists applyRules runs, so enabling or disabling such a
+        rule takes effect on the next put.`,
+      javaCode: `for ( Predicate pred : new Predicate[] { getCreateBefore(), getUpdateBefore(), getRemoveBefore() } ) {
+  GroupBy groups = getRulesList().get(pred);
+  if ( groups == null ) continue;
+  for ( Object key : groups.getGroupKeys() ) {
+    for ( Object rule : ((ArraySink) groups.getGroups().get(key)).getArray() ) {
+      if ( ((Rule) rule).getRequiresLock() ) return true;
     }
   }
-} catch (RuntimeException e) {
-  // A later group threw, so put_ never learns an earlier group took the lock.
-  if ( locked ) getLock().release();
-  throw e;
 }
-return locked;
+return false;`
+    },
+    {
+      name: 'applyRules',
+      args: 'Context x, foam.lang.FObject obj, foam.lang.FObject oldObj, Predicate pred',
+      javaCode: `var logger = (Logger) x.get("logger");
+var ruleGroups = getRuleGroups().get(pred);
+var sink       = getRulesList().get(pred);
+for ( var rg : ruleGroups ) {
+  if ( rg.ruleF(x, oldObj, obj) ) {
+    var rules = ((ArraySink) sink.getGroups().get(rg.getId())).getArray();
+    if ( ! rules.isEmpty() ) {
+      new RuleEngine(x, getX(), getDelegate()).execute(rules, obj, oldObj);
+    }
+  }
+}
 `
     },
     {

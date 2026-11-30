@@ -21,7 +21,7 @@ p({
   "id": "foam_core_job_KeepFinishedJob",
   "name": "Keep a finished job finished",
   "priority": 100,
-  "documentation": "A put that arrives after the Job has COMPLETED or FAILED (a resent submit) must not write SCHEDULED over the result, or a poller never sees the end.",
+  "documentation": "A resent submit (status SCHEDULED) of a Job that has already started must change nothing, or a poller never sees the end. requiresLock makes the read of the stored Job and the write one step.",
   "ruleGroup": "default",
   "daoKey": "jobDAO",
   "operation": 1,

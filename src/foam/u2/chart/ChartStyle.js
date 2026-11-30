@@ -76,9 +76,11 @@ foam.ENUM({
     {
       name: 'BOLD',
       label: 'Bold',
-      // Thicker lines and dots, for a chart read from across a room or by
-      // someone who needs clearer marks.
-      lineDefaults: { borderWidth: 2.5, pointRadius: 3 }
+      // Heavy lines and large dots over a light area, for a chart read from
+      // across a room or by someone who needs clearer marks. Classic already
+      // draws 2 px lines with 3 px dots, so less would look the same.
+      areaOpacity: 0.15,
+      lineDefaults: { borderWidth: 3.5, pointRadius: 5 }
     }
   ]
 });

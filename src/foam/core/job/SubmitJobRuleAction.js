@@ -28,9 +28,8 @@ foam.CLASS({
     Two puts of one new id at the same moment can both be creates, since RulerDAO decides
     create or update before any rule's lock. The second one finds the id in running_, or,
     once the first run has ended, a stored Job that is no longer SCHEDULED, and does not
-    submit it again. TEMPORARY: foam3 #5985 makes that decision under the lock,
-    so only one put is a create; once it merges, drop running_ and give the rule
-    requiresLock.
+    submit it again. The rule cannot take the lock instead: a lock on an after rule
+    is never released.
 
     The Agency lookup happens outside the agency agent so that a dao.cmd()
     probe reports a missing threadPool instead of failing inside it, and so
@@ -70,7 +69,7 @@ foam.CLASS({
     // action keeps its own groups, and a group "batch-1" on each never waits for the other.
     protected final Map<String, GroupQueue> groups_ = new HashMap<>();
 
-    // TEMPORARY until foam3 #5985: ids submitted and not ended yet, so a second create of
+    // Ids submitted and not ended yet, so a second create of
     // the same id does not run it twice. An id leaves when its runner ends; by then the Job
     // is stored, so a later put of it is an update and never reaches this rule.
     protected final Set<String> running_ = ConcurrentHashMap.newKeySet();
@@ -100,7 +99,7 @@ foam.CLASS({
         agency.submit(x, new ContextAgent() {
           @Override
           public void execute(X x) {
-            // TEMPORARY until foam3 #5985 (see running_). The second create of an id can
+            // A second create of an id is skipped (see running_). It can also
             // reach this agent after the first run has ended and left running_; the stored
             // Job then reads RUNNING or later, never SCHEDULED, so it is skipped too.
             if ( ! running_.add(job.getId()) ) return;

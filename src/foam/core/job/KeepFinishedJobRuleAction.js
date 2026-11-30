@@ -31,8 +31,8 @@ foam.CLASS({
     runs on a create: two puts of one new id can both read no Job, and the second must
     not write SCHEDULED over the Job the first one started.
 
-    TEMPORARY: foam3 #5985 moves the lock before RulerDAO's read, so oldObj is the
-    stored Job at the write. Once it merges, check oldObj and drop the second read.`,
+    TEMPORARY: foam3 #5985 makes the ruler read oldObj again once a rule holds the
+    lock. Once it merges, check oldObj and drop the second read.`,
 
   javaImports: [
     'foam.lang.PropertyInfo'

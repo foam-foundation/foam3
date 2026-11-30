@@ -478,8 +478,9 @@ foam.CLASS({
     {
       name: 'testDirectRunIsNotStored',
       documentation: `A Job can also run without the jobDAO, as a DAO command does
-        (dao.cmd(job)). It has no id, so its progress reports must not put it in the jobDAO:
-        that put would be a SCHEDULED create, and the submit rule would run it a second time.`,
+        (dao.cmd(job)). Its progress reports must not put it in the jobDAO: that put would be a
+        SCHEDULED create, and the submit rule would run it a second time. A browser gives every
+        Job it sends an id, so the check covers a Job with an id as well as one without.`,
       args: 'X x, foam.dao.DAO jobDAO',
       javaCode: `
         String tag = "direct-" + UUID.randomUUID();
@@ -496,12 +497,24 @@ foam.CLASS({
         test(SafetyUtil.isEmpty(job.getId()), "a Job run directly keeps no id, actual: " + job.getId());
         expect(after - before, 0L, "a Job run directly is not put in the jobDAO");
         test(CountingJob.RUNS.get(tag) == null, "a Job run directly is not started by the submit rule");
+
+        String sentTag = "direct-sent-" + UUID.randomUUID();
+        CountingJob sent = new CountingJob();
+        sent.setId(UUID.randomUUID().toString());
+        sent.setTag(sentTag);
+        sent.reportProgress(x, "running directly", 50);
+        sent.save(x);
+        try {
+          Thread.sleep(300);
+        } catch ( InterruptedException e ) { }
+        test(jobDAO.find(sent.getId()) == null, "a Job run directly with an id is not put in the jobDAO");
+        test(CountingJob.RUNS.get(sentTag) == null, "a Job run directly with an id is not started by the submit rule");
       `
     },
     {
       name: 'testRemovedRunningJobRunsOnce',
-      documentation: `A Job removed while it runs: its runner still saves the end, and with no
-        stored Job that save is a create. The submit rule must not start the Job again.`,
+      documentation: `A Job removed while it runs: its runner still saves the end. With no stored
+        Job, that save must not create the Job again and have the submit rule start it.`,
       args: 'foam.dao.DAO jobDAO',
       javaCode: `
         String tag = "removed-" + UUID.randomUUID();

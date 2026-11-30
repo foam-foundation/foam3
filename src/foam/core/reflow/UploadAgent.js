@@ -191,6 +191,8 @@ foam.CLASS({
     },
 
     async function normalizeObj() {
+      // Job.normalizeObj makes the id, so a resent put updates this Job instead of running it twice.
+      await this.SUPER();
       this.compressed = await this.compressData(this.data);
     },
 

@@ -34,7 +34,8 @@ foam.CLASS({
 
   constants: [
     { name: 'AWAIT_TIMEOUT', type: 'Long',   value: 30000 },
-    { name: 'UPLOAD_DAO',       type: 'String', value: 'uploadJobTestDAO' }
+    { name: 'UPLOAD_DAO',       type: 'String', value: 'uploadJobTestDAO' },
+    { name: 'SUBMITTER_ONLY_CLASS', type: 'String', value: 'foam.core.reflow.test.SubmitterOnlyRow' }
   ],
 
   methods: [
@@ -44,6 +45,7 @@ foam.CLASS({
         testStoresRows(x);
         testResentPutAddsNothing(x);
         testNodeStyleAgent(x);
+        testRowClassOnlyTheSubmitterKnows(x);
         testUnknownKeyFails(x);
         testEmptyKeyFails(x);
         testEmptyPayloadFails(x);
@@ -101,6 +103,39 @@ foam.CLASS({
         Job done = submitAndWait(x, agent);
         test(done.getStatus() == JobStatus.COMPLETED, "a batch carrying data directly completes, actual: " + done.getStatus());
         expect(count(x) - before, 3L, "its rows are stored");
+      `
+    },
+    {
+      name: 'testRowClassOnlyTheSubmitterKnows',
+      documentation: `A row of a collection a user generated at runtime has a class only the user's
+        context can resolve; no Java class has its name. The jobDAO freezes a copy of the Job with no
+        context, and the rows used to be decoded right there, so such a batch failed on submit with
+        "Failed to parse decompressed JSON". Here a facetManager in the submitter's context is the
+        only thing that knows SUBMITTER_ONLY_CLASS.`,
+      args: 'X x',
+      javaCode: `
+        X sx = x.put("facetManager", new foam.lang.SimpleFacetManager() {
+          public foam.lang.ClassInfo getClassInfo(String clsName, X cx) {
+            if ( SUBMITTER_ONLY_CLASS.equals(clsName) ) return UploadTestRow.getOwnClassInfo();
+            return super.getClassInfo(clsName, cx);
+          }
+        });
+        String json = json(x, 2, "submitter").replace(
+          "\\"" + UploadTestRow.getOwnClassInfo().getId() + "\\"", "\\"" + SUBMITTER_ONLY_CLASS + "\\"");
+        test(json.contains(SUBMITTER_ONLY_CLASS), "the batch names its rows' class SUBMITTER_ONLY_CLASS");
+
+        long before = count(x);
+        Job    done    = null;
+        String failure = "";
+        try {
+          done = submitAndWait(sx, agentFor(UPLOAD_DAO, json));
+        } catch ( RuntimeException e ) {
+          failure = e.getMessage();
+        }
+        test(done != null && done.getStatus() == JobStatus.COMPLETED,
+          "a batch whose row class only the submitter's context knows completes, actual: "
+          + ( done == null ? "submit failed: " + failure : done.getStatus() + " " + done.getException() ));
+        expect(count(x) - before, 2L, "its rows are stored");
       `
     },
     {
@@ -183,19 +218,35 @@ foam.CLASS({
       type: 'foam.core.reflow.UploadAgent',
       args: 'X x, String key, int n, String tag',
       javaCode: `
+        return agentFor(key, json(x, n, tag));
+      `
+    },
+    {
+      name: 'json',
+      documentation: 'n rows as the JSON array a browser compresses.',
+      type: 'String',
+      args: 'X x, int n, String tag',
+      javaCode: `
+        StringBuilder json = new StringBuilder("[");
+        for ( int i = 0 ; i < n ; i++ ) {
+          JSONFObjectFormatter f = new JSONFObjectFormatter(x);
+          f.output(row(tag + "-" + i));
+          if ( i > 0 ) json.append(',');
+          json.append(f.builder());
+        }
+        return json.append(']').toString();
+      `
+    },
+    {
+      name: 'agentFor',
+      documentation: 'A batch carrying this JSON array of rows in the compressed property.',
+      type: 'foam.core.reflow.UploadAgent',
+      args: 'String key, String json',
+      javaCode: `
         try {
-          StringBuilder json = new StringBuilder("[");
-          for ( int i = 0 ; i < n ; i++ ) {
-            JSONFObjectFormatter f = new JSONFObjectFormatter(x);
-            f.output(row(tag + "-" + i));
-            if ( i > 0 ) json.append(',');
-            json.append(f.builder());
-          }
-          json.append(']');
-
           ByteArrayOutputStream bytes = new ByteArrayOutputStream();
           try ( GZIPOutputStream gz = new GZIPOutputStream(bytes) ) {
-            gz.write(json.toString().getBytes("UTF-8"));
+            gz.write(json.getBytes("UTF-8"));
           }
           foam.core.reflow.UploadAgent agent = new foam.core.reflow.UploadAgent();
           agent.setDaoKey(key);

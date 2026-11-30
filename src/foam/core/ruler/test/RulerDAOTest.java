@@ -51,6 +51,7 @@ public class RulerDAOTest extends Test {
     testAgencyThrowBlocksPut(x);
     testNoAfterRuleWritesOnce(x);
     testLockRuleSeesStoredObject(x);
+    testLockRulePredicateSeesStoredObject(x);
     testInterruptedPutKeepsOnePermit(x);
     testAfterAndAsyncLockRulesReleaseTheLock(x);
   }
@@ -114,6 +115,60 @@ public class RulerDAOTest extends Test {
     lockDAO.put_(x, update);
     test(seen.size() == 1 && "Stored".equals(seen.get(0)),
       "A requiresLock rule sees the object as stored once it holds the lock, actual: " + seen);
+
+    localRuleDAO.remove_(x, writer);
+    localRuleDAO.remove_(x, locker);
+  }
+
+  /**
+   * A requiresLock rule's predicate is checked on the object as stored once the rule holds
+   * the lock, not on RulerDAO's earlier read. Here the lock rule matches only when the stored
+   * lastName is "Stored", which a higher-priority rule writes after RulerDAO's read: checked
+   * on that read ("Original") the rule would be skipped.
+   */
+  public void testLockRulePredicateSeesStoredObject(X x) {
+    MDAO store = new MDAO(User.getOwnClassInfo());
+    DAO lockDAO = new RulerDAO(x, store, "lockPredicateUserDAO");
+    RuleGroup rg = new RuleGroup();
+    rg.setId("users:lock rule");
+    rgDAO.put(rg);
+
+    User user = new User();
+    user.setId(32);
+    user.setFirstName("Nadia");
+    user.setLastName("Original");
+    store.put_(x, user);
+
+    Rule writer = new Rule();
+    writer.setId("lockPredicateWriter");
+    writer.setName("rule. another write lands after the read");
+    writer.setRuleGroup("users:lock rule");
+    writer.setDaoKey("lockPredicateUserDAO");
+    writer.setOperation(Operation.UPDATE);
+    writer.setPriority(200);
+    writer.setLifecycleState(LifecycleState.ACTIVE);
+    writer.setAction((x1, obj, oldObj, ruler, r, agent) -> {
+      User stored = (User) ((User) oldObj).fclone();
+      stored.setLastName("Stored");
+      store.put_(x1, stored);
+    });
+    writer = (Rule) localRuleDAO.put_(x, writer);
+    List<Object> seen = new java.util.ArrayList<>();
+    Rule locker = lockRule(x, "lockPredicateLocker", "lockPredicateUserDAO", false, false, seen);
+    locker = (Rule) locker.fclone();
+    locker.setPredicate(new foam.mlang.predicate.AbstractPredicate(x) {
+      public boolean f(Object obj) { return true; }
+      public boolean ruleF(X x1, foam.lang.FObject o, foam.lang.FObject n) {
+        return o != null && "Stored".equals(((User) o).getLastName());
+      }
+    });
+    locker = (Rule) localRuleDAO.put_(x, locker);
+
+    User update = (User) user.fclone();
+    update.setFirstName("Nadia B");
+    lockDAO.put_(x, update);
+    test(seen.size() == 1 && "Stored".equals(seen.get(0)),
+      "A requiresLock rule's predicate is checked on the object as stored once it holds the lock, actual: " + seen);
 
     localRuleDAO.remove_(x, writer);
     localRuleDAO.remove_(x, locker);

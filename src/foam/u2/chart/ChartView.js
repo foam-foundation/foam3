@@ -20,10 +20,15 @@ foam.CLASS({
     (a theme token such as $primary400 turned into its hex value) and are
     written as SVG attributes. Text, grid and axis colours come from CSS
     tokens, so they follow a light or dark theme switch.
+
+    chartTheme (a ChartTheme) picks the default colours and the drawing style.
+    A chart type reads it through defaultColor, fillFor, barAttrs and styled,
+    so a new theme needs no change in any chart.
   `,
 
   requires: [
     'foam.u2.chart.ChartLegend',
+    'foam.u2.chart.ChartTheme',
     'foam.u2.chart.Dataset',
     'foam.u2.chart.LegendPosition'
   ],
@@ -35,9 +40,9 @@ foam.CLASS({
       value: 2
     },
     {
-      name: 'DEFAULT_COLORS',
-      documentation: 'Series colours when the caller sets none, as theme tokens.',
-      value: [ '$primary400', '$orange400', '$green400', '$purple400', '$red400', '$blue400', '$grey400' ]
+      name: 'GRADIENT_END_OPACITY',
+      documentation: 'How solid a gradient fill is at its base, against 1 at its tip: 0.55 still reads as the series colour.',
+      value: 0.55
     },
     {
       name: 'TOOLTIP_OFFSET_PX',
@@ -152,6 +157,13 @@ foam.CLASS({
       value: true,
       documentation: 'Whether clicking a legend entry hides and shows its series.'
     },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartTheme',
+      name: 'chartTheme',
+      value: 'CLASSIC',
+      documentation: 'The default colours and the drawing style. Not named theme, which views import as the app theme.'
+    },
     { class: 'Boolean', name: 'showTooltips', value: true },
     {
       class: 'Boolean',
@@ -177,6 +189,10 @@ foam.CLASS({
     {
       name: 'tooltip_',
       documentation: 'The floating tooltip element.'
+    },
+    {
+      name: 'gradients_',
+      documentation: 'The gradients the current drawing holds: { defs, ids } with ids[key] the id of one already written.'
     },
     {
       name: 'measureCtx_',
@@ -219,6 +235,7 @@ foam.CLASS({
           })
           .add(this.dynamic(function(labels, datasets, hidden_, size_) {
             if ( ! size_ || size_.w < self.MIN_PLOT_PX || size_.h < self.MIN_PLOT_PX ) return;
+            self.gradients_ = null;
             this.start('svg')
               .attrs({ width: size_.w, height: size_.h, role: 'img' })
               .on('mouseleave', self.hideTooltip)
@@ -268,7 +285,71 @@ foam.CLASS({
     },
 
     function defaultColor(i) {
-      return foam.CSS.returnTokenValue(this.DEFAULT_COLORS[i % this.DEFAULT_COLORS.length], this.cls_, this.__subContext__);
+      var colors = this.chartTheme.colors;
+      return foam.CSS.returnTokenValue(colors[i % colors.length], this.cls_, this.__subContext__);
+    },
+
+    function fillFor(parent, color, opt_horizontal, opt_negative) {
+      // The fill of a bar or an area in color. With a gradient theme it is a
+      // url(#id) to a gradient that fades from color at the tip toward the
+      // base: top to bottom for an upright bar, right to left for a
+      // horizontal one, and the other way for a bar below zero, whose tip is
+      // at the bottom or the left. One gradient per colour and direction is
+      // written into a <defs> in parent. The id carries the chart's $UID: two
+      // charts on a page each get their own, otherwise the second would
+      // paint with the first one's gradient.
+      if ( ! this.chartTheme.gradient ) return color;
+      var key = color + ( opt_horizontal ? '|h' : '|v' ) + ( opt_negative ? '-' : '+' );
+      if ( ! this.gradients_ ) {
+        var defs = parent.start('defs');
+        defs.end();
+        this.gradients_ = { defs: defs, ids: {} };
+      }
+      var id = this.gradients_.ids[key];
+      if ( ! id ) {
+        id = 'foam-chart-' + this.$UID + '-g' + Object.keys(this.gradients_.ids).length;
+        this.gradients_.ids[key] = id;
+        this.gradients_.defs.start('linearGradient')
+          .attrs(Object.assign({ id: id, x1: 0, y1: 0, x2: 0, y2: 0 }, this.gradientEnds_(opt_horizontal, opt_negative)))
+          .start('stop').attrs({ offset: 0, 'stop-color': color }).end()
+          .start('stop').attrs({ offset: 1, 'stop-color': color, 'stop-opacity': this.GRADIENT_END_OPACITY }).end()
+        .end();
+      }
+      return 'url(#' + id + ')';
+    },
+
+    function gradientEnds_(horizontal, negative) {
+      // Where a gradient starts (the solid tip) and ends (the faded base), as
+      // fractions of the shape's box: an upright bar is solid at the top.
+      if ( horizontal ) return negative ? { x1: 0, x2: 1 } : { x1: 1, x2: 0 };
+      return negative ? { y1: 1, y2: 0 } : { y1: 0, y2: 1 };
+    },
+
+    function barAttrs(parent, r, color, opt) {
+      // The attributes of a bar at r ({ x, y, width, height }) in color: the
+      // theme's fill, and its rounded corners unless the bar is a segment of
+      // a stack, where square ends meet without gaps. The radius never passes
+      // half the bar, so a 3-pixel bar is a pill, not a blot. opt holds
+      // horizontal, stacked and negative (a bar below zero), each false if left out.
+      opt = opt || {};
+      var attrs  = Object.assign({ fill: this.fillFor(parent, color, opt.horizontal, opt.negative) }, r);
+      var radius = opt.stacked ? 0 : Math.min(this.chartTheme.barRadiusPx, r.width / 2, r.height / 2);
+      if ( radius > 0 ) { attrs.rx = radius; attrs.ry = radius; }
+      return attrs;
+    },
+
+    function styled(ds) {
+      // ds with the theme's lineDefaults for each option its caller left
+      // unset. A caller's tension: 0 stays straight under a smooth theme. ds
+      // itself comes back when the theme changes nothing, otherwise a shallow
+      // copy, which shares the data array: this runs on every redraw.
+      var defaults = this.chartTheme.lineDefaults, out = ds;
+      for ( var key in defaults ) {
+        if ( ! ds.cls_.getAxiomByName(key) || ds.hasOwnProperty(key) ) continue;
+        if ( out === ds ) out = ds.shallowClone();
+        out[key] = defaults[key];
+      }
+      return out;
     },
 
     function textWidth(s) {

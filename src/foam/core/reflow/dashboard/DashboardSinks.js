@@ -85,7 +85,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] }
   ],
@@ -143,7 +143,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
+      expression: function(chartTheme, groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount) {
 
@@ -221,7 +221,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           showTooltipSum:    showTooltipSum,
           animate:           animate,
-          animationDuration: animationDuration
+          animationDuration: animationDuration,
+          chartTheme:        chartTheme
         });
       }
     }
@@ -266,7 +267,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Pie Chart Settings', order: 1, collapsable: true,
       properties: ['showPercentages', 'cutoutPercentage', 'clockwise', 'rotation', 'disableLegendClick', 'emptyValueMessage'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] }
   ],
@@ -343,7 +344,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showPercentages, cutoutPercentage, clockwise, rotation,
+      expression: function(chartTheme, groups, groupKeys, colors, showPercentages, cutoutPercentage, clockwise, rotation,
                           showLegend, legendPosition, showTooltips, showTooltipSum, animate, animationDuration,
                           disableLegendClick, legendMinWidthPercent, legendMaxWidthPercent) {
 
@@ -392,7 +393,8 @@ foam.CLASS({
           showTooltips:          showTooltips,
           showTooltipSum:        showTooltipSum,
           animate:               animate,
-          animationDuration:     animationDuration
+          animationDuration:     animationDuration,
+          chartTheme:            chartTheme
         });
       }
     }
@@ -465,7 +467,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] }
   ],
@@ -513,7 +515,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
+      expression: function(chartTheme, cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount, onClickScript) {
 
@@ -647,6 +649,7 @@ foam.CLASS({
           showTooltipSum:    showTooltipSum,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onBarClick: typeof clickHandler !== 'function' ? null : function(di, i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -694,6 +697,19 @@ foam.CLASS({
     'foam.u2.chart.LineChart'
   ],
 
+  constants: [
+    {
+      name: 'DEFAULT_TENSION',
+      documentation: 'Line Tension when the theme sets none: 0.1 bends a line slightly through its points.',
+      value: 0.1
+    },
+    {
+      name: 'DEFAULT_POINT_RADIUS',
+      documentation: 'Point Radius, in pixels, when the theme sets none.',
+      value: 3
+    }
+  ],
+
   messages: [
     { name: 'MIN_EQ_MAX', message: 'Min and max values cannot be equal' },
     { name: 'MIN_GT_MAX', message: 'Min cannot be greater than max' },
@@ -709,11 +725,21 @@ foam.CLASS({
     { class: 'String', name: 'xAxisLabel', label: 'X-Axis Label' },
     { class: 'String', name: 'yAxisLabel', label: 'Y-Axis Label' },
     { class: 'Boolean', name: 'fill', label: 'Fill Area', value: false },
-    { class: 'Double', name: 'tension', label: 'Line Tension', value: 0.1,
+    // Tension and Point Radius follow the Theme until the user types a value:
+    // picking Vivid turns an untouched 0.1 into its smooth 0.4.
+    { class: 'Double', name: 'tension', label: 'Line Tension',
+      expression: function(chartTheme) {
+        var d = chartTheme.lineDefaults;
+        return 'tension' in d ? d.tension : this.DEFAULT_TENSION;
+      },
       help: 'Bezier curve tension (0 = straight lines)' },
     { class: 'Boolean', name: 'stepped', label: 'Stepped Line', value: false },
     { class: 'Boolean', name: 'showPoints', label: 'Show Points', value: true },
-    { class: 'Int', name: 'pointRadius', label: 'Point Radius', value: 3,
+    { class: 'Int', name: 'pointRadius', label: 'Point Radius',
+      expression: function(chartTheme) {
+        var d = chartTheme.lineDefaults;
+        return 'pointRadius' in d ? d.pointRadius : this.DEFAULT_POINT_RADIUS;
+      },
       visibility: function(showPoints) {
         return showPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       } },
@@ -836,7 +862,8 @@ foam.CLASS({
         showTooltips:      showTooltips,
         showTooltipSum:    showTooltipSum,
         animate:           animate,
-        animationDuration: animationDuration
+        animationDuration: animationDuration,
+        chartTheme:        this.chartTheme
       });
     },
 
@@ -949,7 +976,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
@@ -1008,7 +1035,7 @@ foam.CLASS({
     name: 'chart_',
     hidden: true,
     transient: true,
-    expression: function(groups, arg1, arg2, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
+    expression: function(chartTheme, groups, arg1, arg2, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
                         fill, tension, stepped, showPoints, pointRadius, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
@@ -1086,7 +1113,6 @@ foam.CLASS({
       var datasetConfig = {
         label: (arg2 && arg2.label) || this.totalName_(arg2),
         data: data,
-        borderWidth: 2,
         fill: fill,
         tension: tension,
         stepped: stepped,
@@ -1157,7 +1183,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
@@ -1208,7 +1234,7 @@ foam.CLASS({
     name: 'chart_',
     hidden: true,
     transient: true,
-    expression: function(cols, rows, xFunc, yFunc, acc, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
+    expression: function(chartTheme, cols, rows, xFunc, yFunc, acc, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
                         fill, tension, stepped, showPoints, pointRadius, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
@@ -1299,7 +1325,6 @@ foam.CLASS({
         var datasetConfig = {
           label: lineKey.toString(),
           data: data,
-          borderWidth: 2,
           fill: fill,
           tension: tension,
           stepped: stepped,
@@ -1927,7 +1952,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Scatter Chart Settings', order: 1, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The scatter has no alignment, aspect ratio or tooltip sum, but
@@ -2017,6 +2042,7 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartTheme:        this.chartTheme,
           onPointClick: typeof click !== 'function' ? null : function(di, j, evt) {
             try {
               var p   = datasets[di].data[j];
@@ -2153,7 +2179,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Candlestick Chart Settings', order: 1, collapsable: true,
       properties: ['timeUnit', 'xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The candlestick has no alignment, aspect ratio or tooltip sum, but
@@ -2233,6 +2259,7 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartTheme:        this.chartTheme,
           onCandleClick: typeof click !== 'function' ? null : function(j, evt) {
             try {
               var c   = data[j];
@@ -2299,7 +2326,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Radar Chart Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The radar keeps its shape whatever the card's size, but
@@ -2352,7 +2379,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips, showTooltipSum,
+      expression: function(chartTheme, cols, rows, colors, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, onClickScript) {
         var self      = this;
         var rowGroups = rows && rows.groups ? rows.groups : {};
@@ -2396,6 +2423,7 @@ foam.CLASS({
           showTooltipSum:    showTooltipSum,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onPointClick: typeof clickHandler !== 'function' ? null : function(di, j, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2453,7 +2481,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] },
     // The heatmap has no alignment, aspect ratio or tooltip sum, but
@@ -2505,7 +2533,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, xAxisLabel, yAxisLabel, showValues, showLegend,
+      expression: function(chartTheme, cols, rows, colors, xAxisLabel, yAxisLabel, showValues, showLegend,
                           legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
@@ -2557,6 +2585,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onCellClick: typeof click !== 'function' ? null : function(xi, yi, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2607,7 +2636,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Sunburst Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The sunburst has no alignment, aspect ratio or tooltip sum, but
@@ -2658,7 +2687,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartTheme, cols, rows, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
@@ -2717,6 +2746,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onSliceClick: typeof click !== 'function' ? null : function(j, k, evt) {
             try {
               var box   = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2768,7 +2798,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Histogram Settings', order: 1, collapsable: true,
       properties: ['binCount', 'xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The histogram has no alignment, aspect ratio or tooltip sum, but
@@ -2866,6 +2896,7 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartTheme:        this.chartTheme,
           onBinClick: typeof click !== 'function' ? null : function(di, j, evt) {
             try {
               var b   = chart.bins();
@@ -2942,7 +2973,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] },
     // The waterfall has no alignment, aspect ratio or tooltip sum, but
@@ -2995,7 +3026,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
+      expression: function(chartTheme, groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
@@ -3039,6 +3070,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onStepClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box   = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3095,7 +3127,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Funnel Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The funnel has no alignment, aspect ratio or tooltip sum, but
@@ -3144,7 +3176,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, sortByValue, showLegend, legendPosition, showTooltips,
+      expression: function(chartTheme, groups, colors, sortByValue, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         var keys = this.groupKeys_(this);
@@ -3182,6 +3214,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onStepClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3233,7 +3266,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Box Plot Settings', order: 1, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The box plot has no alignment, aspect ratio or tooltip sum, but
@@ -3287,7 +3320,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, xAxisLabel, yAxisLabel, showGridLines, showLegend,
+      expression: function(chartTheme, cols, rows, colors, xAxisLabel, yAxisLabel, showGridLines, showLegend,
                           legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var self      = this;
         var rowGroups = rows && rows.groups ? rows.groups : {};
@@ -3338,7 +3371,8 @@ foam.CLASS({
           legendPosition:    legendPosition,
           showTooltips:      showTooltips,
           animate:           animate,
-          animationDuration: animationDuration
+          animationDuration: animationDuration,
+          chartTheme:        chartTheme
         });
         if ( typeof click === 'function' ) {
           chart.onBoxClick = function(di, j, evt) {
@@ -3393,7 +3427,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Treemap Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The treemap has no alignment, aspect ratio or tooltip sum, but
@@ -3455,7 +3489,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartTheme, groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         // With Top N set the server's order is kept in groupKeys, with
@@ -3495,6 +3529,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onRectClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3545,7 +3580,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Polar Area Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The polar area has no alignment, aspect ratio or tooltip sum, but
@@ -3607,7 +3642,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartTheme, groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         // With Top N set the server's order is kept in groupKeys, with
@@ -3647,6 +3682,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onWedgeClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3740,7 +3776,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Gauge Settings', order: 1, collapsable: true,
       properties: [ 'onClickScript' ] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: [ 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage' ] },
+      properties: [ 'chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage' ] },
     // The gauge has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3797,7 +3833,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(total, maxValue, bands, showLegend, legendPosition, showTooltips,
+      expression: function(chartTheme, total, maxValue, bands, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self  = this;
         var value = total && typeof total.value === 'number' && isFinite(total.value) ? total.value : null;
@@ -3826,6 +3862,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onValueClick: typeof click !== 'function' ? null : function(evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3880,7 +3917,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] },
     // The bullet chart has no alignment, aspect ratio or tooltip sum, but
@@ -3953,7 +3990,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, sortByValue, target, bands, xAxisLabel, yAxisLabel, showGridLines,
+      expression: function(chartTheme, groups, colors, sortByValue, target, bands, xAxisLabel, yAxisLabel, showGridLines,
                           showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var self = this;
         var keys = this.groupKeys_(this);
@@ -4001,6 +4038,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onRowClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4056,7 +4094,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Sankey Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
       properties: ['colors'] },
     // The sankey has no alignment, aspect ratio or tooltip sum, but
@@ -4107,7 +4145,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
+      expression: function(chartTheme, cols, rows, colors, showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
         var colKeys   = this.groupKeys_(cols);
@@ -4151,6 +4189,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onFlowClick: typeof click !== 'function' ? null : function(si, ti, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4208,7 +4247,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'lineAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] },
     // The two values have different units, so a tooltip sum means nothing;
@@ -4265,7 +4304,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
+      expression: function(chartTheme, groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
                           xAxisLabel, yAxisLabel, lineAxisLabel, showLegend, legendPosition,
                           showTooltips, animate, animationDuration) {
         var self = this;
@@ -4323,6 +4362,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onCategoryClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4389,7 +4429,7 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartTheme', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
       properties: ['colors'] },
     // The range bar has no alignment, aspect ratio or tooltip sum, but
@@ -4437,7 +4477,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
+      expression: function(chartTheme, groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
                           showLegend, legendPosition, showTooltips, animate, animationDuration) {
         var self = this;
 
@@ -4506,6 +4546,7 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartTheme:        chartTheme,
           onBarClick: typeof click !== 'function' ? null : function(di, i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();

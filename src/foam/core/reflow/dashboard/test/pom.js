@@ -5,6 +5,7 @@ foam.POM({
     { name: 'DashboardAgentJsonTest',     flags: 'js&test|java&test' },
     { name: 'DashboardAgentBaselineTest', flags: 'js&test|java&test' },
     { name: 'DashboardChartFieldTest',    flags: 'js&test|java&test' },
-    { name: 'DashboardChartRenderTest',   flags: 'js&test|java&test' }
+    { name: 'DashboardChartRenderTest',   flags: 'js&test|java&test' },
+    { name: 'DashboardChartThemeTest',    flags: 'js&test|java&test' }
   ]
 });

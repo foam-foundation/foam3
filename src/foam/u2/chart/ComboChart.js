@@ -185,7 +185,7 @@ foam.CLASS({
           var len  = Math.abs(p1 - p0);
           if ( ! len ) return;
           this.start('rect').addClass(self.myClass('bar'))
-            .attrs({ x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len, fill: self.seriesColor(self.BAR, j) })
+            .attrs(self.barAttrs(this, { x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len }, self.seriesColor(self.BAR, j), { negative: v < 0 }))
           .end();
         }).end();
       }
@@ -215,6 +215,7 @@ foam.CLASS({
       if ( ! px.length ) return;
       var self  = this;
       var color = this.seriesColor(this.LINE);
+      ds = this.styled(ds);
       svg.start('g').addClass(this.myClass('series'))
         .start('path').addClass(this.myClass('line'))
           .attrs({ d: this.path_(px, ds, a), stroke: color, 'stroke-width': ds.borderWidth })

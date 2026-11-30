@@ -3,3 +3,4 @@ p({"class":"foam.core.reflow.dashboard.test.DashboardAgentJsonTest","id":"Dashbo
 p({"class":"foam.core.reflow.dashboard.test.DashboardAgentBaselineTest","id":"DashboardAgentBaselineTest","language":0})
 p({"class":"foam.core.reflow.dashboard.test.DashboardChartFieldTest","id":"DashboardChartFieldTest","language":0})
 p({"class":"foam.core.reflow.dashboard.test.DashboardChartRenderTest","id":"DashboardChartRenderTest","language":0})
+p({"class":"foam.core.reflow.dashboard.test.DashboardChartThemeTest","id":"DashboardChartThemeTest","language":0})

@@ -174,7 +174,7 @@ foam.CLASS({
           if ( ! c ) return;
           var top = yScale.map(c);
           this.start('rect').addClass(self.myClass('bar'))
-            .attrs({ x: x0 + k * bw, y: top, width: bw, height: yScale.map(0) - top, fill: self.seriesColor(s.i) })
+            .attrs(self.barAttrs(this, { x: x0 + k * bw, y: top, width: bw, height: yScale.map(0) - top }, self.seriesColor(s.i)))
           .end();
         });
       }).end();

@@ -40,7 +40,7 @@ foam.CLASS({
 
   css: `
     <<line  { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-    <<area  { stroke: none; fill-opacity: 0.25; }
+    <<area  { stroke: none; }
     <<stackedArea { fill-opacity: 1; }
     <<overlay { fill: transparent; }
     <<lines   { overflow: hidden; }
@@ -223,21 +223,27 @@ foam.CLASS({
             });
             if ( ! px.length ) return;
             var color = self.seriesColor(s.i);
+            var ds    = self.styled(s.ds);
             this.start('g').addClass(self.myClass('series'))
-              .callIf(s.ds.fill || self.stacked, function() {
+              .callIf(ds.fill || self.stacked, function() {
+                // A stacked band stays solid whatever the theme, so the band
+                // below never shows through: the stackedArea class overrides
+                // areaOpacity, and the band takes no fading gradient.
+                var fill = self.fillColor_(ds, color);
                 this.start('path').addClass(self.myClass('area')).enableClass(self.myClass('stackedArea'), self.stacked)
                   .attrs({
-                    d: self.path_(px, s.ds, a).lineTo(px[px.length - 1].x, base).lineTo(px[0].x, base).close(),
-                    fill: self.fillColor_(s.ds, color)
+                    d: self.path_(px, ds, a).lineTo(px[px.length - 1].x, base).lineTo(px[0].x, base).close(),
+                    fill: self.stacked ? fill : self.fillFor(this, fill),
+                    'fill-opacity': self.chartTheme.areaOpacity
                   })
                 .end();
               })
               .start('path').addClass(self.myClass('line'))
-                .attrs({ d: self.path_(px, s.ds, a), stroke: color, 'stroke-width': s.ds.borderWidth })
+                .attrs({ d: self.path_(px, ds, a), stroke: color, 'stroke-width': ds.borderWidth })
               .end()
-              .callIf(s.ds.pointRadius > 0, function() {
+              .callIf(ds.pointRadius > 0, function() {
                 this.forEach(px, function(p) {
-                  this.start('circle').attrs({ cx: p.x, cy: p.y, r: s.ds.pointRadius, fill: color }).end();
+                  this.start('circle').attrs({ cx: p.x, cy: p.y, r: ds.pointRadius, fill: color }).end();
                 });
               })
             .end();

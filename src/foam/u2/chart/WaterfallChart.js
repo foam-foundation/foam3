@@ -162,7 +162,7 @@ foam.CLASS({
         var y0 = vScale.map(s.from), y1 = vScale.map(s.to);
         if ( y0 === y1 ) return;
         this.start('rect').addClass(self.myClass('bar'))
-          .attrs({ x: band.center(j) - bw / 2, y: Math.min(y0, y1), width: bw, height: Math.abs(y1 - y0), fill: self.kindColor_(s.kind) })
+          .attrs(self.barAttrs(this, { x: band.center(j) - bw / 2, y: Math.min(y0, y1), width: bw, height: Math.abs(y1 - y0) }, self.kindColor_(s.kind), { negative: s.to < s.from }))
         .end();
       }).end();
 

@@ -138,6 +138,7 @@ foam.CLASS({
   documentation: 'Mixin for common chart display options',
 
   requires: [
+    'foam.u2.chart.ChartTheme',
     'foam.u2.chart.ChartView',
     'foam.u2.chart.LegendPosition',
     'foam.core.reflow.dashboard.MetricAlignment'
@@ -157,6 +158,14 @@ foam.CLASS({
   `,
 
   properties: [
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartTheme',
+      name: 'chartTheme',
+      label: 'Theme',
+      value: 'CLASSIC',
+      help: 'Colors and drawing style. Colors picked in the Colors section win over the theme.'
+    },
     {
       class: 'Enum',
       of: 'foam.core.reflow.dashboard.MetricAlignment',
@@ -796,7 +805,7 @@ foam.CLASS({
           ? this.DashboardMultiLineSink.create({}, this)
           : this.singleLineSink_ || this.DashboardLineSink.create({}, this);
         if ( wantMulti ) this.singleLineSink_ = old;
-        [ 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
+        [ 'chartTheme', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
           'showPoints', 'pointRadius', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
           'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum',
           'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale',

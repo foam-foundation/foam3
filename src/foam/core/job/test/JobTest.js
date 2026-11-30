@@ -22,7 +22,8 @@ foam.CLASS({
     'foam.lang.X',
     'foam.util.SafetyUtil',
     'java.util.Date',
-    'java.util.UUID'
+    'java.util.UUID',
+    'java.util.concurrent.CountDownLatch'
   ],
 
   constants: [
@@ -51,6 +52,10 @@ foam.CLASS({
         testRetention(x, jobDAO);
         testResentPutAfterFinish(jobDAO);
         testSameIdRunsOnce(jobDAO);
+        testResentPutRacingTheEnd(jobDAO);
+        testConcurrentCreatesRunOnce(jobDAO);
+        testRemovedRunningJobRunsOnce(jobDAO);
+        testResentPutOnSuspendedJob(jobDAO);
         testGroupRunsInOrderOneAtATime(jobDAO);
         testGroupFailureSkipsTheRest(jobDAO);
         testGroupSurvivesAThrowingSave(jobDAO);
@@ -343,6 +348,13 @@ foam.CLASS({
           "a put of a FAILED job's id leaves it FAILED, actual: " + after.getStatus());
         test(after.getException().contains("SleepJob failed at step 0"),
           "the stored exception survives the resent put, actual: " + after.getException());
+
+        // A Suspend pressed as the Job ends puts SUSPENDING over COMPLETED.
+        Job late = (Job) jobDAO.find(okId).fclone();
+        late.setStatus(JobStatus.SUSPENDING);
+        jobDAO.put(late);
+        test(((Job) jobDAO.find(okId)).getStatus() == JobStatus.COMPLETED,
+          "a SUSPENDING put on a COMPLETED job leaves it COMPLETED, actual: " + ((Job) jobDAO.find(okId)).getStatus());
       `
     },
     {
@@ -368,6 +380,154 @@ foam.CLASS({
           Thread.sleep(300);
         } catch ( InterruptedException e ) { }
         expect(CountingJob.RUNS.get(tag).get(), 1, "two puts of one id run the job once");
+      `
+    },
+    {
+      name: 'testResentPutRacingTheEnd',
+      documentation: `A resent put that arrives while the Job is ending must not undo the end.
+        The resend used to read the stored Job as RUNNING, the runner then saved COMPLETED,
+        and the resend's write of SCHEDULED landed on top: nothing runs the Job again, so a
+        poller waits forever. The window is a few microseconds, so each round resends 20
+        times while a Job that does no work ends, and every round must end COMPLETED.`,
+      args: 'foam.dao.DAO jobDAO',
+      javaCode: `
+        int stuck = 0;
+        String last = "none";
+        for ( int round = 0 ; round < 200 ; round++ ) {
+          String id = "race-" + UUID.randomUUID();
+          for ( int i = 0 ; i < 21 ; i++ ) {
+            CountingJob job = new CountingJob();
+            job.setId(id);
+            job.setTag(id);
+            jobDAO.put(job);
+          }
+
+          long deadline = System.currentTimeMillis() + 2000;
+          Job job = (Job) jobDAO.find(id);
+          while ( job.getStatus() != JobStatus.COMPLETED && System.currentTimeMillis() < deadline ) {
+            try {
+              Thread.sleep(5);
+            } catch ( InterruptedException e ) {
+              Thread.currentThread().interrupt();
+              break;
+            }
+            job = (Job) jobDAO.find(id);
+          }
+          if ( job.getStatus() != JobStatus.COMPLETED ) {
+            stuck++;
+            last = job.getStatus().getName();
+          }
+        }
+        expect(stuck, 0, "every round ends COMPLETED; a stuck round last read " + last);
+      `
+    },
+    {
+      name: 'testConcurrentCreatesRunOnce',
+      documentation: `A first put that stalls is sent again before it returns, so two puts of a
+        new id can arrive together. Both used to read "no such Job", both were creates, and
+        the Job ran twice, and a create that wrote last could put SCHEDULED over the end.
+        Each round starts 8 puts of one new id at the same moment: the Job must run once
+        and still read COMPLETED once the puts are done.`,
+      args: 'foam.dao.DAO jobDAO',
+      javaCode: `
+        String[] ids = new String[50];
+        for ( int round = 0 ; round < ids.length ; round++ ) {
+          String id = "together-" + UUID.randomUUID();
+          ids[round] = id;
+          CountDownLatch start = new CountDownLatch(1);
+          Thread[] puts = new Thread[8];
+          for ( int i = 0 ; i < puts.length ; i++ ) {
+            puts[i] = new Thread(() -> {
+              CountingJob job = new CountingJob();
+              job.setId(id);
+              job.setTag(id);
+              try {
+                start.await();
+              } catch ( InterruptedException e ) {
+                return;
+              }
+              jobDAO.put(job);
+            });
+            puts[i].start();
+          }
+          start.countDown();
+          for ( Thread t : puts ) {
+            try {
+              t.join();
+            } catch ( InterruptedException e ) { }
+          }
+          awaitJob(jobDAO, id);
+        }
+
+        // A late second run would show up shortly after the first.
+        try {
+          Thread.sleep(300);
+        } catch ( InterruptedException e ) { }
+        int wrong = 0;
+        int stuck = 0;
+        for ( String id : ids ) {
+          java.util.concurrent.atomic.AtomicInteger runs = CountingJob.RUNS.get(id);
+          if ( runs == null || runs.get() != 1 ) wrong++;
+          if ( ((Job) jobDAO.find(id)).getStatus() != JobStatus.COMPLETED ) stuck++;
+        }
+        expect(wrong, 0, "8 puts of one new id at the same moment run the Job once, in every round");
+        expect(stuck, 0, "8 puts of one new id at the same moment leave the Job COMPLETED, in every round");
+      `
+    },
+    {
+      name: 'testRemovedRunningJobRunsOnce',
+      documentation: `A Job removed while it runs: its runner still saves the end, and with no
+        stored Job that save is a create. The submit rule must not start the Job again.`,
+      args: 'foam.dao.DAO jobDAO',
+      javaCode: `
+        String tag = "removed-" + UUID.randomUUID();
+        CountingJob job = new CountingJob();
+        job.setTag(tag);
+        job.setSleepMs(300);
+        String id = ((Job) jobDAO.put(job)).getId();
+
+        long deadline = System.currentTimeMillis() + AWAIT_TIMEOUT;
+        while ( ((Job) jobDAO.find(id)).getStatus() != JobStatus.RUNNING && System.currentTimeMillis() < deadline ) {
+          try {
+            Thread.sleep(5);
+          } catch ( InterruptedException e ) { }
+        }
+        jobDAO.remove(jobDAO.find(id));
+
+        // The runner ends after 300 ms; a second run would end 300 ms after that.
+        try {
+          Thread.sleep(1000);
+        } catch ( InterruptedException e ) { }
+        expect(CountingJob.RUNS.get(tag).get(), 1, "a Job removed while it runs is not run again by its runner's last save");
+      `
+    },
+    {
+      name: 'testResentPutOnSuspendedJob',
+      documentation: `A suspended Job waits for a new submit. A resend must not leave it SCHEDULED,
+        which nothing runs or sweeps.`,
+      args: 'foam.dao.DAO jobDAO',
+      javaCode: `
+        CountingJob job = new CountingJob();
+        job.setTag("suspended-" + UUID.randomUUID());
+        job.setSleepMs(2000);
+        String id = ((Job) jobDAO.put(job)).getId();
+
+        // Wait for the runner's RUNNING save, so it cannot land after SUSPENDED.
+        long deadline = System.currentTimeMillis() + AWAIT_TIMEOUT;
+        while ( ((Job) jobDAO.find(id)).getStatus() != JobStatus.RUNNING && System.currentTimeMillis() < deadline ) {
+          try {
+            Thread.sleep(5);
+          } catch ( InterruptedException e ) { }
+        }
+        Job suspended = (Job) jobDAO.find(id).fclone();
+        suspended.setStatus(JobStatus.SUSPENDED);
+        jobDAO.put(suspended);
+        CountingJob resent = new CountingJob();
+        resent.setId(id);
+        jobDAO.put(resent);
+        test(((Job) jobDAO.find(id)).getStatus() == JobStatus.SUSPENDED,
+          "a resent put of a SUSPENDED job's id leaves it SUSPENDED, actual: " + ((Job) jobDAO.find(id)).getStatus());
+        awaitJob(jobDAO, id);
       `
     },
     {

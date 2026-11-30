@@ -20,7 +20,11 @@ foam.LIB({
         if the Job is not found, e.g. it was removed or swept.`,
       code: async function poll(x, job, opt_onStatus, interval = 1000) {
         var jobDAO = x.jobDAO;
-        var id     = (await jobDAO.put(job)).id;
+        // Read before the put: the network sends only properties a Job owns, and the id's
+        // factory runs on first read, so an unread id would be left out and the server would
+        // make a new one for each copy of the put.
+        var id     = job.id;
+        await jobDAO.put(job);
         var Job    = foam.core.job.Job;
         var Status = foam.core.job.JobStatus;
         var E      = foam.mlang.Expressions.create();

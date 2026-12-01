@@ -28,13 +28,9 @@ foam.CLASS({
       var self = this;
       Object.defineProperty(proto, self.name + '$errors$', {
         get: function getArrayErrorSlot() {
-          // Each read used to build a new slot and add one more listener to
-          // this object, kept for the object's life: a view or validator
-          // reading people$errors ten times left ten listeners that each
-          // recomputed every element's errors on every change. One slot per
-          // object now serves every read.
+          // A detached object has lost the listener that keeps this slot current.
           var cached = this.getPrivate_(self.name + '$errors$');
-          if ( cached ) return cached;
+          if ( cached && ! this.isDetached() ) return cached;
 
           // errors_$ will be updated with an array member's error_$ slot
           var errors_$ = foam.lang.SimpleSlot.create({ value: [] });

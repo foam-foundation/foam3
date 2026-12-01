@@ -337,8 +337,11 @@ foam.CLASS({
               var duration = endTime - startTime; // Unit: milliseconds
               this.lastRun = new Date();
               this.lastDuration = duration;
+              // A test that throws is counted as failed, so give its error the
+              // FAILURE prefix: the test report prints only SUCCESS and FAILURE
+              // lines, and without it the test shows as a bare name with no reason.
               if ( err ) {
-                this.output += err + '\n';
+                this.output += 'FAILURE: ' + err + '\n';
               }
               this.testEventDAO.put(this.ScriptEvent.create({
                 scriptType: this.cls_.id,
@@ -360,9 +363,15 @@ foam.CLASS({
                 script += 'updateStats()';
                 script += '})()';
               }
+              // A tests.jrl row with a 'code' string calls test(), expect() and
+              // log() by bare name. Only an eval inside this 'with' block can
+              // see them; runTest()'s own eval cannot, and every such row
+              // fails with "ReferenceError: test is not defined".
               Promise.resolve(
                 script ?
                   eval(script) :
+                this.code ?
+                  eval('(async () => {' + this.code + '})()') :
                   this.runTest(this.__context__.createSubContext({
                     log: log, print: log, expect: expect, test: test
                   }))

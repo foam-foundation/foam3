@@ -432,11 +432,16 @@ foam.CLASS({
     It watches the value with FObject.deepSub() only while it has
     listeners: the first sub() walks the object and the last detach
     releases everything, so an object which outlives the view keeps no
-    listener. A primitive value is not walked.
+    listener. A primitive value is not walked; an array is walked through
+    its objects.
 
     Build it in a view with this.slot(fn, x$.deep()), e.g.
     this.slot(p => p.toSummary(), this.data$.deep()), which is released when
-    the view detaches. Never pass a deep slot to add() or framed(): a framed
+    the view detaches. A model reaches it by name: an expression or
+    validateObj argument named <property>$deep, on an FObjectProperty or
+    FObjectArray, reruns on edits inside the value.
+
+    Never pass a deep slot to add() or framed(): a framed
     slot drops an update whose value is the same object, so it never fires.
 
     Limits: a child a lazy factory builds later is not watched until its
@@ -485,9 +490,12 @@ foam.CLASS({
     },
 
     function watchValue_() {
-      var o = this.parent.get();
-      this.deepSub_ = foam.lang.FObject.isInstance(o) ?
-        o.deepSub(this.valueChange) : null;
+      // An array value, such as an FObjectArray property, is watched
+      // through each of its objects.
+      var o    = this.parent.get();
+      var objs = ( foam.Array.isInstance(o) ? o : [ o ] ).filter(v => foam.lang.FObject.isInstance(v));
+      var subs = objs.map(v => v.deepSub(this.valueChange));
+      this.deepSub_ = subs.length ? { detach: () => subs.forEach(s => s.detach()) } : null;
     },
 
     function unwatch_() {

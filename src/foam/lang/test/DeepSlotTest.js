@@ -57,6 +57,18 @@ foam.CLASS({
           ]
         });
 
+        // An expression argument named <property>$deep reruns on edits inside the value.
+        foam.CLASS({
+          package: P,
+          name: 'Team',
+          properties: [
+            { class: 'FObjectArray', of: P + '.Person', name: 'people' },
+            { class: 'FObjectProperty', of: P + '.Person', name: 'lead' },
+            { name: 'names', expression: function(people$deep) { return people$deep.map(p => p.firstName).join(','); } },
+            { name: 'leadCity', expression: function(lead$deep) { return lead$deep?.address?.city; } }
+          ]
+        });
+
         var Address    = x.lookup(P + '.Address');
         var Person     = x.lookup(P + '.Person');
         var Holder     = x.lookup(P + '.Holder');
@@ -66,6 +78,20 @@ foam.CLASS({
         function listening(o) {
           return o.cls_.getAxiomsByClass(foam.lang.Property).some(p => o.hasListeners('propertyChange', p.name));
         }
+
+        var Team = x.lookup(P + '.Team');
+        var team = Team.create({
+          people: [ Person.create({ firstName: 'Ann' }), Person.create({ firstName: 'Bo' }) ],
+          lead:   Person.create({ firstName: 'Cy', address: Address.create({ city: 'Lyon' }) })
+        });
+        x.test(team.names === 'Ann,Bo', 'people$deep first read: ' + team.names);
+        team.people[1].firstName = 'Bea';
+        x.test(team.names === 'Ann,Bea', 'people$deep reruns on an edit inside an element: ' + team.names);
+        team.people = [ Person.create({ firstName: 'Di' }) ];
+        x.test(team.names === 'Di', 'people$deep follows a new array: ' + team.names);
+        x.test(team.leadCity === 'Lyon', 'lead$deep first read: ' + team.leadCity);
+        team.lead.address.city = 'Rome';
+        x.test(team.leadCity === 'Rome', 'lead$deep reruns on an edit two levels down: ' + team.leadCity);
 
         // deep() subscribes only while it has a listener.
         var address = Address.create({ city: 'Lyon' });

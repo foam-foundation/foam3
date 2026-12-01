@@ -432,6 +432,22 @@ foam.CLASS({
       Install a property onto a prototype from a Property definition.
       (Property is 'this').
     */
+    function installDeepSlot(proto) {
+      /**
+        Defines name$deep$, a deep Slot (Slot.deep()) of this property, so an
+        expression or validateObj argument named <name>$deep reruns when the
+        value or anything inside it changes, e.g.
+        validateObj: function(people$deep) { ... } reruns on an edit to
+        people[0].address.city. Called by the properties that hold objects.
+      **/
+      var name = this.name;
+      Object.defineProperty(proto, name + '$deep$', {
+        get: function deepSlotGetter() { return this[name + '$'].deep(); },
+        configurable: true,
+        enumerable: false
+      });
+    },
+
     function installInProto(proto) {
       // Take Axiom from class rather than using 'this' directly,
       // since installInClass() may have created a modified version

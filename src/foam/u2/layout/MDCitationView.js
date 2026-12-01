@@ -17,15 +17,32 @@ foam.CLASS({
     {
       class: 'Class',
       name: 'of'
+    },
+    {
+      class: 'String',
+      name: 'summary'
+    }
+  ],
+
+  listeners: [
+    {
+      name: 'updateSummary',
+      isFramed: true,
+      on: [
+        'data.propertyChange',
+        'this.propertyChange.data'//TODO not optimal (we can delete the second)
+      ],
+      code: function() {
+        this.summary = this.data ? this.data.toSummary() : undefined;
+      }
     }
   ],
 
   methods: [
    function render() {
       this.SUPER();
-      // deep() reruns toSummary() when data is replaced and when a property
-      // inside it changes.
-      this.add(this.onDetach(this.data$.deep().map(d => d && d.toSummary())));
+      this.updateSummary();
+      this.add(this.summary$);
     }
   ]
 });

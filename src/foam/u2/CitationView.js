@@ -37,6 +37,36 @@ foam.CLASS({
     {
       class: 'Class',
       name: 'of'
+    },
+    {
+      class: 'String',
+      name: 'summary'
+    }
+  ],
+
+  listeners: [
+    {
+      name: 'updateSummary',
+      isFramed: true,
+      on: [
+        'data.propertyChange',
+        'this.propertyChange.data'//TODO check if we can delete it.
+      ],
+      code: async function() {
+        let newSummary;
+
+        if ( this.data ) {
+          var summary = this.getSummary(this.data);
+
+          newSummary = summary instanceof Promise
+            ? await summary
+            : summary;
+        } else {
+          newSummary = undefined;
+        }
+
+        this.summary = newSummary;
+      }
     }
   ],
 
@@ -47,11 +77,10 @@ foam.CLASS({
 
     function render() {
       this.SUPER();
-      // deep() reruns getSummary() when data is replaced and when a property
-      // inside it changes; a Promise from getSummary() is shown once resolved.
+      this.updateSummary();
       this
         .addClass('p', this.myClass('row'))
-        .add(this.onDetach(this.data$.deep().map(d => d && this.getSummary(d))));
+        .add(this.summary$);
     },
 
     function getSummary(data) {

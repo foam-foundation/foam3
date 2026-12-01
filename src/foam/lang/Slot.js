@@ -91,8 +91,8 @@ foam.CLASS({
       Create a Slot which holds this Slot's value and also publishes when any
       property inside that value changes, at any depth. Useful for showing
       something computed from the whole object, e.g. its summary:
-      person$.deep().map(p => p.toSummary()) updates while the user types a
-      firstName. See DeepSlot.
+      this.slot(p => p.toSummary(), this.person$.deep()) updates while the
+      user types a firstName. See DeepSlot.
     */
     function deep() {
       return this.DeepSlot.create({ parent: this });
@@ -434,11 +434,25 @@ foam.CLASS({
     releases everything, so an object which outlives the view keeps no
     listener. A primitive value is not walked.
 
-    Use deep().map(f): map() recomputes f on each change and, when f
-    returns a Promise, drops a stale one. Detach the mapped Slot with its
-    view (this.onDetach(slot)), since map() keeps its subscription until the
-    mapped Slot is detached. Never use deep().framed(): FramedSlot ignores
-    an update whose value is the same object, which is every inner change.
+    Build the slot in a view with this.slot(fn, x$.deep()), e.g.
+    this.slot(p => p.toSummary(), this.data$.deep()). FObject.slot() releases
+    it when the view detaches, so the caller writes no onDetach. x$.deep().map(f)
+    also works, but map() subscribes as soon as it is created and keeps that
+    subscription until the mapped Slot is detached, so the caller must
+    onDetach it.
+
+    Do not pass a deep slot to add(): add() frames the slot implicitly, and
+    FramedSlot ignores an update whose value is the same object, which is
+    every inner change, so the view never updates. Never use deep().framed()
+    for the same reason.
+
+    Limits:
+    - The walk skips a property with no own value, so it never runs a
+      factory. A child object a lazy factory builds later is not watched
+      until its property is set again.
+    - An element holding a non-transient back-reference to its container
+      makes the walk reach the container, so an ArrayView republishes in a
+      loop. Mark such a reference transient.
   `,
 
   properties: [

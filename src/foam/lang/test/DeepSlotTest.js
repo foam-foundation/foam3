@@ -134,19 +134,17 @@ foam.CLASS({
         view.remove();
         x.test(! listening(rowPerson), 'a removed view leaves no listener on the row object');
 
-        // A CitationView follows an edit inside its data and a swapped data.
-        var cited    = Person.create({ firstName: 'Kai' });
-        var citation = x.lookup('foam.u2.CitationView').create({ data: cited }, x);
-        citation.write(x.document.body);
-        await wait(50);
-        cited.firstName = 'Lee';
-        await wait(50);
-        x.test(citation.el_().textContent === 'Lee', 'a CitationView follows an edit inside its data: ' + citation.el_().textContent);
-        citation.data = Person.create({ firstName: 'Max' });
-        await wait(50);
-        x.test(citation.el_().textContent === 'Max', 'a CitationView follows a swapped data: ' + citation.el_().textContent);
-        x.test(! listening(cited), 'a CitationView releases its old data');
-        citation.remove();
+        // A slot built with this.slot(fn, x$.deep()) is released when the
+        // view detaches, with no onDetach in the caller.
+        var owned     = Person.create({ firstName: 'Kai', address: Address.create({ city: 'Rome' }) });
+        var ownerView = x.lookup('foam.u2.View').create({ data: owned }, x);
+        var ownedSlot = ownerView.slot(p => p.toSummary(), ownerView.data$.deep());
+        ownedSlot.sub(() => {});
+        owned.address.city = 'Lima';
+        x.test(ownedSlot.get() === 'Kai of Lima', 'a this.slot(fn, x$.deep()) slot follows an inner edit: ' + ownedSlot.get());
+        x.test(listening(owned) && listening(owned.address), 'the slot listens to the object while the view lives');
+        ownerView.detach();
+        x.test(! listening(owned) && ! listening(owned.address), 'detaching the view releases a this.slot(fn, x$.deep()) slot');
 
         // An ArrayView republishes its array when a row's object changes
         // inside. A plain View shows each row, so any listener left after

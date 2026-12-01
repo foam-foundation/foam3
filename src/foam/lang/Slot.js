@@ -434,25 +434,14 @@ foam.CLASS({
     releases everything, so an object which outlives the view keeps no
     listener. A primitive value is not walked.
 
-    Build the slot in a view with this.slot(fn, x$.deep()), e.g.
-    this.slot(p => p.toSummary(), this.data$.deep()). FObject.slot() releases
-    it when the view detaches, so the caller writes no onDetach. x$.deep().map(f)
-    also works, but map() subscribes as soon as it is created and keeps that
-    subscription until the mapped Slot is detached, so the caller must
-    onDetach it.
+    Build it in a view with this.slot(fn, x$.deep()), e.g.
+    this.slot(p => p.toSummary(), this.data$.deep()), which is released when
+    the view detaches. Never pass a deep slot to add() or framed(): a framed
+    slot drops an update whose value is the same object, so it never fires.
 
-    Do not pass a deep slot to add(): add() frames the slot implicitly, and
-    FramedSlot ignores an update whose value is the same object, which is
-    every inner change, so the view never updates. Never use deep().framed()
-    for the same reason.
-
-    Limits:
-    - The walk skips a property with no own value, so it never runs a
-      factory. A child object a lazy factory builds later is not watched
-      until its property is set again.
-    - An element holding a non-transient back-reference to its container
-      makes the walk reach the container, so an ArrayView republishes in a
-      loop. Mark such a reference transient.
+    Limits: a child a lazy factory builds later is not watched until its
+    property is set again; a non-transient reference from an element back to
+    its container makes ArrayView republish in a loop, so mark it transient.
   `,
 
   properties: [
@@ -471,7 +460,9 @@ foam.CLASS({
     },
 
     function sub(l) {
-      if ( arguments.length != 1 ) return this.SUPER.apply(this, arguments);
+      // The long form sub('propertyChange', 'value', l) is the same listener.
+      if ( arguments.length == 3 && arguments[0] == 'propertyChange' && arguments[1] == 'value' ) l = arguments[2];
+      else if ( arguments.length != 1 ) return this.SUPER.apply(this, arguments);
 
       var self  = this;
       var first = ! this.hasListeners('propertyChange', 'value');

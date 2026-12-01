@@ -87,7 +87,7 @@ foam.CLASS({
           // object, so a title typed into a new row stayed empty; deep() also
           // reruns it on edits inside the object, e.g. its firstName.
           // this.slot() releases the slot when the row detaches.
-          var summaryType = arrView.title || this.value.toSummary ? this.slot(v => v.toSummary(), this.value$.deep()) : ('New ' + arrView.of.model_.label);
+          var summaryType = arrView.title || ( this.value.toSummary ? this.slot(v => v.toSummary(), this.value$.deep()) : 'New ' + arrView.of.model_.label );
           var summaryTypeClass = this.value.toCSSClassName ? this.value$.map(v => v.toCSSClassName().code()) : 'default';
 
           this

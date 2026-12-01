@@ -82,6 +82,17 @@ foam.CLASS({
         deep.sub(s => s.detach());
         address.city = 'Lyon';
         x.test(! [ holder, person, address ].some(listening), 'a listener detaching its own sub releases everything');
+        var longCalls = 0;
+        var longSub   = deep.sub('propertyChange', 'value', () => longCalls++);
+        address.city = 'Paris';
+        x.test(longCalls === 1, "sub('propertyChange', 'value', l) hears a nested edit");
+        longSub.detach();
+        x.test(! [ holder, person, address ].some(listening), 'the long-form sub releases everything when detached');
+        var deepSub = person.deepSub(() => {});
+        x.test(foam.lang.FObject.isInstance(deepSub), 'deepSub() returns an FObject');
+        deepSub.detach();
+        x.test(! [ person, address ].some(listening), 'detaching deepSub() releases everything');
+        address.city = 'Lyon';
 
         // deep().map() follows edits at any depth and a swapped object.
         var summary = holder.person$.deep().map(p => p.toSummary());

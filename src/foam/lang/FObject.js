@@ -1157,13 +1157,13 @@ foam.CLASS({
 
       retain(this);
 
-      return {
-        detach: function() {
-          // Ignore the counts: a cycle never reaches zero.
-          watched.forEach(e => e.subs.forEach(s => s.detach()));
-          watched.clear();
-        }
-      };
+      var sub = foam.lang.FObject.create();
+      sub.onDetach(function() {
+        // Ignore the counts: a cycle never reaches zero.
+        watched.forEach(e => e.subs.forEach(s => s.detach()));
+        watched.clear();
+      });
+      return sub;
     }
   ]
 });

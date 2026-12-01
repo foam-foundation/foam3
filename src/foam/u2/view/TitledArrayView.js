@@ -83,7 +83,10 @@ foam.CLASS({
       methods: [
         function render() {
           let arrView = this.arrayView
-          var summaryType = arrView.title || this.value.toSummary ? this.value$.map(v => v.toSummary()) : ('New ' + arrView.of.model_.label);
+          // value$.map() alone would only rerun when the row gets a new
+          // object, so a title typed into a new row stayed empty; deep() also
+          // reruns it on edits inside the object, e.g. its firstName.
+          var summaryType = arrView.title || this.value.toSummary ? this.onDetach(this.value$.deep().map(v => v.toSummary())) : ('New ' + arrView.of.model_.label);
           var summaryTypeClass = this.value.toCSSClassName ? this.value$.map(v => v.toCSSClassName().code()) : 'default';
 
           this

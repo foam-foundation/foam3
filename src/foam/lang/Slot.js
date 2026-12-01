@@ -22,6 +22,7 @@ foam.CLASS({
   requires: [
     'foam.lang.internal.And',
     'foam.lang.internal.DedupSlot',
+    'foam.lang.internal.DeepSlot',
     'foam.lang.internal.FramedSlot',
     'foam.lang.internal.IndexedSlot',
     'foam.lang.internal.Not',
@@ -84,6 +85,17 @@ foam.CLASS({
           name:   name
         });
       }
+    },
+
+    /**
+      Create a Slot which holds this Slot's value and also publishes when any
+      property inside that value changes, at any depth. Useful for showing
+      something computed from the whole object, e.g. its summary:
+      person$.deep().map(p => p.toSummary()) updates while the user types a
+      firstName. See DeepSlot.
+    */
+    function deep() {
+      return this.DeepSlot.create({ parent: this });
     },
 
     /**
@@ -400,6 +412,106 @@ foam.CLASS({
     function valueChange() {
       var parentValue = this.parent.get();
       this.value = parentValue ? parentValue[this.name] : undefined;
+    }
+  ]
+});
+
+
+foam.CLASS({
+  package: 'foam.lang.internal',
+  name: 'DeepSlot',
+  extends: 'foam.lang.Slot',
+
+  documentation: `
+    Implements Slot.deep(). A Slot over the same value as its parent which
+    also publishes when a property inside that value changes, at any depth,
+    e.g. person.address.city. A plain Slot publishes only when the parent
+    gets a different object, so a view showing a computed text such as
+    toSummary() goes stale while the object is edited in place.
+
+    It watches the value with FObject.deepSub() only while it has
+    listeners: the first sub() walks the object and the last detach
+    releases everything, so an object which outlives the view keeps no
+    listener. A primitive value is not walked.
+
+    Use deep().map(f): map() recomputes f on each change and, when f
+    returns a Promise, drops a stale one. Detach the mapped Slot with its
+    view (this.onDetach(slot)), since map() keeps its subscription until the
+    mapped Slot is detached. Never use deep().framed(): FramedSlot ignores
+    an update whose value is the same object, which is every inner change.
+  `,
+
+  properties: [
+    'parent', // parent slot, not parent object
+    'parentSub_',
+    'deepSub_'
+  ],
+
+  methods: [
+    function get() {
+      return this.parent.get();
+    },
+
+    function set(value) {
+      this.parent.set(value);
+    },
+
+    function sub(l) {
+      if ( arguments.length != 1 ) return this.SUPER.apply(this, arguments);
+
+      var self  = this;
+      var first = ! this.hasListeners('propertyChange', 'value');
+      var s     = this.SUPER('propertyChange', 'value', l);
+      var d     = s.detach;
+
+      // The listener receives s as its first argument and may detach it
+      // there, so wrap s.detach itself rather than returning a new object.
+      s.detach = function() {
+        d();
+        if ( ! self.hasListeners('propertyChange', 'value') ) self.unwatch_();
+      };
+
+      if ( first ) {
+        this.parentSub_ = this.parent.sub(this.parentChange);
+        this.watchValue_();
+      }
+
+      return s;
+    },
+
+    function watchValue_() {
+      var o = this.parent.get();
+      this.deepSub_ = foam.lang.FObject.isInstance(o) ?
+        o.deepSub(this.valueChange) : null;
+    },
+
+    function unwatch_() {
+      this.parentSub_ && this.parentSub_.detach();
+      this.deepSub_   && this.deepSub_.detach();
+      this.parentSub_ = this.deepSub_ = null;
+    },
+
+    function detach() {
+      this.unwatch_();
+      this.SUPER();
+    },
+
+    function toString() {
+      return 'DeepSlot(' + this.parent + ')';
+    }
+  ],
+
+  listeners: [
+    function parentChange() {
+      this.deepSub_ && this.deepSub_.detach();
+      this.watchValue_();
+      this.valueChange();
+    },
+
+    function valueChange() {
+      // Publish by hand: the value is often the same object, which a
+      // property set would skip as unchanged.
+      this.pub('propertyChange', 'value', this);
     }
   ]
 });

@@ -7,6 +7,7 @@ p({"class":"foam.lang.test.CurrencyFormatJSTest","id":"CurrencyFormatJSTest","de
 p({"class":"foam.lang.test.EnumCompareJSTest","id":"EnumCompareJSTest","description":"values of one enum compare by ordinal, as Java enums do", language: 0})
 p({"class":"foam.lang.test.JSONEscapeTest","id":"JSONEscapeTest","description":"Test escape function in foam.json.Outputter"})
 p({"class":"foam.lang.test.SlotlessValidationTest","id":"SlotlessValidationTest","description":"getErrors() slotless validation matches reactive errors_ and preserves reactivity", language: 0})
+p({"class":"foam.lang.test.DeepSubTest","id":"DeepSubTest","description":"FObject.deepSub hears nested changes and detaches every subscription it made", language: 0})
 p({"class":"foam.lang.test.DatePropertyBench","id":"DatePropertyBench","description":"Per-operation heap/CPU benchmark for date-typed properties","enabled":false})
 p({"class":"foam.lang.test.DatePropertyOpsTest","id":"DatePropertyOpsTest","description":"Date property behaviour across GROUP_BY, range, ordering, clone, JSON and the unset path"})
 p({"class":"foam.lang.test.ClassInfoImplConcurrencyTest","id":"ClassInfoImplConcurrencyTest","description":"ClassInfoImpl by-name table keeps its own axioms under concurrent first lookups"})

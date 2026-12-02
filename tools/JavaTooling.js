@@ -36,6 +36,7 @@ foam.POM({
   name: 'java',
 
   envs: {
+    CORE_LAUNCHER:     ['A command start-core runs its CORE command line through, as its arguments (other tooling sets it in its serverJvmArgs task: HotSwapTooling --watch). Empty: start-core runs CORE itself.', ''],
     CORE_PIDFILE:      ['JVM process ID file', () => `${APP_HOME}/core.pid`],
     DOCUMENT_HOME:     ['Appplication documents directory',() => APP_NAME ? `${APP_HOME}/documents`: 'APP_HOME/documents'],
     DOCUMENT_OUT:      ['Build documents directory',() => `${PROJECT_HOME}/${BUILD_DIR}/documents`],
@@ -47,6 +48,7 @@ foam.POM({
     JAR_OUT:           ['Binary JAR full path',() => `${JAR_LIB_DIR}/${JAR_NAME}`],
     JAR_RES_OUT:       ['Resources JAR full path',() => `${JAR_LIB_DIR}/${JAR_RES_NAME}`],
     JAVA:              ['Java executable', ''],
+    JAVA_MAKERS:       ['The makers of gen-java. Java and Javac must run together when both run: they share data through X. Other tooling may drop the Java maker in its javacParameters task when no model changed (HotSwapTooling: a Java-only --swap).', 'Java,Maven,Javac'],
     JAVA_MAKER_ARGS:   ['More arguments for the Java, Maven and Javac makers of gen-java. Other tooling adds to it in its javacParameters task (HotSwapTooling: -swapManifest).', ''],
     JAVA_MANIFEST:     ['Generated JAVA_MANIFEST', ''],
     JAVA_TOOL_OPTIONS: ['Internal configuration for JVM with the JAVA_OPTS',() => JAVA_OPTS],
@@ -369,7 +371,7 @@ foam.POM({
 
       var makers = VERBOSE ? 'Verbose,' : '';
       // NOTE: Java and Javac Maker must be run together as they share data through X
-      makers += 'Java,Maven,Javac';
+      makers += JAVA_MAKERS;
       this.pmake.bind(this, `-makers=${makers} -flags=${this.flag()} -pom=${POMS} -builddir=${BUILD_DIR} -d=${BUILD_DIR}/classes -outdir=${BUILD_DIR}/src/java -libdir=${BUILD_DIR}/lib -javacParams=\'${JAVAC_PARAMETERS}\'${JAVA_MAKER_ARGS}`)();
     }],
 
@@ -521,10 +523,12 @@ foam.POM({
       // build/classes precedes build/lib/* so freshly compiled classes always win
       // over any stale jar sitting in build/lib (e.g. an app/test package left by a
       // prior run) — otherwise the jar shadows the recompiled classes silently.
-      this.execSync(`"${jvm.java}" ${jvm.args.join(' ')} -cp "${BUILD_DIR}/classes:${BUILD_DIR}/lib/\*" ${JAVA_MAIN_CLASS} "${JAVA_MAIN_ARGS}"`, { stdio: 'inherit' });
+      this.execSync(`${CORE_LAUNCHER ? CORE_LAUNCHER + ' ' : ''}"${jvm.java}" ${jvm.args.join(' ')} -cp "${BUILD_DIR}/classes:${BUILD_DIR}/lib/\*" ${JAVA_MAIN_CLASS} "${JAVA_MAIN_ARGS}"`, { stdio: 'inherit' });
     }],
 
     startCOREAsync: ['start-core-async', 'Start CORE server (CLASSPATH) as an asynchronous/detached child process. When re-run the previous process will be terminated.', ['stopCORE', 'setupDirs', 'deployJournals', 'deployDocuments', 'deployLib', 'buildJavaOpts', 'buildJavaMainArgs', 'java', 'serverJvmArgs'], function() {
+      // A launcher wraps a CORE that runs in the foreground; a detached CORE would run without it.
+      if ( CORE_LAUNCHER ) this.error(`start-core-async cannot run CORE through CORE_LAUNCHER (${CORE_LAUNCHER}): use start-core`);
 
       var jvm = prepareServerJvm.call(this);
       if ( ! jvm ) return;

@@ -47,6 +47,25 @@ How apps pick them up: `foam3/.claude/skills/README.md`.
 ./build.sh -T+HotSwap --hot-swap --swap       # after a Java edit
 ```
 
+**Edit a running server (`--watch`).** One command builds, starts the server and keeps it current while you edit: a saved view reaches the browser, saved Java is swapped in. What cannot load (a new field, a `pom.js` or journal change) says `restart needed (why)` in the terminal and in a banner in the page, with the command to copy. Same JetBrains Runtime as above.
+
+```bash
+./build.sh -T+HotSwap --watch                  # watching: save a file to reload; r swap, R restart, q quit
+```
+
+Every key is also a command, so an agent or a script with no terminal can drive it. Start the watch in the background with no keyboard (`./build.sh -T+HotSwap --watch < /dev/null &`; a background job that reads the terminal is stopped by the shell), then:
+
+| Key | Command | What it does |
+|---|---|---|
+| `r` | `./build.sh -T+HotSwap --swap` | Swaps now and prints the result line; the exit code is the swap's (0 swapped, 1 build failed, 2 restart needed). |
+| `R` | `./build.sh -T+HotSwap hotRestart` | Restarts the server and waits until it answers. |
+| `q` | `./build.sh -T+HotSwap stopWatch` | Stops the watch and its server. |
+| | `./build.sh -T+HotSwap swapStatus` | The last result and `restart needed: yes/no`; exit 0, 2 when a restart is needed, 1 when no watch runs. |
+
+Commands reach the loop through files in `build/swap/ask/` (no network port). A watch killed with `-9` leaves no loop: `--swap` then builds and swaps by itself, and says so. Guide: [Build](Build.md), `--watch`.
+
+`--watch` assumes plain http on the `-W` port; it is not tested over https. `hotRestart` (and `R`) checks that the server is back with plain http on that port, so a server with `enableHttps` makes it wait 3 minutes and then report a timeout.
+
 **Debugging.** Chrome DevTools for the browser side, and a Java debugger on port 8000 for the server. Guide: [Debugging](Debugging.md). To count how many instances of a class were created, or which classes were used at all, see [DebuggingCountAndUsed](DebuggingCountAndUsed.md).
 
 ```bash

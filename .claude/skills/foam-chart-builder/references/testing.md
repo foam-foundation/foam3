@@ -9,11 +9,13 @@ The chart tests are client tests (`JSTest`). They draw the chart into the page a
 
 Before a build, check each test file you changed parses: `node --check src/foam/u2/chart/test/ChartViewTest.js`. A test file that does not parse stops the test pom from loading; `build.sh` then runs no tests and still exits 0. A log with no `PASSED:` line is a failed run.
 
-A browser test cannot read Java-only keys such as `javaFactory` or `javaCode`; to check a field reaches Java, check `generateJava !== false`. "Access missing import: dao" lines for every chart agent in the log are not a failure. The log prints a capped number of lines; trust the `PASSED:` count. A failure late in a long run can show as `FAILED: 1` with no message: run that case alone, with the earlier `await this.test…` calls in `runTest` commented out, to read it.
+A browser test cannot read Java-only keys such as `javaFactory` or `javaCode`; to check a field reaches Java, check `generateJava !== false`. "Access missing import: dao" lines for every chart agent in the log are not a failure. The runner cuts each test's output at a fixed length and ends it with `...`; trust the `PASSED:` and `FAILED:` counts. `ChartViewTest` and `DashboardChartRenderTest` already pass that length, so a failure in a case added at their end shows only as `FAILED: 1` with no message. Put the checks for a new feature in a test class of their own that extends one of them and overrides `runTest` (`ChartPaletteStyleTest`, `DashboardChartPaletteStyleTest`): it reuses the helpers, and its failures print.
 
 A scripted edit that leaves `,,` in a `methods:` list passes `node --check` (it is an array hole), and the build prints "Class definition error" far up the log. After a run with a surprise count, grep the log for `Class definition error` and `TypeError`.
 
 The legend takes height from the plot, so a round chart's radius is not `min(w, h) / 2`. A test reads the radius from the drawn shape (a `circle`'s `r`), never works it out.
+
+A slice's share can be read back from its path: the angle of an arc end is `atan2(x - cx, cy - y)`, as `sunburstGeom` does (`ChartViewTest.js:673-685`).
 
 A `Date` property moves every value to 12:00 UTC on its day (`lang/types.js:242-249`), so a test that reads a minimum or maximum of a `Date` field expects `Date.UTC(y, m, d, 12)`, not midnight.
 
@@ -36,10 +38,12 @@ Passing tests are not enough for a dashboard chart. A flow copies the sink and c
 | a dashboard form field reaching the view | `core/reflow/dashboard/test/DashboardChartRenderTest.js` |
 | an old flow shape still loading | `DashboardAgentShimTest`, `DashboardAgentJsonTest`, `DashboardAgentBaselineTest` |
 | a chart field (Property, X Property) | `DashboardChartFieldTest` |
+| a palette or style: colours, corners, gradients, line options, the form's Style and Palette | `ChartPaletteStyleTest`, `DashboardChartPaletteStyleTest` |
+| a look property a chart or form sets: bar corners, gradient, area, line width, dots, tooltip mode | `ChartLookTest`, `DashboardChartLookTest` |
 
 ## A ChartViewTest case
 
-Add an `async function testX(x)`, call it from `runTest`, and use the helpers already there (`ChartViewTest.js:37-72`):
+Add an `async function testX(x)`, call it from `runTest`, and use the helpers already there (`ChartViewTest.js:96-131`):
 - `mount(view)` turns animation off, gives the chart a 600 by 300 box and waits for the `<svg>`;
 - `all(el, view, 'dot')` finds marks by their `myClass` name;
 - `num(el, 'cx')` reads a numeric attribute;
@@ -48,7 +52,7 @@ Add an `async function testX(x)`, call it from `runTest`, and use the helpers al
 - `redraw(done)` waits after a legend click until `done()` is true, for up to a second: pass the check you are about to make, such as `function() { return this.all(el, chart, 'bar').length === 1; }.bind(this)`;
 - `unmount(view)` cleans up.
 
-A chart draws its `<svg>` only once its ResizeObserver reports a size (`ChartView.js:216`, the redraw depends on `size_`). In `DashboardChartRenderTest`, a check right after the sink's `addToE` finds no `<svg>`: poll for it, as `mount` does.
+A chart draws its `<svg>` only once its ResizeObserver reports a size (`ChartView.js:366`, the redraw depends on `size_`). In `DashboardChartRenderTest`, a check right after the sink's `addToE` finds no `<svg>`: poll for it, as `mount` does.
 
 Assert what a user would see:
 - the count of marks;

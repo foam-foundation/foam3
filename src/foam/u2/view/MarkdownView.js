@@ -41,6 +41,11 @@ foam.CLASS({
 
   exports: [ 'markdownContext' ],
 
+  requires: [
+    'foam.u2.markdown.Hint',
+    'foam.u2.markdown.HintCategory'
+  ],
+
   imports: [
     'document',
     'window'
@@ -62,8 +67,22 @@ foam.CLASS({
       margin: 0;
       text-wrap: auto;
     }
-    << .mdHeader:not(:first-child) {
-      margin-top: 2rem;
+    /* An unstyled code span in a sentence, such as "set flags to web", showed
+       larger than the words around it and with nothing to mark it as code.
+       A smaller size on the code-block grey sets it apart without crowding
+       the line. The class keeps this off the code inside a code block. */
+    <<inlineCode {
+      background: $backgroundTertiary;
+      border-radius: 6px;
+      font-size: 85%;
+      padding: 0.2em 0.4em;
+    }
+    /* A quote holds blocks just as the page does. Without the page's gap,
+       two paragraphs in one quote run together and read as one. */
+    << blockquote {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
     }
     << hr {
       color: $borderDefault;
@@ -106,6 +125,7 @@ foam.CLASS({
             sym('codeBlock'),
             sym('heading'),
             sym('horizontalRule'),
+            sym('alert'),
             sym('blockquote'),
             sym('table'),
             sym('unorderedList'),
@@ -206,8 +226,31 @@ foam.CLASS({
             repeat('_', null, 3)
           ),
 
+          // A GitHub alert is a quote whose first line is only a marker such as
+          // "> [!WARNING]". It renders as a <hint> of the matching category,
+          // titled as GitHub titles it ("Warning"), so a .md file shows the
+          // same callout on GitHub and in the app. NOTE and TIP have no
+          // category of their own and borrow HINT and SUCCESS; CAUTION is
+          // DANGER. Any other first line leaves a plain quote.
+          alert: seq(
+            '>',
+            optional(' '),
+            alt(
+              litIC('[!NOTE]',      [ 'HINT',      'Note' ]),
+              litIC('[!TIP]',       [ 'SUCCESS',   'Tip' ]),
+              litIC('[!IMPORTANT]', [ 'IMPORTANT', 'Important' ]),
+              litIC('[!WARNING]',   [ 'WARNING',   'Warning' ]),
+              litIC('[!CAUTION]',   [ 'DANGER',    'Caution' ])
+            ),
+            repeat(' '),
+            '\n',
+            sym('quoteLines')
+          ),
+
+          blockquote: sym('quoteLines'),
+
           // A bare ">" line is the blank line between two paragraphs of one quote.
-          blockquote: repeat(seq1(2,
+          quoteLines: repeat(seq1(2,
             '>',
             optional(' '),
             str(repeat(notChars('\n'))),
@@ -215,16 +258,24 @@ foam.CLASS({
 
           unorderedList: repeat(seq(
             alt('- ', '* ', '+ '),
-            sym('inlineContent'),
+            sym('listItemText'),
             optional(sym('nestedContent'))
           ), '\n', 1),
 
           orderedList: repeat(seq(
             str(repeat(range('0', '9'), null, 1)),
             '. ',
-            sym('inlineContent'),
+            sym('listItemText'),
             optional(sym('nestedContent'))
           ), '\n', 1),
+
+          // A bullet wrapped at 80 columns is one bullet: its next line belongs
+          // to it whether indented ("  generating samples") or not, unless that
+          // line opens another block. A nested "    - item" opens a list, so it
+          // still goes to nestedContent.
+          listItemText: repeat(sym('inlineContent'), sym('listSoftBreak'), 1),
+
+          listSoftBreak: seq0('\n', repeat(' '), not(sym('blockLineStart'))),
 
           nestedContent: repeat(seq1(1, '\n    ', str(repeat(notChars('\n')))), null, 1),
 
@@ -265,7 +316,7 @@ foam.CLASS({
           // the next line opens a different block.
           paragraph: repeat(sym('inlineContent'), sym('softBreak'), 1),
 
-          softBreak: seq0('\n', not(sym('blockLineStart'))),
+          softBreak: seq1(0, '\n', not(sym('blockLineStart'))),
 
           blockLineStart: alt(
             '\n', '#', '```', '> ', '- ', '* ', '+ ', '|', '---', '***', '___',
@@ -340,15 +391,18 @@ foam.CLASS({
             '~~'
           ),
 
+          // Emphasis may wrap onto the next line of its paragraph, but never
+          // past it, so the "*" of "5 * 3" with no partner leaves the list
+          // below as a list.
           bold: seq1(1,
             alt('**', '__'),
-              str(repeat(not(alt('**', '__'), anyChar()), null, 1)),
+              str(repeat(alt(sym('softBreak'), not(alt('**', '__', '\n'), anyChar())), null, 1)),
             alt('**', '__')
           ),
 
           italic: seq1(1,
             alt('*', '_'),
-              str(repeat(not(alt('*', '_'), anyChar()), null, 1)),
+              str(repeat(alt(sym('softBreak'), sym('word'), not(alt('*', '_', '\n'), anyChar())), null, 1)),
             alt('*', '_')
           ),
 
@@ -358,7 +412,23 @@ foam.CLASS({
             '`'
           ),
 
-          text: str(repeat(not(alt(chars('*_`~[\n<'), '!['), anyChar()), null, 1))
+          // A name such as my_report_2026, first_name or snake_case_ is one
+          // word: an underscore inside a word or at its end starts no italics,
+          // as CommonMark reads it.
+          text: str(repeat(alt(
+            str(seq(sym('word'), str(repeat('_')))),
+            not(alt(chars('*_`~[\n<'), '!['), anyChar())
+          ), null, 1)),
+
+          // Letters and digits with single underscores between them, matched
+          // as one run so a long word is read once
+          word: str(seq(
+            str(repeat(sym('wordChar'), null, 1)),
+            str(repeat(str(seq('_', str(repeat(sym('wordChar'), null, 1))))))
+          )),
+
+          // Accented Latin letters count, so date_échéance is one word too
+          wordChar: alt(range('a', 'z'), range('A', 'Z'), range('0', '9'), range('À', 'ɏ'))
         };
       },
 
@@ -476,6 +546,15 @@ foam.CLASS({
           return function() { this.tag('hr'); };
         },
 
+        function alert(v) {
+          let self     = this;
+          let category = this.HintCategory[v[2][0]], title = v[2][1];
+          let fs       = this.markdownGrammar.parseString(v[5].join('\n') + '\n') || [];
+          return function() {
+            this.start(self.Hint, { category: category, title: title }).call(function() { fs.forEach(f => this.call(f)); });
+          };
+        },
+
         function blockquote(v) {
           // A quote holds markdown like the page around it: **bold**, links, images.
           let fs = this.markdownGrammar.parseString(v.join('\n') + '\n') || [];
@@ -558,6 +637,13 @@ foam.CLASS({
           };
         },
 
+        function listItemText(v) {
+          return function() {
+            // Wrapped lines rejoin with a space, not a line break.
+            v.forEach((line, i) => { if ( i ) this.add(' '); line.call(this); });
+          };
+        },
+
         function blankLine(v) {
           return function() {};
         },
@@ -591,7 +677,8 @@ foam.CLASS({
         },
 
         function inlineCode(v) {
-          return function() { this.start('code').add(v); };
+          let self = this;
+          return function() { this.start('code').addClass(self.myClass('inlineCode')).add(v); };
         },
 
         function htmlText(v) {

@@ -91,6 +91,8 @@ compare.body = this.compareTemplate();
 
 So `javaCompare: 'return 0;'` on an array property is discarded with no warning. Scalar property types honour it.
 
+**Any `MDAO` put also runs every `javaFactory`, and in the wrong context.** `MDAO` stores `obj.fclone().freeze()` (`src/foam/dao/MDAO.java:196`), and `freeze()` first calls `beforeFreeze()`, which reads every `javaFactory` property (`src/foam/java/refinements.js:685-696`). `fclone()` builds the copy with `getClass().newInstance()` and never calls `setX` (`src/foam/lang/FObject.java:394-397`), so the factory runs in the default context: a plain `SimpleFacetManager` and nothing else, no logger (`src/foam/lang/EmptyX.java:223`). A factory that decodes rows whose class only the caller's context knows fails on every put, whatever DAO decorators sit above. Example: `UploadAgent.data` decoded a browser batch in its factory, and every batch whose row class only the submitter could resolve failed with "Failed to parse decompressed JSON" (#5998).
+
 ---
 
 ## The transient flags and what they cascade into

@@ -58,9 +58,26 @@ foam.CLASS({
       x.test(qa(v, 'ol li').length == 2, 'ordered list renders');
       x.test(q(v, 'td strong'), 'table body cells take inline markdown');
       x.test(q(v, 'pre code') && q(v, 'pre code').innerText.indexOf('let a = 1;') != -1, 'code block renders');
+      // The inline-code style (small, grey background) must not reach the code inside a block.
+      x.test(q(v, '.mdParagraph code.foam-u2-view-MarkdownView-inlineCode') && ! q(v, 'pre code.foam-u2-view-MarkdownView-inlineCode'), 'only inline code takes the inlineCode class');
       x.test(q(v, 'hr'), 'horizontal rule renders');
       x.test(q(v, 'img[src="images/a.png"]'), 'block image renders');
       x.test(text(v).indexOf('**') == -1 && text(v).indexOf('](') == -1, 'no markdown syntax shows as text');
+      v.remove();
+
+      // A bullet wrapped onto a second line, indented or not, is still one
+      // bullet: "compare the results" must not drop into a paragraph between them.
+      v = await render(
+        '- **Build the dataset** (lessons 0–5): credentials,\n  generating samples\n' +
+        '- **Train and measure**: fine-tune it,\ncompare the results\n\n' +
+        '1. first line\n   second line\n2. two\n    - nested\n');
+      var bullets = q(v, 'ul') ? q(v, 'ul').querySelectorAll(':scope > li') : [];
+      x.test(bullets.length == 2, 'wrapped bullets stay two bullets, got ' + bullets.length);
+      x.test(! q(v, '.mdParagraph'), 'no continuation line becomes a paragraph');
+      x.test(bullets[0] && bullets[0].innerText.indexOf('credentials, generating samples') != -1, 'an indented continuation joins its bullet with a space');
+      x.test(bullets[1] && bullets[1].innerText.indexOf('fine-tune it, compare the results') != -1, 'an unindented continuation joins its bullet');
+      x.test(qa(v, 'ol > li').length == 2 && qa(v, 'ol > li')[0].innerText.indexOf('first line second line') != -1, 'an ordered item continues on its next line');
+      x.test(q(v, 'ol li ul li') && q(v, 'ol li ul li').innerText.trim() == 'nested', 'a 4-space "- " line is still a nested list');
       v.remove();
 
       v = await render('<hint category="warning">\nRead **this** first.\n</hint>\n');
@@ -114,6 +131,41 @@ foam.CLASS({
       x.test(q(v, 'blockquote') && q(v, 'blockquote').innerText.trim() == 'plain quote', 'a one-line quote still renders');
       v.remove();
 
+      // A GitHub alert ("> [!WARNING]") renders as a hint of the matching category.
+      for ( var [ marker, cls, title ] of [
+        [ 'NOTE', 'hint', 'Note' ], [ 'TIP', 'success', 'Tip' ], [ 'IMPORTANT', 'important', 'Important' ],
+        [ 'WARNING', 'warning', 'Warning' ], [ 'caution', 'danger', 'Caution' ]
+      ] ) {
+        v = await render('> [!' + marker + ']\n> Avoid **this**.\n');
+        var h = q(v, '.foam-u2-markdown-Hint');
+        var t = q(v, '.foam-u2-markdown-Hint-title');
+        x.test(h && h.classList.contains('foam-u2-markdown-Hint-' + cls), '[!' + marker + '] renders a ' + cls + ' hint');
+        x.test(t && t.innerText.trim() == title, '[!' + marker + '] is titled ' + title + ', got ' + JSON.stringify(t && t.innerText));
+        x.test(! q(v, 'blockquote') && text(v).indexOf('[!') == -1, '[!' + marker + '] shows no quote and no marker');
+        v.remove();
+      }
+
+      v = await render('> [!TIP]\n> See [the guide](Some Flow (DOC)).\n>\n> - one\n> - two\n');
+      x.test(q(v, '.foam-u2-markdown-Hint a') && qa(v, '.foam-u2-markdown-Hint li').length == 2, 'an alert holds a link and a list');
+      v.remove();
+
+      // A hint with no title shows only its text; title="..." adds the line.
+      v = await render('<hint category="warning">\nRead this.\n</hint>\n');
+      x.test(text(v).trim() == 'Read this.', 'a hint with no title shows no title, got ' + JSON.stringify(text(v)));
+      v.remove();
+
+      v = await render('<hint category="warning" title="Heads up">\nRead this.\n</hint>\n');
+      // The tag's attributes are set after the hint renders, so the title text lands a tick later.
+      await new Promise(r => setTimeout(r, 50));
+      t = q(v, '.foam-u2-markdown-Hint-title');
+      x.test(t && t.innerText.trim() == 'Heads up', 'title="Heads up" shows as the title');
+      x.test(! v.el_().querySelector('.foam-u2-markdown-Hint').hasAttribute('title'), 'the title is no DOM attribute, so no hover tooltip');
+      v.remove();
+
+      v = await render('> [!FOO]\n> text\n');
+      x.test(q(v, 'blockquote') && ! q(v, '.foam-u2-markdown-Hint'), 'an unknown marker stays a quote');
+      v.remove();
+
       // Header cells take inline markdown like body cells.
       v = await render('| **Type** | Plain | |\n|---|---|---|\n| a | b | c |\n');
       var ths = qa(v, 'th');
@@ -131,6 +183,8 @@ foam.CLASS({
 
       // <tabs>: one button per <tab label>, the first shown, markdown inside.
       v = await render('<tabs>\n<tab label="One">\nFirst **tab**.\n</tab>\n\n<tab label="Two">\nSecond tab.\n</tab>\n</tabs>\n');
+      // Each label is set by the tag's attributes after the tab renders, so it lands a tick later.
+      await new Promise(r => setTimeout(r, 50));
       var tabs = find(v, e => self.Tabs.isInstance(e));
       x.test(tabs, '<tabs> renders a Tabs view');
       var buttons = tabs ? [...tabs.el_().querySelectorAll('.foam-u2-Tabs-tab')] : [];
@@ -339,6 +393,39 @@ foam.CLASS({
       x.test(prevented === false, 'a "#" link that names no heading is left to the browser, defaultPrevented=' + prevented);
       v.remove();
       x.document.removeEventListener('click', guard);
+
+      // Scenario: names with underscores, as an AI agent writes file and column names.
+      // An underscore inside a word is part of the word, so nothing between two
+      // such names turns italic, and the list under them still renders.
+      v = await render('Read my_report_2026.csv with load_file:\n- first_name\n- amount\n');
+      x.test(! q(v, 'em'), 'an underscore inside a word starts no italics, got ' + JSON.stringify(text(v)));
+      x.test(text(v).indexOf('my_report_2026.csv with load_file') != -1, 'the names keep their underscores');
+      x.test(qa(v, 'ul li').length == 2 && qa(v, 'ul li')[0].innerText.trim() == 'first_name', 'the list under them renders, got ' + qa(v, 'ul li').length + ' items');
+      v.remove();
+
+      // Scenario: an asterisk with no partner in a line, such as "5 * 3".
+      // Emphasis never reaches past the paragraph, so the list keeps its items
+      // and a word between underscores still turns italic.
+      v = await render('Costs 5 * 3 per row.\n- a *b* c\n- _d_\n');
+      x.test(qa(v, 'ul li').length == 2, 'a lone asterisk does not swallow the list, got ' + qa(v, 'ul li').length + ' items');
+      x.test(qa(v, 'ul li em').length == 2, 'italics inside the list items still render');
+      v.remove();
+
+      // Scenario: emphasis wrapped over two lines of one paragraph keeps working.
+      v = await render('Some **bold\nacross lines** here.\n');
+      x.test(q(v, 'strong') && q(v, 'strong').innerText.replace(/\s+/g, ' ') == 'bold across lines', 'bold across a soft line break keeps the space, got ' + JSON.stringify(q(v, 'strong') && q(v, 'strong').innerText));
+      v.remove();
+
+      // Scenario: an underscore at the end of a word, inside italics, or next to an accented letter.
+      v = await render('Use snake_case_ here _x_.\n');
+      x.test(qa(v, 'em').length == 1 && q(v, 'em').innerText == 'x' && text(v).indexOf('snake_case_ here') != -1, 'a word ending in "_" opens no italics, got ' + JSON.stringify(text(v)));
+      v.remove();
+      v = await render('Then *load_file* runs.\n');
+      x.test(q(v, 'em') && q(v, 'em').innerText == 'load_file', 'an underscored name inside italics stays whole, got ' + JSON.stringify(q(v, 'em') && q(v, 'em').innerText));
+      v.remove();
+      v = await render('Columns date_échéance et montant_dû.\n');
+      x.test(! q(v, 'em') && text(v).indexOf('date_échéance et montant_dû') != -1, 'accented letters count as word letters, got ' + JSON.stringify(text(v)));
+      v.remove();
     }
   ]
 });

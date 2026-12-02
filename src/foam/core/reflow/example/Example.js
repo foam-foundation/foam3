@@ -62,7 +62,12 @@ foam.CLASS({
 //      class: 'Code',
       name: 'code',
       adapt: function(_, s) {
-        if ( foam.String.isInstance(s) ) return s.trim();
+        if ( foam.String.isInstance(s) ) {
+          s = s.trim();
+          // An example may hold its code in a ``` fence, so plain markdown viewers show it as code
+          var fenced = s.match(/^```[a-z]*\n([\s\S]*?)\n```$/);
+          return fenced ? fenced[1] : s;
+        }
         s         = s.toString();
         var start = s.indexOf('{');
         var end   = s.lastIndexOf('}');

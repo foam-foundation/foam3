@@ -78,8 +78,11 @@ foam.CLASS({
 
         templateArgs.put("theme", theme); // Use for colour until token support is added for email
         String base = url.replaceAll("/+$", "") + "/";
-        templateArgs.put("logo", base + theme.getLogo().replaceFirst("^/+", ""));
-        templateArgs.put("largeLogo", base + theme.getLargeLogo().replaceFirst("^/+", ""));
+        // A theme logo is an Image property, so it can also be a full link or data URI; keep those as they are.
+        java.util.function.UnaryOperator<String> link = p ->
+          p.matches("(?s)[a-zA-Z][a-zA-Z0-9+.-]*:.*") ? p : base + p.replaceFirst("^/+", "");
+        templateArgs.put("logo", link.apply(theme.getLogo()));
+        templateArgs.put("largeLogo", link.apply(theme.getLargeLogo()));
         templateArgs.put("appLink", url);
         templateArgs.put("appName", theme.getAppName());
 

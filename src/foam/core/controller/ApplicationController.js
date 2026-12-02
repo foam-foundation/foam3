@@ -481,6 +481,11 @@ foam.CLASS({
         if ( ViewReloader && client.sourceChangeDAO ) {
           self.onDetach(ViewReloader.create({ root: self }, self.__subContext__));
         }
+        // Notices from the watch loop (./build.sh -T+HotSwap --watch), such as 'restart needed', with the command.
+        var DevNoticeListener = foam.maybeLookup('foam.u2.DevNoticeListener');
+        if ( DevNoticeListener && client.devNoticeDAO ) {
+          self.onDetach(DevNoticeListener.create({ root: self }, self.__subContext__));
+        }
         // For testing purposes only. Do not use in code.
         globalThis.x     = self.__subContext__;
         globalThis.MLang = foam.mlang.Expressions.create();

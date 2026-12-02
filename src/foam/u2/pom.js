@@ -124,7 +124,10 @@ foam.POM({
     { name: "view/MenuView",                                      flags: "web" },
     { name: "DetailView",                                         flags: "web" },
     { name: "ViewReloader",                                       flags: "dev&web|web&test" },
+    { name: "DevNoticeListener",                                  flags: "dev&web|web&test" },
+    { name: "DevNoticeView",                                      flags: "dev&web|web&test" },
     { name: "test/ViewReloaderTest",                              flags: "js&test|java&test" },
+    { name: "test/DevNoticeViewTest",                             flags: "js&test|java&test" },
     { name: "ContextSensitiveDetailView",                         flags: "web" },
     { name: "tag/Image",                                          flags: "web" },
     { name: "tag/Foam",                                           flags: "web" }, // Maybe move into reflow POM

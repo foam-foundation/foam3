@@ -77,8 +77,9 @@ foam.CLASS({
         String url = appConfig.getUrl();
 
         templateArgs.put("theme", theme); // Use for colour until token support is added for email
-        templateArgs.put("logo", url + theme.getLogo());
-        templateArgs.put("largeLogo", url + theme.getLargeLogo());
+        String base = url.replaceAll("/+$", "") + "/";
+        templateArgs.put("logo", base + theme.getLogo().replaceFirst("^/+", ""));
+        templateArgs.put("largeLogo", base + theme.getLargeLogo().replaceFirst("^/+", ""));
         templateArgs.put("appLink", url);
         templateArgs.put("appName", theme.getAppName());
 

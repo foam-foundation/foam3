@@ -202,8 +202,10 @@ foam.CLASS({
           // A hand-set range can leave a bar out of the plot.
           if ( ! b || b.hi < xScale.min || b.lo > xScale.max ) return;
           var x0 = clamp(b.lo);
-          this.start('rect').addClass(self.myClass('bar'))
-            .attrs({ x: x0, y: laneTop(j) + k * groupW, width: Math.max(self.MIN_BAR_PX, clamp(b.hi) - x0), height: groupW, fill: self.seriesColor(s.i, j) })
+          self.startBar(this,
+              { x: x0, y: laneTop(j) + k * groupW, width: Math.max(self.MIN_BAR_PX, clamp(b.hi) - x0), height: groupW },
+              self.seriesColor(s.i, j), { horizontal: true, floating: true })
+            .addClass(self.myClass('bar'))
           .end();
         }, this);
       }).end();

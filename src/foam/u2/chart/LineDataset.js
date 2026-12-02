@@ -44,6 +44,29 @@ foam.CLASS({
       name: 'pointHoverRadius',
       value: 4,
       documentation: 'Radius of the dot that marks a hovered point, in pixels; 0 draws none.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.PointStyle',
+      name: 'pointStyle',
+      documentation: 'The shape of the line\'s dots; left unset, the line takes its chart\'s pointStyle.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.PointDisplay',
+      name: 'pointDisplay',
+      documentation: 'When the line shows its dots: always, only on the hovered point, or never; left unset, it takes its chart\'s.'
+    },
+    {
+      class: 'Boolean',
+      name: 'hollowPoints',
+      documentation: 'Draw the dots as rings in the line\'s colour; left unset, the line takes its chart\'s hollowPoints.'
+    },
+    {
+      class: 'Float',
+      name: 'pointBorderWidth',
+      value: 2,
+      documentation: 'Width, in pixels, of the ring of a hollow dot; left unset, the line takes its chart\'s pointBorderWidth.'
     }
   ]
 });

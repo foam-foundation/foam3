@@ -69,6 +69,7 @@ foam.CLASS({
   mixins: [
     'foam.core.reflow.dashboard.TimeSeriesGapFillingSinkMixin',
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -85,9 +86,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] }
+      properties: ['chartPalette', 'colors'] }
   ],
 
   properties: [
@@ -143,7 +144,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, timeUnit, horizontal, barThickness, datasetLabel, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount) {
 
@@ -221,7 +222,11 @@ foam.CLASS({
           showTooltips:      showTooltips,
           showTooltipSum:    showTooltipSum,
           animate:           animate,
-          animationDuration: animationDuration
+          animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
+          chartPalette:      chartPalette
         });
       }
     }
@@ -266,9 +271,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Pie Chart Settings', order: 1, collapsable: true,
       properties: ['showPercentages', 'cutoutPercentage', 'clockwise', 'rotation', 'disableLegendClick', 'emptyValueMessage'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] }
+      properties: ['chartPalette', 'colors'] }
   ],
 
   css: `
@@ -343,7 +348,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showPercentages, cutoutPercentage, clockwise, rotation,
+      expression: function(chartStyle, chartPalette, groups, groupKeys, colors, showPercentages, cutoutPercentage, clockwise, rotation,
                           showLegend, legendPosition, showTooltips, showTooltipSum, animate, animationDuration,
                           disableLegendClick, legendMinWidthPercent, legendMaxWidthPercent) {
 
@@ -392,7 +397,9 @@ foam.CLASS({
           showTooltips:          showTooltips,
           showTooltipSum:        showTooltipSum,
           animate:               animate,
-          animationDuration:     animationDuration
+          animationDuration:     animationDuration,
+          chartStyle:            chartStyle,
+          chartPalette:          chartPalette
         });
       }
     }
@@ -449,6 +456,7 @@ foam.CLASS({
   mixins: [
     'foam.core.reflow.dashboard.TimeSeriesGapFillingSinkMixin',
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -465,9 +473,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] }
+      properties: ['chartPalette', 'colors'] }
   ],
 
   constants: [
@@ -513,7 +521,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, cols, rows, colors, timeUnit, barLayout, horizontal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, periodCount, onClickScript) {
 
@@ -647,6 +655,10 @@ foam.CLASS({
           showTooltipSum:    showTooltipSum,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
+          chartPalette:      chartPalette,
           onBarClick: typeof clickHandler !== 'function' ? null : function(di, i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -691,7 +703,19 @@ foam.CLASS({
   ],
 
   requires: [
-    'foam.u2.chart.LineChart'
+    'foam.u2.chart.LineChart',
+    'foam.u2.chart.LineDataset',
+    'foam.u2.chart.PointDisplay',
+    'foam.u2.chart.PointStyle',
+    'foam.u2.chart.TooltipMode'
+  ],
+
+  constants: [
+    {
+      name: 'DEFAULT_TENSION',
+      documentation: 'Line Tension when the style sets none: 0.1 bends a line slightly through its points.',
+      value: 0.1
+    }
   ],
 
   messages: [
@@ -709,14 +733,67 @@ foam.CLASS({
     { class: 'String', name: 'xAxisLabel', label: 'X-Axis Label' },
     { class: 'String', name: 'yAxisLabel', label: 'Y-Axis Label' },
     { class: 'Boolean', name: 'fill', label: 'Fill Area', value: false },
-    { class: 'Double', name: 'tension', label: 'Line Tension', value: 0.1,
+    // The look fields below follow the Style until the user changes them:
+    // picking Vivid turns an untouched Line Tension of 0.1 into its smooth
+    // 0.4, while a value the user typed stays. Each reads the style through
+    // chartStyle.look, which falls back to Classic's value.
+    { class: 'Float', name: 'areaOpacity', label: 'Area Opacity',
+      expression: function(chartStyle) { return chartStyle.look('areaOpacity'); },
+      visibility: function(fill) { return fill ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'How solid the shaded area is, from 0 (clear) to 1 (solid)' },
+    // Only a shaded area takes a gradient, and stacked bands keep a flat
+    // color so each band reads apart from the next: the field shows when
+    // Fill Area is on and Stacked is off.
+    { class: 'Boolean', name: 'gradient', label: 'Gradient Fill',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      visibility: function(fill, stacked) { return fill && ! stacked ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'The shaded area fades toward the base instead of one flat color' },
+    // Only the multi-line chart stacks; the single-line sink hides the field.
+    { class: 'Boolean', name: 'stacked', label: 'Stacked',
+      help: 'Stack the lines on top of each other as filled bands, so the top edge is their total' },
+    { class: 'Double', name: 'tension', label: 'Line Tension',
+      expression: function(chartStyle) { return chartStyle.look('lineTension', this.DEFAULT_TENSION); },
       help: 'Bezier curve tension (0 = straight lines)' },
+    { class: 'Float', name: 'lineWidth', label: 'Line Width',
+      expression: function(chartStyle) { return chartStyle.look('lineWidth'); },
+      help: 'Line thickness in pixels' },
     { class: 'Boolean', name: 'stepped', label: 'Stepped Line', value: false },
-    { class: 'Boolean', name: 'showPoints', label: 'Show Points', value: true },
-    { class: 'Int', name: 'pointRadius', label: 'Point Radius', value: 3,
-      visibility: function(showPoints) {
-        return showPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+    // Show Points was a yes/no field; Points replaced it, as it also offers
+    // dots only on hover. Saved flows still carry showPoints, some set to
+    // false, so it stays, hidden, and a false there starts Points at Never.
+    { class: 'Boolean', name: 'showPoints', hidden: true, value: true },
+    { class: 'Enum', of: 'foam.u2.chart.PointDisplay', name: 'pointDisplay', label: 'Points',
+      expression: function(chartStyle, showPoints) {
+        if ( ! showPoints ) return this.PointDisplay.NEVER;
+        return this.PointDisplay[chartStyle.look('pointDisplay')];
+      },
+      help: 'When the dots on the line show: always, only on the point under the pointer, or never' },
+    { class: 'Enum', of: 'foam.u2.chart.PointStyle', name: 'pointStyle', label: 'Point Shape',
+      expression: function(chartStyle) { return this.PointStyle[chartStyle.look('pointStyle')]; },
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
       } },
+    { class: 'Int', name: 'pointRadius', label: 'Point Radius',
+      expression: function(chartStyle) { return chartStyle.look('pointRadius'); },
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      } },
+    { class: 'Boolean', name: 'hollowPoints', label: 'Hollow Points',
+      expression: function(chartStyle) { return chartStyle.look('hollowPoints'); },
+      visibility: function(pointDisplay) {
+        return pointDisplay !== this.PointDisplay.NEVER ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      },
+      help: 'Draw each dot as a ring in the line color' },
+    { class: 'Float', name: 'pointBorderWidth', label: 'Point Outline Width',
+      expression: function(chartStyle) { return chartStyle.look('pointBorderWidth'); },
+      visibility: function(pointDisplay, hollowPoints) {
+        return pointDisplay !== this.PointDisplay.NEVER && hollowPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
+      },
+      help: 'Width of the ring of a hollow dot, in pixels' },
+    { class: 'Enum', of: 'foam.u2.chart.TooltipMode', name: 'tooltipMode', label: 'Tooltip Shows',
+      expression: function(chartStyle) { return this.TooltipMode[chartStyle.look('tooltipMode')]; },
+      visibility: function(showTooltips) { return showTooltips ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN; },
+      help: 'Every line at the hovered point, or only the line nearest the pointer' },
     { class: 'Boolean', name: 'showGridLines', label: 'Show Grid Lines', value: true },
     // Custom axis scaling. Each sink defines isTimeScale from its x-axis property.
     { class: 'Boolean', name: 'isTimeScale', hidden: true, transient: true },
@@ -836,7 +913,17 @@ foam.CLASS({
         showTooltips:      showTooltips,
         showTooltipSum:    showTooltipSum,
         animate:           animate,
-        animationDuration: animationDuration
+        animationDuration: animationDuration,
+        chartStyle:        this.chartStyle,
+        chartPalette:      this.chartPalette,
+        gradient:          this.gradient,
+        areaOpacity:       this.areaOpacity,
+        lineWidth:         this.lineWidth,
+        pointDisplay:      this.pointDisplay,
+        pointStyle:        this.pointStyle,
+        hollowPoints:      this.hollowPoints,
+        pointBorderWidth:  this.pointBorderWidth,
+        tooltipMode:       this.tooltipMode
       });
     },
 
@@ -945,16 +1032,20 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['arg1', 'yFunc', 'aggregation', 'topN', 'includeOthers', 'sortOrder', 'othersLabel', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['fill', 'tension', 'stepped', 'showPoints', 'pointRadius', 'showGridLines', 'timeUnit'] },
+      properties: ['fill', 'areaOpacity', 'gradient', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors', 'borderColors'] }
+      properties: ['chartPalette', 'colors', 'borderColors'] },
+    // A single line has one value per point, so Tooltip Shows has nothing to
+    // choose between. It has nothing to stack either.
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['stacked', 'tooltipMode'] }
   ],
 
   properties: [
@@ -1008,8 +1099,9 @@ foam.CLASS({
     name: 'chart_',
     hidden: true,
     transient: true,
-    expression: function(groups, arg1, arg2, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
-                        fill, tension, stepped, showPoints, pointRadius, showGridLines,
+    expression: function(chartStyle, chartPalette, groups, arg1, arg2, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
+                        fill, tension, stepped, pointDisplay, pointRadius, lineWidth, areaOpacity, gradient,
+                        pointStyle, hollowPoints, pointBorderWidth, tooltipMode, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
                         periodCount, toggleCustomXScale, toggleCustomYScale,
@@ -1086,12 +1178,11 @@ foam.CLASS({
       var datasetConfig = {
         label: (arg2 && arg2.label) || this.totalName_(arg2),
         data: data,
-        borderWidth: 2,
         fill: fill,
         tension: tension,
         stepped: stepped,
-        pointRadius: showPoints ? pointRadius : 0,
-        pointHoverRadius: showPoints ? pointRadius + 2 : 0
+        pointRadius: pointRadius,
+        pointHoverRadius: pointRadius + 2
       };
 
       // Apply colors
@@ -1153,16 +1244,16 @@ foam.CLASS({
     { name: 'dataConfig', title: 'Data Configuration', order: 0, collapsable: true,
       properties: ['xFunc', 'yFunc', 'aggregation', 'periodCount'] },
     { name: 'chartSettings', title: 'Line Chart Settings', order: 1, collapsable: true,
-      properties: ['stacked', 'fill', 'tension', 'stepped', 'showPoints', 'pointRadius', 'showGridLines', 'timeUnit'] },
+      properties: ['stacked', 'fill', 'areaOpacity', 'gradient', 'tension', 'lineWidth', 'stepped', 'pointDisplay', 'pointStyle', 'pointRadius', 'hollowPoints', 'pointBorderWidth', 'showGridLines', 'timeUnit'] },
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration',
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'tooltipMode', 'showTooltipSum', 'animate', 'animationDuration',
                    'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale',
                    'toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
       actions: ['resetXScale', 'resetYScale'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors', 'borderColors'] }
+      properties: ['chartPalette', 'colors', 'borderColors'] }
   ],
 
   constants: [
@@ -1185,10 +1276,6 @@ foam.CLASS({
               choice: 'foam.core.reflow.CountDAOAgent',
               disabledTypes: [ 'structure', 'format', 'chart' ] }
     },
-    {
-      class: 'Boolean', name: 'stacked', label: 'Stacked',
-      help: 'Stack the lines on top of each other as filled bands, so the top edge is their total'
-    },
     // GridBy parent-class internals — wired programmatically by createSink()
     { name: 'acc', hidden: true, label: 'Aggregation Sink', help: 'Sink to aggregate y-values for each x-value/line combination' },
     { name: 'rows', hidden: true },
@@ -1208,8 +1295,9 @@ foam.CLASS({
     name: 'chart_',
     hidden: true,
     transient: true,
-    expression: function(cols, rows, xFunc, yFunc, acc, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
-                        fill, tension, stepped, showPoints, pointRadius, showGridLines,
+    expression: function(chartStyle, chartPalette, cols, rows, xFunc, yFunc, acc, timeUnit, colors, borderColors, xAxisLabel, yAxisLabel,
+                        fill, tension, stepped, pointDisplay, pointRadius, lineWidth, areaOpacity, gradient,
+                        pointStyle, hollowPoints, pointBorderWidth, tooltipMode, showGridLines,
                         showLegend, legendPosition,
                         showTooltips, showTooltipSum, animate, animationDuration,
                         periodCount, toggleCustomXScale, toggleCustomYScale,
@@ -1299,12 +1387,11 @@ foam.CLASS({
         var datasetConfig = {
           label: lineKey.toString(),
           data: data,
-          borderWidth: 2,
           fill: fill,
           tension: tension,
           stepped: stepped,
-          pointRadius: showPoints ? pointRadius : 0,
-          pointHoverRadius: showPoints ? pointRadius + 2 : 0
+          pointRadius: pointRadius,
+          pointHoverRadius: pointRadius + 2
         };
 
         // Apply colors
@@ -1792,11 +1879,12 @@ foam.CLASS({
       properties: ['alignment', 'maintainAspectRatio', 'height', 'showLegend', 'legendPosition', 'animate', 'animationDuration'] },
     { name: 'colorConfig', title: 'Colors', order: 2, collapsable: true,
       properties: ['colors'] },
-    // The calendar draws no tooltips, but ChartDisplayMixin adds two tooltip
-    // switches. A mixin's properties install after this class's own, so an
-    // override cannot hide them; this section, never shown, holds them instead.
-    { name: 'unusedTooltips', isAvailable: function() { return false; },
-      properties: ['showTooltips', 'showTooltipSum'] }
+    // The calendar draws no tooltips and takes no style or palette, but
+    // ChartDisplayMixin adds the two tooltip switches, Style and Palette. A
+    // mixin's properties install after this class's own, so an override cannot
+    // hide them; this section, never shown, holds them instead.
+    { name: 'unused', isAvailable: function() { return false; },
+      properties: ['chartStyle', 'chartPalette', 'showTooltips', 'showTooltipSum'] }
   ],
 
   constants: [
@@ -1927,9 +2015,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Scatter Chart Settings', order: 1, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The scatter has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2017,6 +2105,8 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartStyle:        this.chartStyle,
+          chartPalette:      this.chartPalette,
           onPointClick: typeof click !== 'function' ? null : function(di, j, evt) {
             try {
               var p   = datasets[di].data[j];
@@ -2153,9 +2243,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Candlestick Chart Settings', order: 1, collapsable: true,
       properties: ['timeUnit', 'xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The candlestick has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2233,6 +2323,8 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartStyle:        this.chartStyle,
+          chartPalette:      this.chartPalette,
           onCandleClick: typeof click !== 'function' ? null : function(j, evt) {
             try {
               var c   = data[j];
@@ -2299,9 +2391,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Radar Chart Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'alignment', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The radar keeps its shape whatever the card's size, but
     // ChartDisplayMixin adds an aspect-ratio switch. A mixin's properties
     // install after this class's own, so an override cannot hide it; this
@@ -2352,7 +2444,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips, showTooltipSum,
+      expression: function(chartStyle, chartPalette, cols, rows, colors, showLegend, legendPosition, showTooltips, showTooltipSum,
                           animate, animationDuration, onClickScript) {
         var self      = this;
         var rowGroups = rows && rows.groups ? rows.groups : {};
@@ -2396,6 +2488,8 @@ foam.CLASS({
           showTooltipSum:    showTooltipSum,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onPointClick: typeof clickHandler !== 'function' ? null : function(di, j, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2453,9 +2547,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The heatmap has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2505,7 +2599,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, xAxisLabel, yAxisLabel, showValues, showLegend,
+      expression: function(chartStyle, chartPalette, cols, rows, colors, xAxisLabel, yAxisLabel, showValues, showLegend,
                           legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
@@ -2557,6 +2651,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onCellClick: typeof click !== 'function' ? null : function(xi, yi, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2607,9 +2703,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Sunburst Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The sunburst has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2658,7 +2754,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartStyle, chartPalette, cols, rows, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
@@ -2717,6 +2813,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onSliceClick: typeof click !== 'function' ? null : function(j, k, evt) {
             try {
               var box   = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -2746,6 +2844,7 @@ foam.CLASS({
   extends: 'foam.dao.AbstractSink',
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -2768,9 +2867,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Histogram Settings', order: 1, collapsable: true,
       properties: ['binCount', 'xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The histogram has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2866,6 +2965,10 @@ foam.CLASS({
           showTooltips:      this.showTooltips,
           animate:           this.animate,
           animationDuration: this.animationDuration,
+          chartStyle:        this.chartStyle,
+          barRadiusPx:       this.barRadiusPx,
+          gradient:          this.gradient,
+          chartPalette:      this.chartPalette,
           onBinClick: typeof click !== 'function' ? null : function(di, j, evt) {
             try {
               var b   = chart.bins();
@@ -2915,6 +3018,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -2942,9 +3046,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The waterfall has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -2995,7 +3099,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, changeFromPrevious, showTotal, xAxisLabel, yAxisLabel,
                           showGridLines, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
@@ -3039,6 +3143,10 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
+          chartPalette:      chartPalette,
           onStepClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box   = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3095,9 +3203,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Funnel Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The funnel has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3144,7 +3252,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, sortByValue, showLegend, legendPosition, showTooltips,
+      expression: function(chartStyle, chartPalette, groups, colors, sortByValue, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         var keys = this.groupKeys_(this);
@@ -3182,6 +3290,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onStepClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3233,9 +3343,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Box Plot Settings', order: 1, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'showGridLines', 'onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The box plot has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3287,7 +3397,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, xAxisLabel, yAxisLabel, showGridLines, showLegend,
+      expression: function(chartStyle, chartPalette, cols, rows, colors, xAxisLabel, yAxisLabel, showGridLines, showLegend,
                           legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var self      = this;
         var rowGroups = rows && rows.groups ? rows.groups : {};
@@ -3338,7 +3448,9 @@ foam.CLASS({
           legendPosition:    legendPosition,
           showTooltips:      showTooltips,
           animate:           animate,
-          animationDuration: animationDuration
+          animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette
         });
         if ( typeof click === 'function' ) {
           chart.onBoxClick = function(di, j, evt) {
@@ -3393,9 +3505,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Treemap Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The treemap has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3455,7 +3567,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartStyle, chartPalette, groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         // With Top N set the server's order is kept in groupKeys, with
@@ -3495,6 +3607,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onRectClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3545,9 +3659,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Polar Area Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The polar area has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3607,7 +3721,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
+      expression: function(chartStyle, chartPalette, groups, groupKeys, colors, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self = this;
         // With Top N set the server's order is kept in groupKeys, with
@@ -3647,6 +3761,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onWedgeClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3740,7 +3856,7 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Gauge Settings', order: 1, collapsable: true,
       properties: [ 'onClickScript' ] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: [ 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage' ] },
+      properties: [ 'chartStyle', 'chartPalette', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage' ] },
     // The gauge has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3797,7 +3913,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(total, maxValue, bands, showLegend, legendPosition, showTooltips,
+      expression: function(chartStyle, chartPalette, total, maxValue, bands, showLegend, legendPosition, showTooltips,
                           animate, animationDuration, onClickScript) {
         var self  = this;
         var value = total && typeof total.value === 'number' && isFinite(total.value) ? total.value : null;
@@ -3826,6 +3942,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onValueClick: typeof click !== 'function' ? null : function(evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -3880,9 +3998,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The bullet chart has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -3953,7 +4071,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, sortByValue, target, bands, xAxisLabel, yAxisLabel, showGridLines,
+      expression: function(chartStyle, chartPalette, groups, colors, sortByValue, target, bands, xAxisLabel, yAxisLabel, showGridLines,
                           showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var self = this;
         var keys = this.groupKeys_(this);
@@ -4001,6 +4119,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onRowClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4056,9 +4176,9 @@ foam.CLASS({
     { name: 'chartSettings', title: 'Sankey Settings', order: 1, collapsable: true,
       properties: ['onClickScript'] },
     { name: 'displayOptions', title: 'Display', order: 2, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 3, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The sankey has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -4107,7 +4227,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(cols, rows, colors, showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
+      expression: function(chartStyle, chartPalette, cols, rows, colors, showLegend, legendPosition, showTooltips, animate, animationDuration, onClickScript) {
         var rowGroups = rows && rows.groups ? rows.groups : {};
         var self      = this;
         var colKeys   = this.groupKeys_(cols);
@@ -4151,6 +4271,8 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          chartPalette:      chartPalette,
           onFlowClick: typeof click !== 'function' ? null : function(si, ti, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4180,6 +4302,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -4208,9 +4331,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel', 'lineAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The two values have different units, so a tooltip sum means nothing;
     // ChartDisplayMixin adds it, with alignment and aspect ratio. A mixin's
     // properties install after this class's own, so an override cannot hide
@@ -4265,7 +4388,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, smoothLine, barThickness, showGridLines, onClickScript,
                           xAxisLabel, yAxisLabel, lineAxisLabel, showLegend, legendPosition,
                           showTooltips, animate, animationDuration) {
         var self = this;
@@ -4323,6 +4446,10 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
+          chartPalette:      chartPalette,
           onCategoryClick: typeof click !== 'function' ? null : function(i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();
@@ -4360,6 +4487,7 @@ foam.CLASS({
 
   mixins: [
     'foam.core.reflow.dashboard.ChartDisplayMixin',
+    'foam.core.reflow.dashboard.BarLookMixin',
     'foam.core.reflow.dashboard.ColorMappingMixin'
   ],
 
@@ -4389,9 +4517,9 @@ foam.CLASS({
     { name: 'axisLabels', title: 'Axis Labels', order: 2, collapsable: true,
       properties: ['xAxisLabel', 'yAxisLabel'] },
     { name: 'displayOptions', title: 'Display', order: 3, collapsable: true,
-      properties: ['height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
+      properties: ['chartStyle', 'barRadiusPx', 'gradient', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'animate', 'animationDuration', 'emptyValueMessage'] },
     { name: 'colorConfig', title: 'Colors', order: 4, collapsable: true,
-      properties: ['colors'] },
+      properties: ['chartPalette', 'colors'] },
     // The range bar has no alignment, aspect ratio or tooltip sum, but
     // ChartDisplayMixin adds them. A mixin's properties install after this
     // class's own, so an override cannot hide them; this section, never
@@ -4437,7 +4565,7 @@ foam.CLASS({
       name: 'chart_',
       hidden: true,
       transient: true,
-      expression: function(groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
+      expression: function(chartStyle, chartPalette, barRadiusPx, gradient, groups, colors, timeUnit, showGridLines, onClickScript, xAxisLabel, yAxisLabel,
                           showLegend, legendPosition, showTooltips, animate, animationDuration) {
         var self = this;
 
@@ -4506,6 +4634,10 @@ foam.CLASS({
           showTooltips:      showTooltips,
           animate:           animate,
           animationDuration: animationDuration,
+          chartStyle:        chartStyle,
+          barRadiusPx:       barRadiusPx,
+          gradient:          gradient,
+          chartPalette:      chartPalette,
           onBarClick: typeof click !== 'function' ? null : function(di, i, evt) {
             try {
               var box = evt.target.ownerSVGElement.getBoundingClientRect();

@@ -133,6 +133,36 @@ foam.CLASS({
 
 foam.CLASS({
   package: 'foam.core.reflow.dashboard',
+  name: 'BarLookMixin',
+
+  documentation: `
+    Bar Corner Radius and Gradient Fill for the sinks whose chart draws bars.
+    Each follows the Style until the user changes it, so a chart can take
+    Vivid and still turn its gradient off. A sink that draws no bars leaves
+    this mixin out, so its form never shows a field that changes nothing.
+    Needs the sink's chartStyle, from ChartDisplayMixin.
+  `,
+
+  properties: [
+    {
+      class: 'Int',
+      name: 'barRadiusPx',
+      label: 'Bar Corner Radius',
+      expression: function(chartStyle) { return chartStyle.look('barRadiusPx'); },
+      help: 'Rounds the tip of each bar, in pixels; 0 keeps square corners.'
+    },
+    {
+      class: 'Boolean',
+      name: 'gradient',
+      label: 'Gradient Fill',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      help: 'Bars fade toward their base instead of one flat color.'
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
   name: 'ChartDisplayMixin',
 
   documentation: 'Mixin for common chart display options',
@@ -157,6 +187,22 @@ foam.CLASS({
   `,
 
   properties: [
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartStyle',
+      name: 'chartStyle',
+      label: 'Style',
+      value: 'CLASSIC',
+      help: 'How the chart draws: bar corners, gradients, line curves, dots and area shading.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartPalette',
+      name: 'chartPalette',
+      label: 'Palette',
+      value: 'CLASSIC',
+      help: 'Default colors for the series. Colors added under Chart Colors win over the palette.'
+    },
     {
       class: 'Enum',
       of: 'foam.core.reflow.dashboard.MetricAlignment',
@@ -796,8 +842,9 @@ foam.CLASS({
           ? this.DashboardMultiLineSink.create({}, this)
           : this.singleLineSink_ || this.DashboardLineSink.create({}, this);
         if ( wantMulti ) this.singleLineSink_ = old;
-        [ 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
-          'showPoints', 'pointRadius', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
+        [ 'chartStyle', 'chartPalette', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
+          'showPoints', 'pointRadius', 'pointDisplay', 'pointStyle', 'hollowPoints', 'pointBorderWidth',
+          'lineWidth', 'areaOpacity', 'gradient', 'tooltipMode', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
           'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum',
           'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale',
           'xDateAxisMinScale', 'xDateAxisMaxScale', 'toggleCustomYScale', 'yAxisMinScale',

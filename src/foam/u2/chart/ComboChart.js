@@ -14,7 +14,7 @@ foam.CLASS({
     as bars on the left axis and the average load time as a line with dots on
     the right axis, say. labels name the categories. The first of datasets
     holds the bar values (one per label), the second the line values; a
-    LineDataset's tension, borderWidth and pointRadius shape the line.
+    LineDataset's tension, borderWidth and dot options shape the line.
 
     Each axis has its own scale and title: yAxisLabel for the bars on the
     left, lineAxisLabel for the line on the right. The legend lists the two
@@ -22,7 +22,8 @@ foam.CLASS({
     now alone, rescales to its own values.
 
     Hovering a category shows one tooltip with the bar value and the line
-    value. Clicking a category calls onCategoryClick(index, event).
+    value, and marks the line's point with its hover dot. Clicking a
+    category calls onCategoryClick(index, event).
   `,
 
   requires: [
@@ -91,6 +92,14 @@ foam.CLASS({
       // the pointer cursor on a chart nobody can click.
       value: null,
       documentation: 'Called with (index, event) when the category at that index is clicked.'
+    },
+    {
+      name: 'lineHover_',
+      documentation: `
+        What a hovered category needs to mark the line's point: { marker, px,
+        ds, color }, with marker the group the hover dot is drawn in and px
+        the line's points. Null while the line is hidden or empty.
+      `
     }
   ],
 
@@ -184,13 +193,14 @@ foam.CLASS({
           var p0   = lScale.map(0), p1 = lScale.map(v);
           var len  = Math.abs(p1 - p0);
           if ( ! len ) return;
-          this.start('rect').addClass(self.myClass('bar'))
-            .attrs({ x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len, fill: self.seriesColor(self.BAR, j) })
+          self.startBar(this, { x: band.center(j) - gw / 2, y: Math.min(p0, p1), width: gw, height: len }, self.seriesColor(self.BAR, j), { negative: v < 0 })
+            .addClass(self.myClass('bar'))
           .end();
         }).end();
       }
 
       var px = [];
+      this.lineHover_ = null;
       if ( line ) {
         ( line.data || [] ).forEach(function(v, j) {
           if ( typeof v === 'number' && isFinite(v) && j < n ) px.push({ x: band.center(j), y: rScale.map(v), j: j });
@@ -205,7 +215,7 @@ foam.CLASS({
         this.start('rect').addClass(self.myClass('hit'))
           .attrs({ x: band.center(j) - step / 2, y: a.top, width: step, height: a.height })
           .on('mousemove', function(evt) { self.showCategoryTooltip_(evt, j); })
-          .on('mouseleave', self.hideTooltip)
+          .on('mouseleave', function() { self.markLinePoint_(-1); self.hideTooltip(); })
           .on('click', function(evt) { if ( self.onCategoryClick ) self.onCategoryClick(j, evt); })
         .end();
       }).end();
@@ -215,16 +225,29 @@ foam.CLASS({
       if ( ! px.length ) return;
       var self  = this;
       var color = this.seriesColor(this.LINE);
+      ds = this.styled(ds);
+      var dotR = ds.pointDisplay.radii(ds.pointRadius, ds.pointHoverRadius).dot;
       svg.start('g').addClass(this.myClass('series'))
         .start('path').addClass(this.myClass('line'))
           .attrs({ d: this.path_(px, ds, a), stroke: color, 'stroke-width': ds.borderWidth })
         .end()
-        .callIf(ds.pointRadius > 0, function() {
-          this.forEach(px, function(p) {
-            this.start('circle').addClass(self.myClass('dot')).attrs({ cx: p.x, cy: p.y, r: ds.pointRadius, fill: color }).end();
-          });
+        .callIf(dotR > 0, function() {
+          this.forEach(px, function(p) { self.drawPoint(this, p.x, p.y, dotR, color, ds).addClass(self.myClass('dot')).end(); });
         })
+        .start('g').call(function() { self.lineHover_ = { marker: this, px: px, ds: ds, color: color }; }).end()
       .end();
+    },
+
+    function markLinePoint_(j) {
+      // Draws the hover dot on the line's point in category j, as a line
+      // chart does, so On Hover shows a dot here too; -1 clears it. A
+      // category with no line value gets no dot.
+      var h = this.lineHover_;
+      if ( ! h ) return;
+      h.marker.removeAllChildren();
+      var p = h.px.find(function(p) { return p.j === j; });
+      var r = h.ds.pointDisplay.radii(h.ds.pointRadius, h.ds.pointHoverRadius).hover;
+      if ( p && r > 0 ) this.drawPoint(h.marker, p.x, p.y, r, h.color, h.ds).end();
     },
 
     function drawLineAxis_(svg, a, scale, w, opt_grid) {
@@ -261,6 +284,7 @@ foam.CLASS({
 
     function showCategoryTooltip_(evt, j) {
       var self = this;
+      this.markLinePoint_(j);
       var rows = [ this.BAR, this.LINE ]
         .filter(function(i) { return self.series_(i); })
         .map(function(i) {

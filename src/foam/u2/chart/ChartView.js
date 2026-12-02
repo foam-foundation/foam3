@@ -20,12 +20,21 @@ foam.CLASS({
     (a theme token such as $primary400 turned into its hex value) and are
     written as SVG attributes. Text, grid and axis colours come from CSS
     tokens, so they follow a light or dark theme switch.
+
+    chartPalette (a ChartPalette) picks the default colours and chartStyle (a
+    ChartStyle) the drawing style, each on its own. A chart type reads them
+    through defaultColor, fillFor, startBar and styled, so a new palette or
+    style needs no change in any chart.
   `,
 
   requires: [
     'foam.u2.chart.ChartLegend',
     'foam.u2.chart.Dataset',
-    'foam.u2.chart.LegendPosition'
+    'foam.u2.chart.LegendPosition',
+    'foam.u2.chart.PointDisplay',
+    'foam.u2.chart.PointStyle',
+    'foam.u2.chart.SVGPath',
+    'foam.u2.chart.TooltipMode'
   ],
 
   constants: [
@@ -35,9 +44,31 @@ foam.CLASS({
       value: 2
     },
     {
-      name: 'DEFAULT_COLORS',
-      documentation: 'Series colours when the caller sets none, as theme tokens.',
-      value: [ '$primary400', '$orange400', '$green400', '$purple400', '$red400', '$blue400', '$grey400' ]
+      name: 'GRADIENT_END_OPACITY',
+      documentation: 'How solid a gradient fill is at its base, against 1 at its tip: 0.55 still reads as the series colour.',
+      value: 0.55
+    },
+    {
+      name: 'HOLLOW_FILL',
+      documentation: 'Theme token for the inside of a hollow dot: the page behind the chart, so the line seems to pass behind the ring, in a light or a dark theme.',
+      value: '$backgroundDefault'
+    },
+    {
+      name: 'LINE_LOOK',
+      documentation: `
+        Which chart look property fills which LineDataset option when the
+        dataset leaves it unset: the chart's lineWidth becomes a line's
+        borderWidth.
+      `,
+      value: {
+        tension:      'lineTension',
+        borderWidth:  'lineWidth',
+        pointRadius:  'pointRadius',
+        pointStyle:   'pointStyle',
+        pointDisplay: 'pointDisplay',
+        hollowPoints: 'hollowPoints',
+        pointBorderWidth: 'pointBorderWidth'
+      }
     },
     {
       name: 'TOOLTIP_OFFSET_PX',
@@ -152,6 +183,96 @@ foam.CLASS({
       value: true,
       documentation: 'Whether clicking a legend entry hides and shows its series.'
     },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartPalette',
+      name: 'chartPalette',
+      value: 'CLASSIC',
+      documentation: 'The colours a series takes when the caller sets none.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartStyle',
+      name: 'chartStyle',
+      value: 'CLASSIC',
+      documentation: `
+        A preset for the look properties below: each one takes the style's
+        value until it is set. Classic sets none of them.
+      `
+    },
+    // The look properties. Each follows chartStyle until it is set, so a
+    // chart can take Vivid and still turn its gradient off. A style that
+    // gives no value leaves ChartStyle.BASE, the look before styles.
+    {
+      class: 'Int',
+      name: 'barRadiusPx',
+      expression: function(chartStyle) { return chartStyle.look('barRadiusPx'); },
+      documentation: 'Corner radius of a bar\'s tip, in pixels; segments inside a stack stay square so they meet without gaps.'
+    },
+    {
+      class: 'Boolean',
+      name: 'gradient',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      documentation: 'Fill bars and areas with their colour fading toward the base, instead of one flat colour.'
+    },
+    {
+      class: 'Float',
+      name: 'areaOpacity',
+      expression: function(chartStyle) { return chartStyle.look('areaOpacity'); },
+      documentation: 'How solid the shaded area under a filled line is: 0.25 lets the grid show through.'
+    },
+    {
+      class: 'Float',
+      name: 'lineWidth',
+      expression: function(chartStyle) { return chartStyle.look('lineWidth'); },
+      documentation: 'Line thickness, in pixels, for a line whose LineDataset sets no borderWidth.'
+    },
+    {
+      class: 'Float',
+      name: 'lineTension',
+      expression: function(chartStyle) { return chartStyle.look('lineTension'); },
+      documentation: 'How much a line bends through its points, for a LineDataset that sets no tension: 0 is straight, 0.4 a smooth curve.'
+    },
+    {
+      class: 'Float',
+      name: 'pointRadius',
+      expression: function(chartStyle) { return chartStyle.look('pointRadius'); },
+      documentation: 'Radius of a line\'s dots, in pixels, for a LineDataset that sets none; 0 draws no dots.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.PointStyle',
+      name: 'pointStyle',
+      // A style names the shape, such as 'SQUARE', as its map holds plain values.
+      expression: function(chartStyle) { return this.PointStyle[chartStyle.look('pointStyle')]; },
+      documentation: 'The shape of a line\'s dots, for a LineDataset that sets none.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.PointDisplay',
+      name: 'pointDisplay',
+      expression: function(chartStyle) { return this.PointDisplay[chartStyle.look('pointDisplay')]; },
+      documentation: 'When a line shows its dots: always, only on the hovered point, or never.'
+    },
+    {
+      class: 'Boolean',
+      name: 'hollowPoints',
+      expression: function(chartStyle) { return chartStyle.look('hollowPoints'); },
+      documentation: 'Draw a line\'s dots as rings in the line\'s colour, for a LineDataset that sets nothing.'
+    },
+    {
+      class: 'Float',
+      name: 'pointBorderWidth',
+      expression: function(chartStyle) { return chartStyle.look('pointBorderWidth'); },
+      documentation: 'Width, in pixels, of the ring of a hollow dot, for a LineDataset that sets none.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.TooltipMode',
+      name: 'tooltipMode',
+      expression: function(chartStyle) { return this.TooltipMode[chartStyle.look('tooltipMode')]; },
+      documentation: 'Which lines a line chart\'s tooltip lists: every line at the hovered x, or only the nearest one.'
+    },
     { class: 'Boolean', name: 'showTooltips', value: true },
     {
       class: 'Boolean',
@@ -177,6 +298,14 @@ foam.CLASS({
     {
       name: 'tooltip_',
       documentation: 'The floating tooltip element.'
+    },
+    {
+      name: 'gradients_',
+      documentation: 'The gradients the current drawing holds: { defs, ids } with ids[key] the id of one already written.'
+    },
+    {
+      name: 'hollowFill_',
+      documentation: 'HOLLOW_FILL resolved to a colour once per drawing, not once per dot.'
     },
     {
       name: 'measureCtx_',
@@ -219,6 +348,8 @@ foam.CLASS({
           })
           .add(this.dynamic(function(labels, datasets, hidden_, size_) {
             if ( ! size_ || size_.w < self.MIN_PLOT_PX || size_.h < self.MIN_PLOT_PX ) return;
+            self.gradients_   = null;
+            self.hollowFill_  = null;
             this.start('svg')
               .attrs({ width: size_.w, height: size_.h, role: 'img' })
               .on('mouseleave', self.hideTooltip)
@@ -249,7 +380,7 @@ foam.CLASS({
 
     function seriesColor(i, opt_index) {
       // A dataset's colour: its backgroundColor, a per-value array of them
-      // (opt_index picks one), or a default from the theme.
+      // (opt_index picks one), or a default from the palette.
       var ds = this.datasets[i] || this.Dataset.create();
       var c  = ds.borderColor || ds.backgroundColor;
       if ( Array.isArray(ds.backgroundColor) && ds.backgroundColor.length ) {
@@ -260,7 +391,7 @@ foam.CLASS({
 
     function valueColor(j) {
       // A chart with one colour per value (a pie slice, a funnel step) colours
-      // value j from the first dataset's colours in turn, then from the theme:
+      // value j from the first dataset's colours in turn, then from the palette:
       // three colours and five slices give colours 0, 1, 2, 0, 1.
       var bg = this.datasets[0] && this.datasets[0].backgroundColor;
       if ( Array.isArray(bg) && bg.length ) return bg[j % bg.length];
@@ -268,7 +399,107 @@ foam.CLASS({
     },
 
     function defaultColor(i) {
-      return foam.CSS.returnTokenValue(this.DEFAULT_COLORS[i % this.DEFAULT_COLORS.length], this.cls_, this.__subContext__);
+      var colors = this.chartPalette.colors;
+      return foam.CSS.returnTokenValue(colors[i % colors.length], this.cls_, this.__subContext__);
+    },
+
+    function fillFor(parent, color, opt_horizontal, opt_negative) {
+      // The fill of a bar or an area in color. With a gradient style it is a
+      // url(#id) to a gradient that fades from color at the tip toward the
+      // base: top to bottom for an upright bar, right to left for a
+      // horizontal one, and the other way for a bar below zero, whose tip is
+      // at the bottom or the left. One gradient per colour and direction is
+      // written into a <defs> in parent. The id carries the chart's $UID: two
+      // charts on a page each get their own, otherwise the second would
+      // paint with the first one's gradient.
+      if ( ! this.gradient ) return color;
+      var key = color + ( opt_horizontal ? '|h' : '|v' ) + ( opt_negative ? '-' : '+' );
+      if ( ! this.gradients_ ) {
+        var defs = parent.start('defs');
+        defs.end();
+        this.gradients_ = { defs: defs, ids: {} };
+      }
+      var id = this.gradients_.ids[key];
+      if ( ! id ) {
+        id = 'foam-chart-' + this.$UID + '-g' + Object.keys(this.gradients_.ids).length;
+        this.gradients_.ids[key] = id;
+        this.gradients_.defs.start('linearGradient')
+          .attrs(Object.assign({ id: id, x1: 0, y1: 0, x2: 0, y2: 0 }, this.gradientEnds_(opt_horizontal, opt_negative)))
+          .start('stop').attrs({ offset: 0, 'stop-color': color }).end()
+          .start('stop').attrs({ offset: 1, 'stop-color': color, 'stop-opacity': this.GRADIENT_END_OPACITY }).end()
+        .end();
+      }
+      return 'url(#' + id + ')';
+    },
+
+    function gradientEnds_(horizontal, negative) {
+      // Where a gradient starts (the solid tip) and ends (the faded base), as
+      // fractions of the shape's box: an upright bar is solid at the top.
+      if ( horizontal ) return negative ? { x1: 0, x2: 1 } : { x1: 1, x2: 0 };
+      return negative ? { y1: 1, y2: 0 } : { y1: 0, y2: 1 };
+    },
+
+    function startBar(parent, r, color, opt) {
+      // Starts a bar at r ({ x, y, width, height }) in color inside parent
+      // and returns it, so the caller adds its class and ends it. Under a
+      // style with rounded bars only the tip is rounded: a bar standing on
+      // the axis keeps square feet. A floating bar, which has no base, rounds
+      // both ends, and a segment of a stack stays square so its neighbours
+      // meet without gaps. The radius never passes half the bar, so a 3-pixel
+      // bar is a pill, not a blot. A square bar stays a <rect>. opt holds
+      // horizontal, stacked, negative (a bar below zero, whose tip is at the
+      // bottom or the left) and floating, each false if left out.
+      opt = opt || {};
+      var fill   = this.fillFor(parent, color, opt.horizontal, opt.negative);
+      var radius = opt.stacked ? 0 : Math.min(this.barRadiusPx, r.width / 2, r.height / 2);
+      if ( ! ( radius > 0 ) ) return parent.start('rect').attrs(Object.assign({ fill: fill }, r));
+      // Which corners round, clockwise from the top left.
+      var corners = opt.floating ? [ 1, 1, 1, 1 ] :
+        opt.horizontal ? ( opt.negative ? [ 1, 0, 0, 1 ] : [ 0, 1, 1, 0 ] ) :
+                         ( opt.negative ? [ 0, 0, 1, 1 ] : [ 1, 1, 0, 0 ] );
+      return parent.start('path').attrs({ fill: fill, d: this.barPath_(r, corners.map(function(c) { return c * radius; })).toString() });
+    },
+
+    function barPath_(r, c) {
+      // The outline of r with corner radii c, clockwise from the top left; a
+      // 0 radius leaves that corner square.
+      var x = r.x, y = r.y, w = r.width, h = r.height;
+      var p = this.SVGPath.create().moveTo(x + c[0], y).lineTo(x + w - c[1], y);
+      if ( c[1] ) p.arcTo(c[1], false, true, x + w, y + c[1]);
+      p.lineTo(x + w, y + h - c[2]);
+      if ( c[2] ) p.arcTo(c[2], false, true, x + w - c[2], y + h);
+      p.lineTo(x + c[3], y + h);
+      if ( c[3] ) p.arcTo(c[3], false, true, x, y + h - c[3]);
+      p.lineTo(x, y + c[0]);
+      if ( c[0] ) p.arcTo(c[0], false, true, x + c[0], y);
+      return p.close();
+    },
+
+    function styled(ds) {
+      // ds with the chart's look (lineWidth, lineTension, the dot options)
+      // for each option its caller left unset. A caller's tension: 0 stays
+      // straight under a smooth style. ds itself comes back when the chart
+      // changes nothing, otherwise a shallow copy, which shares the data
+      // array: this runs on every redraw.
+      var out = ds;
+      for ( var key in this.LINE_LOOK ) {
+        if ( ! ds.cls_.getAxiomByName(key) || ds.hasOwnProperty(key) ) continue;
+        var v = this[this.LINE_LOOK[key]];
+        if ( v === ds[key] ) continue;
+        if ( out === ds ) out = ds.shallowClone();
+        out[key] = v;
+      }
+      return out;
+    },
+
+    function drawPoint(parent, x, y, r, color, ds) {
+      // Starts the dot of a point at x, y with radius r in parent and
+      // returns it for the caller to end. ds, a styled LineDataset, picks the
+      // shape (pointStyle) and whether it is hollow: a hollow dot is a ring
+      // of pointBorderWidth in color around the card's colour.
+      if ( ! ds.hollowPoints ) return ds.pointStyle.draw(parent, x, y, r, color);
+      if ( ! this.hollowFill_ ) this.hollowFill_ = foam.CSS.returnTokenValue(this.HOLLOW_FILL, this.cls_, this.__subContext__);
+      return ds.pointStyle.draw(parent, x, y, r, this.hollowFill_, color, ds.pointBorderWidth);
     },
 
     function textWidth(s) {

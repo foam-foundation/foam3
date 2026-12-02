@@ -15,6 +15,11 @@ foam.POM({
   files: [
     { name: 'TimeUnit',                         flags: 'js|java' },
     { name: 'LegendPosition',                   flags: 'js|java' },
+    { name: 'ChartPalette',                     flags: 'js|java' },
+    { name: 'ChartStyle',                       flags: 'js|java' },
+    { name: 'PointStyle',                       flags: 'js|java' },
+    { name: 'PointDisplay',                     flags: 'js|java' },
+    { name: 'TooltipMode',                      flags: 'js|java' },
     { name: 'BarLayout',                        flags: 'js|java' },
     { name: 'PropertyChartFormatterRefinement', flags: 'web' },
     { name: 'LinearScale',                      flags: 'web' },

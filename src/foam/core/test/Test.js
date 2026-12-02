@@ -149,6 +149,11 @@ foam.CLASS({
       type: 'Void',
       javaThrows: ['Throwable'],
       code: function(x) {
+        // A test written as a 'code' string calls test(), expect(), log() and
+        // print() by bare name, but they only live on x. Without these names
+        // each such test throws "ReferenceError: test is not defined" before
+        // its first check.
+        var test = x.test, expect = x.expect, log = x.log, print = x.print;
         return eval('(async () => {' + this.code + '})()');
       },
       args: 'Context x',
@@ -337,8 +342,12 @@ foam.CLASS({
               var duration = endTime - startTime; // Unit: milliseconds
               this.lastRun = new Date();
               this.lastDuration = duration;
+              // A test that throws is counted as failed, so give its error the
+              // FAILURE prefix: the test report prints only SUCCESS and FAILURE
+              // lines, and without it the test shows as a bare name with no reason.
+              // The stack goes on the lines below, so Script.run() does not add it again.
               if ( err ) {
-                this.output += err + '\n';
+                this.output += 'FAILURE: ' + ( err.stack || err ) + '\n';
               }
               this.testEventDAO.put(this.ScriptEvent.create({
                 scriptType: this.cls_.id,

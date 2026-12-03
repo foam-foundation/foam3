@@ -81,13 +81,6 @@ foam.CLASS({
       includeInDigest: true
     },
     {
-      // deprecated; a mock belongs in a mock vault or at the mock service level, not on the credential.
-      // Kept for backward compatibility.
-      class: 'Boolean',
-      name: 'useMock',
-      documentation: 'DEPRECATED: a credential should not say whether to use a mock. Configure a mock vault or a mock service instead.'
-    },
-    {
       class: 'Boolean',
       name: 'unsafe',
       documentation: 'Trust unverified certificates and hostnames'

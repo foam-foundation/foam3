@@ -1098,10 +1098,10 @@ foam.CLASS({
        * opt_props limits the properties watched on this object only; objects
        * below it are watched through all of their non-transient properties.
        *
-       * A property is walked only when it holds a value of its own, so that
-       * walking never runs a factory or expression just to look inside. A
-       * value which a factory builds later is not walked, since building it
-       * publishes no change; it is walked when the property is next set.
+       * Every non-transient property is read, which runs its factory or
+       * expression if it has no value yet. Building a value publishes no
+       * change, and neither does the first set of a property nobody has
+       * read, so a value left unbuilt would never be heard.
        * Arrays are walked when their property is set: a push() into the
        * same array publishes nothing, so the new element is not heard.
        *
@@ -1117,7 +1117,7 @@ foam.CLASS({
       var watched = new Map();
 
       function walk(o, e, name) {
-        var objs = o.hasOwnProperty(name) ? foam.lang.FObject.deepSubObjects_(o[name]) : [];
+        var objs = foam.lang.FObject.deepSubObjects_(o[name]);
         objs.forEach(retain);
         e.children[name] = objs;
       }

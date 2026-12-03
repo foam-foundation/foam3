@@ -13,8 +13,8 @@ foam.CLASS({
     FObject.deepSub() hears changes at any depth, and its detachable removes
     every subscription it made: on detach, when a child is replaced or
     cleared, and for every property named in opt_props. A child reachable by
-    two paths stays watched until both are gone, and the walk never builds a
-    factory value.
+    two paths stays watched until both are gone, and the walk builds a
+    factory value so edits inside it are heard.
   `,
 
   methods: [
@@ -125,11 +125,24 @@ foam.CLASS({
         sub.detach();
         x.test(! [ t.holder, t.person, t.address, back ].some(listening), 'detach releases a cycle');
 
-        // The walk does not run a factory to look inside an unset property.
-        var h = Holder.create();
-        sub = h.deepSub(() => {});
-        x.test(! h.built, 'deepSub does not build a factory value');
+        // The walk builds a factory value, since building it publishes
+        // nothing, and so does the first set of a property nobody has read.
+        var h      = Holder.create();
+        var hCalls = 0;
+        sub = h.deepSub(() => hCalls++);
+        x.test(h.built && listening(h.lazy), 'deepSub builds and watches a factory value');
+        h.lazy.firstName = 'Ed';
+        x.test(hCalls === 1, 'an edit inside a factory-built value is heard: ' + hCalls);
         sub.detach();
+        var h2      = Holder.create();
+        var h2Calls = 0;
+        sub = h2.deepSub(() => h2Calls++);
+        var newLazy = Person.create();
+        h2.lazy = newLazy;
+        newLazy.firstName = 'Flo';
+        x.test(h2Calls === 2, 'setting a factory property after deepSub, then an edit inside it, are heard: ' + h2Calls);
+        sub.detach();
+        x.test(! [ h2, newLazy ].some(listening), 'detach releases the factory-built and the newly set value');
 
         // clearProperty() gives listeners the cleared value as the previous one.
         var p    = Person.create({ firstName: 'Fay' });

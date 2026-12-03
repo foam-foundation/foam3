@@ -444,14 +444,14 @@ foam.CLASS({
     Never pass a deep slot to add() or framed(): a framed
     slot drops an update whose value is the same object, so it never fires.
 
-    Limits: a child a lazy factory builds later is not watched until its
-    property is set again; a non-transient reference from an element back to
-    its container makes a deep ArrayView republish in a loop, so mark it
-    transient.
+    Limits: a non-transient reference from an element back to its container
+    makes a deep ArrayView republish in a loop, so mark it transient.
 
-    Cost: each subscribe walks the whole value. An expression argument named
-    <property>$deep subscribes again after every change it hears, so each
-    edit inside the value walks it again; keep it for small objects.
+    Cost: each subscribe walks the whole value, and builds any of its
+    non-transient properties a factory has not built yet. An expression
+    argument named <property>$deep subscribes again after every change it
+    hears, so each edit inside the value walks it again; keep it for small
+    objects.
   `,
 
   properties: [

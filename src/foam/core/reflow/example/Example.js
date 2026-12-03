@@ -149,6 +149,7 @@ foam.CLASS({
           clearInterval:         this.clearInterval.bind(this),
           requestAnimationFrame: this.requestAnimationFrame.bind(this),
           cancelAnimationFrame:  this.cancelAnimationFrame.bind(this),
+          out: self.dom,
           E: function(opt_nodeName) {
             return self.Element.create({nodeName: opt_nodeName});
           },

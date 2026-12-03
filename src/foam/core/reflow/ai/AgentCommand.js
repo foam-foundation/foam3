@@ -79,7 +79,13 @@ foam.CLASS({
   ],
 
   methods: [
-    async function execute(q) {
+    async function execute(q, options) {
+      if ( options && options.dryRun ) this.dryRun = true;
+
+      if ( options?.showBubble ) {
+        this.addValue(foam.core.reflow.ai.ChatBubbleView.create({data: q}, this));
+      }
+
       // ── 1. Build the system prompt with environment context ──
       var systemPrompt = await this.buildSystemPrompt_();
 
@@ -131,7 +137,9 @@ foam.CLASS({
       }
 
       // -- 5. Delete this block, since it was just a prompt, not a block
-      setTimeout(() => this.block.del(), 100);
+      if ( ! options?.showBubble && ! options?.showWork ) {
+        setTimeout(() => this.block.del(), 100);
+      }
     },
 
     async function buildSystemPrompt_() {

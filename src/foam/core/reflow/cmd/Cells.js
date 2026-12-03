@@ -6,10 +6,23 @@
 
 foam.CLASS({
   package: 'foam.core.reflow.cmd',
+  name: 'CellsValue',
+  requires: [ 'foam.core.reflow.cells.Cells' ],
+  properties: [ 'config' ],
+  methods: [
+    function addToE(e) {
+      e.tag(this.Cells, this.config);
+    }
+  ]
+});
+
+
+foam.CLASS({
+  package: 'foam.core.reflow.cmd',
   name: 'Cells',
   extends: 'foam.core.reflow.cmd.Command',
 
-  requires: [ 'foam.core.reflow.cells.Cells' ],
+  requires: [ 'foam.core.reflow.cmd.CellsValue' ],
 
   properties: [
     [ 'description', 'Cells spreadsheet grid' ]
@@ -17,7 +30,7 @@ foam.CLASS({
 
   methods: [
     function execute(rows, cols) {
-      this.out.tag(this.Cells, rows && cols && { rows: rows, columns: cols});
+      this.addValue(this.CellsValue.create(rows && cols && {rows: rows, columns: cols}));
     }
   ]
 });

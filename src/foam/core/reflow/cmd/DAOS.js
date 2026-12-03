@@ -11,55 +11,37 @@ foam.CLASS({
 
   mixins: [ 'foam.mlang.Expressions' ],
 
-  requires: [ 'foam.core.boot.CSpec', 'foam.lang.Latch', 'foam.core.reflow.cmd.DAORowView' ],
+  requires: [
+    'foam.core.boot.CSpec',
+    'foam.core.reflow.cmd.DAOListView'
+  ],
 
-  imports: [ 'AuthenticatedCSpecDAO as cSpecDAO', 'commandDAO', 'scope' ],
+  imports: [ 'AuthenticatedCSpecDAO as cSpecDAO', 'commandDAO' ],
 
   properties: [
-    [ 'description', 'DAOs available', 'uploadAvailable' ]
+    [ 'description', 'DAOs available' ],
+    {
+      class: 'Boolean',
+      name: 'uploadAvailable',
+      documentation: `
+        True once the "upload" command is found. The list draws before that
+        lookup answers, so it follows this property and Upload appears in the
+        "..." menus when the answer arrives.
+      `
+    }
   ],
 
   methods: [
     function execute(opt_nameQuery) {
-      var self = this;
       this.commandDAO.find('upload').then( r => this.uploadAvailable = !! r );
       var dao  = this.cSpecDAO?.where(this.CSpec.SERVED_DAOS);
-      var count = foam.lang.SimpleSlot.create({value: 0});
       if ( opt_nameQuery ) dao = dao?.where(
         this.OR(
           this.CONTAINS_IC(this.CSpec.NAME,     opt_nameQuery),
           this.CONTAINS_IC(this.CSpec.KEYWORDS, opt_nameQuery)
         ));
       this.out.tag('br');
-      this.out.start('table').attr('width', '100%').
-        select(dao, function(n) {
-          var sdao = self.__context__[n.name] || self.scope[n.name];
-          if ( ! sdao ) {
-            console.error('Uknown DAO:', n.name);
-            return;
-          }
-          var of   = sdao.of;
-
-          if ( ! of ) {
-            console.log('Bad DAO:', n.name);
-            return;
-          }
-
-          count.value++;
-          var shortName = n.name;
-          if ( shortName.endsWith('DAO') ) shortName = shortName.substring(0, shortName.length-3);
-
-          this.tag(self.DAORowView, {
-            name: n.name,
-            shortName: shortName,
-            description: n.description,
-            ofId: of.id,
-            uploadAvailable: self.uploadAvailable,
-            data: self
-          });
-        }).
-        end().
-        start('b').add(count, ' selected').end();
+      this.out.tag(this.DAOListView, { data: dao, uploadAvailable$: this.uploadAvailable$ });
     },
 
     function answer() {

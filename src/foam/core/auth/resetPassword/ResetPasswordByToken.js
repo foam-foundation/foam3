@@ -53,7 +53,7 @@
       name: 'token',
       factory: function() {
         const searchParams = new URLSearchParams(location.search);
-        return searchParams.get('resetToken');
+        return searchParams.get('resetPasswordToken');
       },
       hidden: true
     }

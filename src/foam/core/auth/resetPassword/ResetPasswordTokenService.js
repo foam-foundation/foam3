@@ -96,7 +96,7 @@ foam.CLASS({
         args.put("name", found.getLegalName());
         AppConfig appConfig = (AppConfig) x.get("appConfig");
         String url = appConfig.getUrl().replaceAll("/$", "");
-        args.put("link", url +"?token=" + token.getData() + getParameter(parameters, "menu", "#reset"));
+        args.put("link", url + "?resetToken=" + token.getData() + getParameter(parameters, "menu", "#reset"));
         args.put("templateSource", this.getClass().getName());
         String templateName = getParameter(parameters, "templateName", "reset-password");
         Notification notification = new Notification();

@@ -863,7 +863,8 @@ foam.CLASS({
       };
 
       // don't go to log in screen if going to reset password screen
-      if ( location.hash && location.hash === '#reset' ) {
+      // A login page in front of the app can drop the #reset fragment on its way back, so ?resetToken= also opens the form.
+      if ( location.hash === '#reset' || new URLSearchParams(location.search).has('resetToken') ) {
         view = {
           class: 'foam.core.auth.ChangePasswordView',
           modelOf: 'foam.core.auth.resetPassword.ResetPasswordByToken',

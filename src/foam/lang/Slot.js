@@ -446,7 +446,12 @@ foam.CLASS({
 
     Limits: a child a lazy factory builds later is not watched until its
     property is set again; a non-transient reference from an element back to
-    its container makes ArrayView republish in a loop, so mark it transient.
+    its container makes a deep ArrayView republish in a loop, so mark it
+    transient.
+
+    Cost: each subscribe walks the whole value. An expression argument named
+    <property>$deep subscribes again after every change it hears, so each
+    edit inside the value walks it again; keep it for small objects.
   `,
 
   properties: [
@@ -492,10 +497,9 @@ foam.CLASS({
     function watchValue_() {
       // An array value, such as an FObjectArray property, is watched
       // through each of its objects.
-      var o    = this.parent.get();
-      var objs = ( foam.Array.isInstance(o) ? o : [ o ] ).filter(v => foam.lang.FObject.isInstance(v));
-      var subs = objs.map(v => v.deepSub(this.valueChange));
-      this.deepSub_ = subs.length ? { detach: () => subs.forEach(s => s.detach()) } : null;
+      var sub = foam.lang.FObject.create();
+      foam.lang.FObject.deepSubObjects_(this.parent.get()).forEach(v => sub.onDetach(v.deepSub(this.valueChange)));
+      this.deepSub_ = sub;
     },
 
     function unwatch_() {

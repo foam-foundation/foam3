@@ -68,6 +68,15 @@ foam.CLASS({
       value: true
     },
     {
+      class: 'Boolean',
+      name: 'deep',
+      documentation: `
+        Republish data on edits at any depth inside a row's object, e.g. an
+        element's address.city, not only on edits to the element itself.
+        Each edit walks the row's object again, see Slot.deep().
+      `
+    },
+    {
       name: 'disabledData_',
       documentation: 'Optional list of choices that should be disabled',
       expression: function(allowDuplicates, data) {
@@ -279,10 +288,16 @@ foam.CLASS({
     },
     function buildRow(e, i, self) {
       var row = self.Row.create({ index: i, value: e });
-      // Republish data when the row gets a new value or anything inside it
-      // changes, e.g. an element's address.city; detached with the row.
-      row.onDetach(row.value$.deep().sub(self.updateDataWithoutFeedback));
+      self.watchRow(row);
       return row;
+    },
+    function watchRow(row) {
+      // Republish data when the row gets a new value or its object changes,
+      // at any depth when deep is set; detached with the row.
+      var s = this.deep ? row.value$.deep() : row.value$;
+      row.onDetach(s.sub(this.updateDataWithoutFeedback));
+      var e = row.value;
+      if ( ! this.deep && e && e.sub ) row.onDetach(e.sub(this.updateDataWithoutFeedback));
     },
     function addAction() {
       return this.E().start(this.ADD_ROW, {

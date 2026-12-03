@@ -156,6 +156,11 @@ foam.CLASS({
 
   properties: [
     {
+      class: 'Boolean',
+      name: 'deep',
+      value: true
+    },
+    {
       name: 'title',
       documentation: 'This property is used to populate the header for each individual array element'
     },
@@ -181,9 +186,7 @@ foam.CLASS({
         : (self.collapseBehaviour == 'START_COLLAPSED');
 
       var row = self.CollapsableRow.create({ index: i, value: e, collapsed: initialCollapsed, of: self.of });
-      // Republish data when the row gets a new value or anything inside it
-      // changes, e.g. an element's address.city; detached with the row.
-      row.onDetach(row.value$.deep().sub(self.updateDataWithoutFeedback));
+      self.watchRow(row);
       row.onDetach(row.collapsed$.sub(function() {
         self.collapseState[key] = row.collapsed;
       }));

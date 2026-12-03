@@ -205,6 +205,15 @@ foam.LIB({
       return !! ( o && o.cls_ && this.isSubClass(o.cls_) );
     },
 
+    function deepSubObjects_(v) {
+      /**
+       * The objects deepSub() walks into from a value: the value itself, or
+       * each distinct object in an array. A Property is never walked.
+       */
+      var ok = o => foam.lang.FObject.isInstance(o) && ! foam.lang.Property.isInstance(o);
+      return foam.Array.isInstance(v) ? [ ...new Set(v.filter(ok)) ] : ok(v) ? [ v ] : [];
+    },
+
     function isSubClass(c) {
       /**
        * Determine if a class is either this class, a sub-class, or
@@ -1107,17 +1116,8 @@ foam.CLASS({
       // children maps a property name to the objects walked from its value.
       var watched = new Map();
 
-      function isWatchable(v) {
-        return foam.lang.FObject.isInstance(v) && ! foam.lang.Property.isInstance(v);
-      }
-
       function walk(o, e, name) {
-        var objs = [];
-        if ( o.hasOwnProperty(name) ) {
-          var v = o.cls_.getAxiomByName(name).get(o);
-          objs = foam.Array.isInstance(v) ? v.filter(isWatchable) :
-            isWatchable(v) ? [ v ] : [];
-        }
+        var objs = o.hasOwnProperty(name) ? foam.lang.FObject.deepSubObjects_(o[name]) : [];
         objs.forEach(retain);
         e.children[name] = objs;
       }

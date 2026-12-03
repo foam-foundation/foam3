@@ -92,6 +92,13 @@ foam.CLASS({
         x.test(team.leadCity === 'Lyon', 'lead$deep first read: ' + team.leadCity);
         team.lead.address.city = 'Rome';
         x.test(team.leadCity === 'Rome', 'lead$deep reruns on an edit two levels down: ' + team.leadCity);
+        var twice      = Person.create({ firstName: 'Flo' });
+        var twiceCalls = 0;
+        var twiceSub   = foam.lang.SimpleSlot.create({ value: [ twice, twice ] }).deep().sub(() => twiceCalls++);
+        twice.firstName = 'Gil';
+        x.test(twiceCalls === 1, 'an element listed twice in an array is heard once: ' + twiceCalls);
+        twiceSub.detach();
+        x.test(! listening(twice), 'detaching the array deep slot releases the repeated element');
 
         // deep() subscribes only while it has a listener.
         var address = Address.create({ city: 'Lyon' });
@@ -183,19 +190,26 @@ foam.CLASS({
         ownerView.detach();
         x.test(! listening(owned) && ! listening(owned.address), 'detaching the view releases a this.slot(fn, x$.deep()) slot');
 
-        // An ArrayView republishes its array when a row's object changes
-        // inside. A plain View shows each row, so any listener left after
-        // remove() comes from the row's own subscription.
-        var element   = Person.create({ firstName: 'Jo', address: Address.create({ city: 'Oslo' }) });
-        var arrayView = x.lookup('foam.u2.view.ArrayView').create({ data: [ element ], valueView: { class: 'foam.u2.View' } }, x);
-        arrayView.write(x.document.body);
-        await wait(50);
-        var data = arrayView.data;
-        element.address.city = 'Bern';
-        await wait(50);
-        x.test(arrayView.data !== data && arrayView.data[0] === element, 'an edit inside an ArrayView row republishes the array');
-        arrayView.remove();
-        x.test(! listening(element) && ! listening(element.address), 'a removed ArrayView leaves no listener on its elements');
+        // An ArrayView republishes its array when a row's object changes;
+        // with deep, also on edits further inside it. A plain View shows each
+        // row, so any listener left after remove() comes from the row's own
+        // subscription.
+        async function republishes(deep, edit) {
+          var element   = Person.create({ firstName: 'Jo', address: Address.create({ city: 'Oslo' }) });
+          var arrayView = x.lookup('foam.u2.view.ArrayView').create({ deep: deep, data: [ element ], valueView: { class: 'foam.u2.View' } }, x);
+          arrayView.write(x.document.body);
+          await wait(50);
+          var data = arrayView.data;
+          edit(element);
+          await wait(50);
+          var result = arrayView.data !== data && arrayView.data[0] === element;
+          arrayView.remove();
+          x.test(! listening(element) && ! listening(element.address), 'a removed ArrayView leaves no listener on its elements, deep ' + deep);
+          return result;
+        }
+        x.test(await republishes(false, e => e.firstName = 'Kim'), 'an edit to an ArrayView row object republishes the array');
+        x.test(! await republishes(false, e => e.address.city = 'Bern'), 'an ArrayView without deep ignores an edit inside the row object');
+        x.test(await republishes(true, e => e.address.city = 'Bern'), 'a deep ArrayView republishes on an edit inside the row object');
       }
     }
   ]

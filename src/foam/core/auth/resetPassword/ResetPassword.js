@@ -11,7 +11,7 @@ foam.CLASS({
   documentation: 'Reset Password Base Model',
 
   imports: [
-    'pushMenu',
+    'requestLogin',
     'window'
   ],
 
@@ -138,7 +138,7 @@ foam.CLASS({
       name: 'finalRedirectionCall',
       code: function() {
         this.window.history.replaceState(null, null, this.window.location.origin);
-        this.pushMenu("sign-in");
+        this.requestLogin();
       }
     }
   ]

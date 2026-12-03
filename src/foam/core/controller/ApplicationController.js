@@ -33,6 +33,7 @@ foam.CLASS({
 
   requires: [
     'foam.log.LogLevel',
+    'foam.core.auth.resetPassword.ResetPasswordByToken',
     'foam.core.client.ClientBuilder',
     'foam.core.controller.AppStyles',
     'foam.core.controller.Fonts',
@@ -481,6 +482,11 @@ foam.CLASS({
         if ( ViewReloader && client.sourceChangeDAO ) {
           self.onDetach(ViewReloader.create({ root: self }, self.__subContext__));
         }
+        // Notices from the watch loop (./build.sh -T+HotSwap --watch), such as 'restart needed', with the command.
+        var DevNoticeListener = foam.maybeLookup('foam.u2.DevNoticeListener');
+        if ( DevNoticeListener && client.devNoticeDAO ) {
+          self.onDetach(DevNoticeListener.create({ root: self }, self.__subContext__));
+        }
         // For testing purposes only. Do not use in code.
         globalThis.x     = self.__subContext__;
         globalThis.MLang = foam.mlang.Expressions.create();
@@ -863,7 +869,8 @@ foam.CLASS({
       };
 
       // don't go to log in screen if going to reset password screen
-      if ( location.hash && location.hash === '#reset' ) {
+      // A login page in front of the app can drop the #reset fragment on its way back, so ?resetPasswordToken= also opens the form.
+      if ( location.hash === '#reset' || new URLSearchParams(location.search).has(this.ResetPasswordByToken.TOKEN_PARAM) ) {
         view = {
           class: 'foam.core.auth.ChangePasswordView',
           modelOf: 'foam.core.auth.resetPassword.ResetPasswordByToken',

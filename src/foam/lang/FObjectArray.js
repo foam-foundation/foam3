@@ -29,6 +29,10 @@ foam.CLASS({
       var self = this;
       Object.defineProperty(proto, self.name + '$errors$', {
         get: function getArrayErrorSlot() {
+          // A detached object has lost the listener that keeps this slot current.
+          var cached = this.getPrivate_(self.name + '$errors$');
+          if ( cached && ! this.isDetached() ) return cached;
+
           // errors_$ will be updated with an array member's error_$ slot
           var errors_$ = foam.lang.SimpleSlot.create({ value: [] });
           // sub will be replaced when the array changes
@@ -63,6 +67,7 @@ foam.CLASS({
             this.pub('propertyChange', 'value');
           };
           this.sub('propertyChange', self.name, l);
+          this.setPrivate_(self.name + '$errors$', errors_$);
           return errors_$;
         },
         configurable: true

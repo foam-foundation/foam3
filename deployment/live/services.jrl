@@ -23,3 +23,29 @@ p({
   "lazy":false,
   "serviceClass":"foam.core.fs.SourceWatcher"
 })
+
+p({
+  "class":"foam.core.boot.CSpec",
+  "name":"devNoticeDAO",
+  "serve":true,
+  "authNotes": "Dev-only notices from the watch loop (./build.sh -T+HotSwap --watch), such as 'restart needed'. Same global read as sourceChangeDAO: any signed-in developer sees them; writes need sourcechange.create.",
+  "serviceScript":"""
+    return new foam.dao.EasyDAO.Builder(x)
+      .setOf(foam.core.fs.DevNotice.getOwnClassInfo())
+      .setAuthorizer(new foam.core.auth.GlobalReadAuthorizer("sourcechange"))
+      .build()
+  """,
+  "client":"""
+    {
+      "of":"foam.core.fs.DevNotice",
+      "remoteListenerSupport":true
+    }
+  """
+})
+
+p({
+  "class":"foam.core.boot.CSpec",
+  "name":"devNoticeWatcher",
+  "lazy":false,
+  "serviceClass":"foam.core.fs.DevNoticeWatcher"
+})

@@ -22,3 +22,4 @@ p({"class":"foam.u2.test.ActionViewConfirmJSTest","id":"ActionViewConfirmJSTest"
 p({"class":"foam.u2.test.RelationshipPickerJSTest","id":"RelationshipPickerJSTest","description":"*:* picker in a v3 detail view: going back keeps a view on screen, a link change refreshes the list","language":0})
 p({"class":"foam.u2.test.FixedStylesJSTest","id":"FixedStylesJSTest","description":"Styles that never change come from a view's CSS, not from an inline style","language":0})
 p({"class":"foam.u2.test.DevNoticeViewTest","id":"DevNoticeViewTest","description":"DevNoticeListener shows one banner per dev notice: reason, command in a CopyBorder shown without hover, close; a new notice replaces it, a clears notice removes it", language: 0})
+p({"class":"foam.u2.test.JSONTextViewJSTest","id":"JSONTextViewJSTest","description":"JSONTextView parses typed FOAM JSON back into its value, keeps the value on bad text, and shows fields another view changes","language":0})

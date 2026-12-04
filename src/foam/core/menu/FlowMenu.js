@@ -27,7 +27,7 @@ foam.CLASS({
       name: 'flowMode',
       value: 'PRESENTATION_ONLY',
       documentation: `How the flow opens. The default shows the flow with no prompt
-        line; CHAT opens it with one.`
+        line; CHAT_ONLY adds one, still without the editor.`
     }
   ],
 

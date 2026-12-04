@@ -44,7 +44,9 @@ foam.CLASS({
         if ( ! this.parserClass ) return null;
         var cls = foam.maybeLookup(this.parserClass);
         return cls ? cls.create(null, this) : null;
-      }
+      },
+      // Each command call clones the command; a deep copy of the parser costs about 1 s per flow block.
+      cloneProperty: function(value, cloneMap) { cloneMap[this.name] = value; }
     }
   ],
 

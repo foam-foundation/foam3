@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [ development ]
+  push:
+    branches: [ development ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: ${{ matrix.side }}-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [ server, client ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install Node.js dependencies
+        run: npm ci
+
+      - name: Set up Chrome
+        id: chrome
+        if: matrix.side == 'client'
+        uses: browser-actions/setup-chrome@v1
+
+      # The chrome BrowserConfig (browserconfigs.jrl) looks for Chrome here.
+      - name: Link Chrome to /usr/bin/google-chrome
+        if: matrix.side == 'client'
+        run: sudo ln -sf "${{ steps.chrome.outputs.chrome-path }}" /usr/bin/google-chrome
+
+      - name: Run ${{ matrix.side }} tests
+        run: ./build.sh ${{ matrix.side }}-tests

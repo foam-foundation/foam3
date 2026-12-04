@@ -53,6 +53,11 @@ foam.CLASS({
         ViewReloader showed is not in the DAO and stays.`
     },
     {
+      name: 'behind',
+      documentation: `The DevNotice of devNoticeDAO that a banner of this page (ViewReloader's) covers, shown again
+        when that banner goes: the watch loop does not send a banner again while it still holds.`
+    },
+    {
       class: 'Int',
       name: 'heard',
       documentation: `Counts the puts and removes heard. A re-read that heard one while its select was out is stale:
@@ -78,16 +83,21 @@ foam.CLASS({
         this.notify?.(notice.message, '', this.LogLevel.INFO, true);
         return;
       }
-      this.hide();
+      this.behind = notice.id === this.fromDAO ? null :
+        this.shown?.data.id === this.fromDAO ? this.shown.data : this.behind;
+      this.shown?.remove();
       this.shown = this.DevNoticeView.create({ data: notice }, this.__subContext__);
       this.root.add(this.shown);
     },
 
     function hide(opt_id) {
-      /* Removes the banner shown, or only the one whose id is opt_id. */
+      /* Removes the banner shown, or only the one whose id is opt_id; the DAO's banner it covered comes back. */
       if ( ! this.shown || ( opt_id && this.shown.data.id !== opt_id ) ) return;
+      var behind = this.shown.data.id === this.fromDAO ? null : this.behind;
       this.shown.remove();
-      this.shown = null;
+      this.shown  = null;
+      this.behind = null;
+      if ( behind ) this.show(behind);
     },
 
     async function reloadWhenBack() {
@@ -128,7 +138,11 @@ foam.CLASS({
         if ( ! notice.kind.toast ) this.fromDAO = notice.id;
         this.show(notice);
       }
-      else if ( op === 'remove' ) { this.heard++; this.hide(notice.id); }
+      else if ( op === 'remove' ) {
+        this.heard++;
+        if ( this.behind?.id === notice.id ) this.behind = null;
+        this.hide(notice.id);
+      }
       else if ( op === 'reset' ) this.sync();
     },
     {
@@ -141,6 +155,7 @@ foam.CLASS({
         var current = ( await this.devNoticeDAO.select() ).array.filter(n => ! n.kind.toast).pop();
         if ( heard !== this.heard ) return;
         if ( ! current ) {
+          this.behind = null;
           if ( this.fromDAO ) this.hide(this.fromDAO);
           this.fromDAO = '';
         } else if ( current.id !== this.fromDAO ) {

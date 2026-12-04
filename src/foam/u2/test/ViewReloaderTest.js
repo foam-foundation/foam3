@@ -97,6 +97,9 @@ foam.CLASS({
           ( r.stripped(same1) === r.stripped(same2) ? 'match' : 'differ: ' + r.stripped(same1).slice(0, 200) + ' vs ' + r.stripped(same2).slice(0, 200) ));
         x.test(! r.isUnchanged(c1, c2) && ! r.isUnchanged(c1, c3),
           'a css edit or a property edit is not unchanged');
+        var labelled = build({ ...base, properties: [ { name: 'a', label: 'A label' } ] });
+        x.test(! r.isUnchanged(c1, labelled),
+          'a label edit on an existing property, the css the same, is not unchanged: properties are compared by what they declare');
         // swapCSS wrote an edit into the live class's css axioms; its
         // model_.css still has the text it was defined with
         var edited = build(base);

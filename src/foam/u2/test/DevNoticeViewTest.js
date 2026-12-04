@@ -101,7 +101,22 @@ foam.CLASS({
         await settle();
         delete dao.select;
         x.test(banners().length === 1 && listener.shown.data.id === 'notice-1-5', 'a re-read whose select was out when a put arrived is dropped: the pushed banner stays');
+
+        // The loop does not send a banner again while it holds, so the page keeps the one its own banner covers.
+        var reloadNotice = () => this.DevNotice.create({ id: 'reload:/src/a/Over.js', message: 'Over.js: reload the page to see this change.', kind: this.DevNoticeKind.RELOAD }, x);
+        listener.show(reloadNotice());
+        x.test(listener.shown.data.id === 'reload:/src/a/Over.js', 'a reloader banner covers the restart banner');
+        listener.hide('reload:/src/a/Over.js');
+        x.test(banners().length === 1 && listener.shown?.data.id === 'notice-1-5', 'when it goes, the restart banner it covered comes back');
+        listener.shown.dismiss();
+        listener.show(reloadNotice());
+        listener.hide('reload:/src/a/Over.js');
+        x.test(banners().length === 0, 'a restart banner closed with Close does not come back after a reloader banner');
+        await x.devNoticeDAO.put(late.clone());
+        listener.show(reloadNotice());
         await x.devNoticeDAO.remove(late);
+        listener.hide('reload:/src/a/Over.js');
+        x.test(banners().length === 0, 'one removed while covered (the clear after a restart) does not come back');
 
         listener.show(this.DevNotice.create({ id: 'reload:/src/a/Thing.js', message: 'Thing.js: reload the page to see this change.', kind: this.DevNoticeKind.RELOAD }, x));
         await settle();
@@ -114,6 +129,11 @@ foam.CLASS({
         x.test(banners().length === 1, 'a reset leaves a banner the reloader showed: it is not in the DAO');
         listener.hide('reload:/src/a/Thing.js');
         x.test(banners().length === 0, 'hide with its id removes it');
+
+        listener.show(this.DevNotice.create({ id: 'notice-1-jbr', message: 'no JetBrains Runtime', command: './build.sh -T+HotSwap installJbr', kind: this.DevNoticeKind.ERROR }, x));
+        await settle();
+        x.test(actions(banners()[0]) === 'Close', 'a notice of another kind with a command of its own gets no Restart server, got ' + actions(banners()[0]));
+        listener.hide();
 
         listener.show(this.DevNotice.create({ id: 'reload:/src/a/Thing.js', message: 'Thing.js did not load', kind: this.DevNoticeKind.ERROR }, x));
         listener.shown.dismiss();

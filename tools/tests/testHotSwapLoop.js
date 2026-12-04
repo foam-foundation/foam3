@@ -128,7 +128,7 @@ function results() {
   r.loop.saved('src/A.java'); r.clock.tick(500);
   r.loop.childDone(0, [ 'swapped 1 classes in 3.0 s' ]);
   test(last(r.states).restartNeeded === true, 'a later swap does not clear it: the server still has the old shape');
-  test(last(r.notices).kind === 'restart' && last(r.notices).message === 'restart needed (new or removed fields or methods in Issue)' && last(r.notices).command === './build.sh -T+HotSwap hotRestart', 'a good swap while a restart is needed sends the restart notice again, with the original reason');
+  test(r.notices.length === 3 && last(r.notices).kind === 'info' && last(r.notices).message === 'swapped 1 classes in 3.0 s', 'a good swap while a restart is needed sends its info, not the restart again: a banner the person closed stays closed');
 
   var back = fakeLoop();
   back.loop.saved('src/Issue.js'); back.clock.tick(500);
@@ -500,6 +500,7 @@ function requests() {
   w.request('s1', 'swap');
   w.request('s2', 'swap');
   w.request('b1', 'restart');
+  w.request('page-1', 'restart');
   w.children()[2].proc.emit('close', 0);
   test(w.answer('s1') && w.answer('s2') === null, 'a swap asked during a child, then a restart: the child answers the first, the second waits for the restart');
   w.server().proc.emit('exit', 143);
@@ -508,6 +509,7 @@ function requests() {
   b.proc.emit('close', 0);
   var b1 = w.answer('b1');
   test(b1 && b1.code === 0 && b1.port === '8300', 'a restart request is answered once CORE is started again, with the port to wait on');
+  test(w.answer('page-1') === null, 'a page\'s ask (Restart server) gets no answer file: nobody reads it');
   var s2 = w.answer('s2');
   test(s2 && s2.code === 0 && /restarted/.test(s2.lines.join(' ')), 'the swap the restart covered is answered by it, not left to time out: ' + JSON.stringify(s2));
 

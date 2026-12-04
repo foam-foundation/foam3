@@ -148,9 +148,10 @@ function createLoop({ clock, codes, root = '', startChild, restartServer, writeN
           `build failed, nothing swapped: ${firstError(lines)}` :
           [ ...lines ].reverse().find(l => RESULT.test(l)) || lines[lines.length - 1] || '';
         if ( code === 0 ) {
-          // The page may show an error from an earlier build: say again what is still true. An info
-          // replaces that error, so a good build after a failed one sends one even with nothing to swap.
-          if ( restartNeeded ) writeNotice({ message: restartReason, command: RESTART_COMMAND, kind: 'restart' });
+          // An error from an earlier build replaced the banner: say again what is still true. An info replaces
+          // that error, so a good build after a failed one sends one even with nothing to swap. A restart banner
+          // still in place is not sent again: one the person closed stays closed.
+          if ( restartNeeded && failed ) writeNotice({ message: restartReason, command: RESTART_COMMAND, kind: 'restart' });
           else if ( /^swapped\b/.test(line) || failed ) writeNotice({ message: line, command: '', kind: 'info' });
           failed = false;
         } else {
@@ -262,7 +263,9 @@ function watch({ config, command, env, spawn, watchFiles, watchDir, stdin, log, 
   // Requests waiting for their answer. A swap is answered by the first child that starts after it.
   const waiting = { swap: [], restart: [], quit: [] };
   let inChild = [];
-  const answer = (ids, a) => ids.forEach(id => writeWhole(path_.join(askDir(config.buildDir), `${id}.answer`), JSON.stringify(a)));
+  // A page asks through ServerWatchLoopService (page-<uuid>) and reads no answer: the server it asked restarts.
+  const answer = (ids, a) => ids.filter(id => ! id.startsWith('page-'))
+    .forEach(id => writeWhole(path_.join(askDir(config.buildDir), `${id}.answer`), JSON.stringify(a)));
 
   const loop = createLoop({
     clock, log, codes: config.codes, root: config.root,

@@ -22,12 +22,12 @@ foam.CLASS({
       name: 'flow'
     },
     {
-      class: 'String',
+      class: 'Enum',
+      of: 'foam.core.reflow.FlowMode',
       name: 'flowMode',
       value: 'PRESENTATION_ONLY',
-      documentation: `How the flow opens, a foam.core.reflow.FlowMode name. The default
-        shows the flow with no prompt line; CHAT opens it with the prompt line, for a
-        page where the user talks to an agent.`
+      documentation: `How the flow opens. The default shows the flow with no prompt
+        line; CHAT opens it with one.`
     }
   ],
 
@@ -35,7 +35,7 @@ foam.CLASS({
     function select(X, menu) {
       /** Include flowMode in route to preserve the menu's mode. **/
       if ( this.currentMenu?.id === menu.id ) return;
-      X.routeTo(menu.id + '?flowMode=' + this.flowMode);
+      X.routeTo(menu.id + '?flowMode=' + this.flowMode.name);
     },
     function createView(X) {
       return {

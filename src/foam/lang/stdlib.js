@@ -243,22 +243,30 @@ foam.LIB({
 
     /** Finds the function(...) declaration arguments part. Strips newlines. */
     function argsStr(f) {
-      var str = f.
-        toString().
-        replace(/(\r\n|\n|\r)/gm, ' ');
+      var str = f.toString().replace(/[\r\n]+/g, ' ').trim();
 
-      var match =
-        // [async] function[* ] [name](...args...) { ...body... }
-        str.match(/^\s*(?:async\s+)?function(?:\s*\*\s*(?:[_$\w]+)?|\s+[_$\w]+)?\s*\(([^)]*)\)/) ||
-        // [async] (...args...) => ...  or  [async] arg => ...
-        str.match(/^\s*(?:(?:async\s*)?\(([^)]*)\)|(?:async\s+)?([_$\w]+))\s*=>/);
+      // Single-arg arrow: `x => ...` (checked first so `async => ...` and `function$ => ...` stay intact)
+      var m = str.match(/^([_$\w]+)\s*=>/);
+      if ( m ) return m[1];
 
-      if ( ! match ) {
-        /* istanbul ignore next */
-        throw new TypeError("foam.Function.argsStr could not parse input function:\n" + ( f ? f.toString() : 'undefined' ) );
+      // Optional leading `async` keyword: `async function...`, `async (a) =>`, `async x =>`
+      if ( /^async[\s(]/.test(str) ) str = str.slice(5).trim();
+
+      // Arrow with parens `(a, b) => ...` or async single-arg arrow `async x => ...`
+      m = str.match(/^\(([^)]*)\)\s*=>/) || str.match(/^([_$\w]+)\s*=>/);
+      if ( m ) return m[1];
+
+      // Regular or generator function: `function [*] [name](a, b)`
+      if ( /^function[\s*(]/.test(str) ) {
+        var rest = str.slice(8).trim();
+        if ( rest.startsWith('*') ) rest = rest.slice(1).trim();
+        rest = rest.replace(/^[_$\w]+\s*/, '');
+        m = rest.match(/^\(([^)]*)\)/);
+        if ( m ) return m[1];
       }
 
-      return match[1] !== undefined ? match[1] : (match[2] || '');
+      /* istanbul ignore next */
+      throw new TypeError("foam.Function.argsStr could not parse input function:\n" + ( f ? f.toString() : 'undefined' ) );
     },
 
     function argNames(f) {

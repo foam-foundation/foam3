@@ -510,7 +510,9 @@ function smoke() {
   var dir = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'hotswap-'));
   var classes = path_.join(dir, 'classes');
   var javac = path_.join(jbr, 'bin', 'javac');
-  var src = v => 'public class Main { static int value() { return ' + v + '; }\n' +
+  // Main has no static initializer of its own; its base class has one, as foam.util.StringUtil has for a ptv3 subclass.
+  var src = v => 'class Base { static String b = new String("b"); }\n' +
+    'public class Main extends Base { static int value() { return ' + v + '; }\n' +
     'public static void main(String[] a) throws Exception { while ( true ) { System.out.println("value=" + value()); Thread.sleep(200); } } }\n';
   fs_.mkdirSync(classes);
   fs_.writeFileSync(path_.join(dir, 'Main.java'), src(1));
@@ -535,12 +537,38 @@ function smoke() {
     var lines = fs_.readFileSync(out, 'utf8').trim().split('\n');
     test(lines[lines.length - 1] === 'value=2' && lines.indexOf('value=1') !== -1, 'the same running process now prints the new value');
 
+    // a static method added to a class with no static initializer (a util class): live at once, no restart
+    fs_.writeFileSync(path_.join(dir, 'Main.java'), src(2).replace('static int value()', 'static String probe() { return "p"; } static int value()'));
+    child_.execFileSync(javac, ['-d', classes, path_.join(dir, 'Main.java')]);
+    var noInit = hs.swapClasses({ java: jvm.java, port: port, classesDir: classes, manifest: manifest }).message;
+    test(! /restart needed/.test(noInit), 'a static method added to a class with no static initializer needs no restart: ' + noInit.split('\n').pop());
+
     // a field added: the swap works, and says static initializers did not run
     fs_.writeFileSync(path_.join(dir, 'Main.java'), src(2).replace('static int value', 'static int extra = 5; static int value'));
     child_.execFileSync(javac, ['-d', classes, path_.join(dir, 'Main.java')]);
     var f = hs.swapClasses({ java: jvm.java, port: port, classesDir: classes, manifest: manifest });
     var fl = f.message.split('\n');
     test(f.code === 0 && /^swapped 1 classes in /.test(fl[0]) && /^restart needed \(.* in Main\): the code is built but not live; restart the server$/.test(fl[fl.length - 1]), 'a field added is swapped, and the last line says restart needed: ' + fl[fl.length - 1]);
+
+    // an instance field and method, a static method and a new literal in a method: live at once, no restart
+    var swapSrc = text => {
+      fs_.writeFileSync(path_.join(dir, 'Main.java'), text);
+      child_.execFileSync(javac, ['-d', classes, path_.join(dir, 'Main.java')]);
+      return hs.swapClasses({ java: jvm.java, port: port, classesDir: classes, manifest: manifest }).message;
+    };
+    var withStatics = 'static int extra = 5; static final String C = "one"; static String S = new String("s1"); ';
+    swapSrc(src(2).replace('static int value', withStatics + 'static int value'));
+    var live = swapSrc(src(2).replace('static int value', withStatics + 'int inst = 3; int m() { return inst; } static String lit() { return "new literal"; } static int value'));
+    test(! /restart needed/.test(live), 'instance members, a static method and a new literal in a method need no restart: ' + live.split('\n').pop());
+    var value = swapSrc(src(2).replace('static int value', withStatics.replace('"one"', '"two"') + 'static int value'));
+    test(/restart needed \(static values changed in Main\)/.test(value), 'a changed static final constant says restart needed: ' + value.split('\n').pop());
+    var clinit = swapSrc(src(2).replace('static int value', withStatics.replace('"s1"', '"s2"').replace('"two"', '"one"') + 'static int value'));
+    test(/restart needed \(static values changed in Main\)/.test(clinit), 'a changed static initializer says restart needed: ' + clinit.split('\n').pop());
+    // pool text is modified UTF-8: a constant holding a character past the BMP and a \0 still reads as unchanged
+    var odd = 'static final String E = "\\uD83D\\uDE00 \\u0000"; ';
+    swapSrc(src(2).replace('static int value', odd + 'static int value'));
+    var oddBody = swapSrc(src(5).replace('static int value', odd + 'static int value'));
+    test(! /restart needed/.test(oddBody), 'a method body changed beside a constant holding an emoji and \\0 needs no restart: ' + oddBody.split('\n').pop());
 
     // classes built for a newer Java than the server runs: the JVM refuses them. (A JetBrains Runtime
     // swaps even a changed superclass in some cases, so a class file version is the sure refusal.)

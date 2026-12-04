@@ -475,17 +475,22 @@ foam.CLASS({
         self.subject = self.client.initSubject;
         self.initSubject = true;
 
-        // Source runs only: pick up .js edits without a page reload. The
-        // class is built under dev&web, so a foam-bin build has no such
-        // class and maybeLookup, not requires:, is the right question.
-        var ViewReloader = foam.maybeLookup('foam.u2.ViewReloader');
-        if ( ViewReloader && client.sourceChangeDAO ) {
-          self.onDetach(ViewReloader.create({ root: self }, self.__subContext__));
-        }
-        // Notices from the watch loop (./build.sh -T+HotSwap --watch), such as 'restart needed', with the command.
+        // Source runs only. Both classes are built under dev&web, so a
+        // foam-bin build has neither and maybeLookup, not requires:, is the
+        // right question. Notices from the watch loop (./build.sh -T+HotSwap
+        // --watch), such as 'restart needed', come first: the reloader that
+        // picks up .js edits without a page reload is created in the
+        // listener's context, to show what it could not do there.
+        var devContext        = self.__subContext__;
         var DevNoticeListener = foam.maybeLookup('foam.u2.DevNoticeListener');
         if ( DevNoticeListener && client.devNoticeDAO ) {
-          self.onDetach(DevNoticeListener.create({ root: self }, self.__subContext__));
+          var listener = DevNoticeListener.create({ root: self }, devContext);
+          self.onDetach(listener);
+          devContext = listener.__subContext__;
+        }
+        var ViewReloader = foam.maybeLookup('foam.u2.ViewReloader');
+        if ( ViewReloader && client.sourceChangeDAO ) {
+          self.onDetach(ViewReloader.create({ root: self }, devContext));
         }
         // For testing purposes only. Do not use in code.
         globalThis.x     = self.__subContext__;

@@ -97,6 +97,12 @@ foam.CLASS({
           ( r.stripped(same1) === r.stripped(same2) ? 'match' : 'differ: ' + r.stripped(same1).slice(0, 200) + ' vs ' + r.stripped(same2).slice(0, 200) ));
         x.test(! r.isUnchanged(c1, c2) && ! r.isUnchanged(c1, c3),
           'a css edit or a property edit is not unchanged');
+        // swapCSS wrote an edit into the live class's css axioms; its
+        // model_.css still has the text it was defined with
+        var edited = build(base);
+        edited.getOwnAxiomsByClass(foam.u2.CSS).forEach((a, i) => { a.code = c2.getOwnAxiomsByClass(foam.u2.CSS)[i].code; });
+        x.test(! r.isUnchanged(edited, c1) && r.isCssOnly(edited, c1),
+          'a save that undoes a css edit is css-only, not unchanged');
 
         var noCss = { package: 'foam.u2.test', name: 'CssProbe',
                       extends: 'foam.u2.Element', properties: [ 'a' ] };
@@ -533,6 +539,36 @@ foam.CLASS({
         });
         x.test(! r.reinstallCSS(oldCount, foam.lookup(countId)),
           'reinstallCSS returns false, doing nothing, when the axiom count changed');
+
+        // --- load: the error the file itself caused is the one reported ---
+        // Client tests serve a bundle, not source files, so a stand-in head "runs" a file: it fires the error
+        // events the file would raise on window, then load.
+        var onWindow = [];
+        var raises   = () => [];
+        var lr = this.ViewReloader.create({}, x.createSubContext({
+          window:   {
+            addEventListener:    (_, f) => onWindow.push(f),
+            removeEventListener: (_, f) => { onWindow = onWindow.filter(g => g !== f); }
+          },
+          document: {
+            createElement: () => ({ remove: () => {} }),
+            head: { appendChild: s => setTimeout(() => { raises(s.src).forEach(e => onWindow.forEach(f => f(e))); s.onload(); }) }
+          }
+        }));
+        var loadError = async fn => {
+          raises = fn;
+          try { await lr.load('/src/a/Probe.js'); return ''; } catch ( e ) { return e.message; }
+        };
+        var own = await loadError(src => [ { filename: src, lineno: 10, message: 'Uncaught SyntaxError: Unexpected token \',\'', error: null } ]);
+        x.test(own === 'line 10: SyntaxError: Unexpected token \',\'', 'an error on the file\'s own line is reported with that line, got: ' + own);
+        var deep = await loadError(src => [ {
+          filename: 'http://localhost/src/foam/core/lang/Boot.js', lineno: 5, message: 'Uncaught Error: Could not find NoSuchClass',
+          error: { stack: 'Error: Could not find NoSuchClass\n    at foam.lookup (Boot.js:5:11)\n    at ' + src + ':9:6' }
+        } ]);
+        x.test(deep === 'Error: Could not find NoSuchClass', 'a throw inside foam code the file calls is caught by the file in its stack, with no line from the other file, got: ' + deep);
+        var other = await loadError(() => [ { filename: 'http://localhost/src/x/Other.js', lineno: 1, message: 'Uncaught Error: elsewhere', error: { stack: 'at Other.js:1:1' } } ]);
+        x.test(other === '', 'an error from another file while this one loads is not this file\'s');
+        x.test(onWindow.length === 0, 'load removes its error listener when the file has run');
 
         // --- reload: a failed load restores the old class instead of
         //     leaving the id unregistered ---

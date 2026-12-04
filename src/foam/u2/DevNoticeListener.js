@@ -8,14 +8,32 @@ foam.CLASS({
   package: 'foam.u2',
   name: 'DevNoticeListener',
 
-  documentation: `Shows each notice the watch loop sends (devNoticeDAO, the 'live' deployment journal) as a
-    foam.u2.DevNoticeView on root, one at a time: a new notice replaces the shown one, and a notice with clears
-    (sent after a restart) removes it. Created beside foam.u2.ViewReloader by the ApplicationController, in dev
-    and test builds only.`,
+  documentation: `Shows the dev notices of this page: those the watch loop sends (devNoticeDAO, the 'live'
+    deployment journal) and those foam.u2.ViewReloader hands to show(). A banner (foam.u2.DevNoticeView on root)
+    is shown one at a time and a new one replaces it; an INFO is a toast. devNoticeDAO keeps the current banner,
+    so it is read at start and on every reset (which the DAO sends for events a page may have missed): a page
+    that connects late, or reconnects, shows the truth.
+    Created by the ApplicationController before the ViewReloader, which it exports itself to, in dev and test
+    builds only.`,
 
-  requires: [ 'foam.u2.DevNoticeView' ],
+  requires: [
+    'foam.core.fs.DevNotice',
+    'foam.core.fs.DevNoticeKind',
+    'foam.log.LogLevel',
+    'foam.u2.DevNoticeView'
+  ],
 
-  imports: [ 'devNoticeDAO' ],
+  imports: [
+    'devNoticeDAO',
+    'notify?',
+    'window'
+  ],
+
+  exports: [ 'as devNoticeListener' ],
+
+  messages: [
+    { name: 'NOT_BACK', message: 'The server did not come back within three minutes: see the watch terminal for why.' }
+  ],
 
   properties: [
     {
@@ -25,6 +43,24 @@ foam.CLASS({
     {
       name: 'shown',
       documentation: 'The banner on screen, or null.'
+    },
+    {
+      class: 'String',
+      name: 'fromDAO',
+      documentation: `The id of the last banner devNoticeDAO gave, shown or closed since. A re-read shows a banner
+        only when the DAO's differs, so a closed one stays closed; one that finds none hides this one only: a banner
+        ViewReloader showed is not in the DAO and stays.`
+    },
+    {
+      class: 'Int',
+      name: 'heard',
+      documentation: `Counts the puts and removes heard. A re-read that heard one while its select was out is stale:
+        the push and the select travel apart.`
+    },
+    {
+      class: 'Boolean',
+      name: 'restarting',
+      documentation: 'True while this page waits for a restart it asked for; the banner says so.'
     }
   ],
 
@@ -32,16 +68,76 @@ foam.CLASS({
     function init() {
       this.SUPER();
       this.onDetach(this.devNoticeDAO.listen(this.onNotice));
+      this.sync();
+    },
+
+    function show(notice) {
+      /* A toast fades; a banner replaces the one shown. */
+      if ( notice.kind.toast ) {
+        this.notify?.(notice.message, '', this.LogLevel.INFO, true);
+        return;
+      }
+      this.hide();
+      this.shown = this.DevNoticeView.create({ data: notice }, this.__subContext__);
+      this.root.add(this.shown);
+    },
+
+    function hide(opt_id) {
+      /* Removes the banner shown, or only the one whose id is opt_id. */
+      if ( ! this.shown || ( opt_id && this.shown.data.id !== opt_id ) ) return;
+      this.shown.remove();
+      this.shown = null;
+    },
+
+    async function reloadWhenBack() {
+      /* After a restart this page asked for. The page holds the old classes, so it reloads once the server has
+         gone down and says it is ready again (/service/health answers 200 when the instance is UP; an app that
+         reports MAINT while it starts is waited for). A server not back within three minutes failed to restart:
+         the page stays and says so, since a reload would only show the browser's own error. */
+      this.restarting = true;
+      var down = false;
+      for ( var waited = 0 ; waited < 180000 ; waited += 1000 ) {
+        await new Promise(r => this.window.setTimeout(r, 1000));
+        try {
+          var response = await this.window.fetch(this.window.location.origin + '/service/health', { cache: 'no-store' });
+          if ( down && response.ok ) return this.window.location.reload();
+        } catch (e) {
+          down = true;
+        }
+      }
+      this.restarting = false;
+      this.show(this.DevNotice.create({ id: 'restart-not-back', message: this.NOT_BACK, kind: this.DevNoticeKind.ERROR }));
     }
   ],
 
   listeners: [
     function onNotice(op, notice) {
       /* FnSink shape from dao.listen(fn): (op, obj, sub). */
-      if ( op !== 'put' ) return;
-      if ( this.shown ) this.shown.remove();
-      this.shown = notice.clears ? null : this.DevNoticeView.create({ data: notice }, this.__subContext__);
-      if ( this.shown ) this.root.add(this.shown);
+      if ( op === 'put' ) {
+        this.heard++;
+        if ( ! notice.kind.toast ) this.fromDAO = notice.id;
+        this.show(notice);
+      }
+      else if ( op === 'remove' ) { this.heard++; this.hide(notice.id); }
+      else if ( op === 'reset' ) this.sync();
+    },
+    {
+      name: 'sync',
+      isMerged: true,
+      mergeDelay: 100,
+      code: async function() {
+        /* Shows the banner devNoticeDAO holds now: at start, and on a reset, which stands for events missed. */
+        var heard   = this.heard;
+        var current = ( await this.devNoticeDAO.select() ).array.filter(n => ! n.kind.toast).pop();
+        if ( heard !== this.heard ) return;
+        if ( ! current ) {
+          if ( this.fromDAO ) this.hide(this.fromDAO);
+          this.fromDAO = '';
+        } else if ( current.id !== this.fromDAO ) {
+          this.fromDAO = current.id;
+          this.show(current);
+        }
+      }
     }
   ]
 });

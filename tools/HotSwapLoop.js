@@ -25,10 +25,13 @@ const SKIPPED = /(^|\/)(build|node_modules|\.[^/]+)\//;
 
 // 'swap' for a file a --swap build can carry into the server, 'restart' for one only a restart loads, null for
 // the rest. A view-only .js still swaps: fast Java writes no Java for it, and the line says "nothing to swap".
-function kindOf(file) {
+// A source pom.js only lists files (new classes load from disk on first use); one under deployment/ lists journals,
+// and one that declares javaDependencies changes the server's classpath.
+function kindOf(file, root = '') {
   const f = file.split(path_.sep).join('/');
   if ( SKIPPED.test(f) ) return null;
-  if ( /(^|\/)pom\.js$/.test(f) || f.endsWith('.jrl') ) return 'restart';
+  if ( /(^|\/)deployment\/(.*\/)?pom\.js$/.test(f) || f.endsWith('.jrl') ) return 'restart';
+  if ( /(^|\/)pom\.js$/.test(f) && readText(path_.join(root, file)).includes('javaDependencies') ) return 'restart';
   if ( f.endsWith('.js') || f.endsWith('.java') ) return 'swap';
   return null;
 }
@@ -37,9 +40,11 @@ function kindOf(file) {
 // startChild(env) starts one `./build.sh <flags> --swap` with these extra env settings; the caller calls
 // childDone(code, outputLines) when it ends. The loop never has two children at once.
 // restartServer() stops CORE, builds and starts it again; the caller calls restarted(ok) when it is done.
-function createLoop({ clock, codes, startChild, restartServer, writeNotice, writeState, log }) {
-  let timer = null, running = false, again = false, stopped = false, restartNeeded = false;
-  let restarting = false, restartAfterChild = false;
+// root: the project folder, cut off the front of the paths in an error notice.
+function createLoop({ clock, codes, root = '', startChild, restartServer, writeNotice, writeState, log }) {
+  let timer = null, running = false, again = false, stopped = false, restartNeeded = false, restartReason = '';
+  // failed: the page shows an error from the last build, so the next good build says so even with nothing to swap.
+  let restarting = false, restartAfterChild = false, failed = false;
   // A save that is not .java may change models. The generated Java is current when the last full build that
   // worked started after the last such save; then a build of .java saves can skip the model step. -1: the loop
   // has not seen what changed before it started.
@@ -57,10 +62,23 @@ function createLoop({ clock, codes, startChild, restartServer, writeNotice, writ
     startChild(Object.assign({ FOAM_SWAP_HERE: '1' }, child.full ? {} : { FOAM_JAVA_ONLY: '1' }));
   }
 
+  // The first error of a build, short and without the project folder, for a banner: javac's
+  // "X.java:26: error: ...", or node's "X.js:184" line and the "SyntaxError: ..." under it
+  // (foam_node's "Error Loading: <pom>" lines come first and say nothing).
+  function firstError(lines) {
+    const js   = lines.findIndex(l => /^[A-Z]\w*Error: /.test(l));
+    const at   = lines.slice(0, Math.max(js, 0)).reverse().find(l => /\.js:\d+$/.test(l));
+    const line = lines.find(l => /: error: /.test(l)) ||
+      ( js >= 0 && ( at ? at + ': ' : '' ) + lines[js] ) ||
+      lines.find(l => /\berror\b/i.test(l)) || lines[lines.length - 1] || '';
+    return ( root ? line.split(root + path_.sep).join('') : line ).slice(0, 200);
+  }
+
   function needRestart(reason) {
     restartNeeded = true;
+    restartReason = reason;
     log(`${reason}: ${RESTART_HINT}`);
-    writeNotice({ message: reason, command: RESTART_COMMAND });
+    writeNotice({ message: reason, command: RESTART_COMMAND, kind: 'restart' });
     writeState({ line: reason, restartNeeded });
   }
 
@@ -76,7 +94,7 @@ function createLoop({ clock, codes, startChild, restartServer, writeNotice, writ
   return {
     saved(file) {
       if ( stopped ) return;
-      const kind = kindOf(file);
+      const kind = kindOf(file, root);
       if ( kind && ! file.endsWith('.java') ) modelEdits++;
       if ( kind === 'restart' ) needRestart('restart needed (pom.js or a journal changed)');
       if ( kind !== 'swap' ) return;
@@ -95,10 +113,12 @@ function createLoop({ clock, codes, startChild, restartServer, writeNotice, writ
       }
     },
 
+    // A failed restart writes no notice: CORE is down, so no page reads one, and the next start empties the folder.
+    // The terminal says why; a page waiting for the restart says the server did not come back.
     restarted(ok) {
       restarting = false;
-      if ( ok ) builtEdits = child.edits;
       if ( ok ) {
+        builtEdits = child.edits;
         restartNeeded = false;
         writeNotice({ clears: true });
         writeState({ line: 'restarted', restartNeeded });
@@ -117,9 +137,20 @@ function createLoop({ clock, codes, startChild, restartServer, writeNotice, writ
         needRestart(restart ? restart.replace(/\):.*$/, ')') : 'restart needed');
       } else {
         const line = code === codes.BUILD_FAILED ?
-          `build failed, nothing swapped: ${lines.find(l => /\berror\b/i.test(l)) || lines[lines.length - 1] || ''}` :
+          `build failed, nothing swapped: ${firstError(lines)}` :
           [ ...lines ].reverse().find(l => RESULT.test(l)) || lines[lines.length - 1] || '';
-        if ( code === codes.BUILD_FAILED ) log(line);
+        if ( code === 0 ) {
+          // The page may show an error from an earlier build: say again what is still true. An info
+          // replaces that error, so a good build after a failed one sends one even with nothing to swap.
+          if ( restartNeeded ) writeNotice({ message: restartReason, command: RESTART_COMMAND, kind: 'restart' });
+          else if ( /^swapped\b/.test(line) || failed ) writeNotice({ message: line, command: '', kind: 'info' });
+          failed = false;
+        } else {
+          // A failed build, or a swap that could not attach, failed in its helper or timed out: nothing changed.
+          if ( code === codes.BUILD_FAILED ) log(line);
+          writeNotice({ message: line, command: '', kind: 'error' });
+          failed = true;
+        }
         // A swap after a refused one does not clear restartNeeded: the server still runs the old shape.
         writeState({ line, restartNeeded });
       }
@@ -147,6 +178,10 @@ function writeWhole(file, text) {
   fs_.mkdirSync(path_.dirname(file), { recursive: true });
   fs_.writeFileSync(file + '.tmp', text);
   fs_.renameSync(file + '.tmp', file);
+}
+
+function readText(file) {
+  try { return fs_.readFileSync(file, 'utf8'); } catch (e) { return ''; }
 }
 
 function emptyDir(dir) {
@@ -222,7 +257,7 @@ function watch({ config, command, env, spawn, watchFiles, watchDir, stdin, log, 
   const answer = (ids, a) => ids.forEach(id => writeWhole(path_.join(askDir(config.buildDir), `${id}.answer`), JSON.stringify(a)));
 
   const loop = createLoop({
-    clock, log, codes: config.codes,
+    clock, log, codes: config.codes, root: config.root,
     startChild:    extra => {
       inChild = waiting.swap.splice(0);
       runChild([ '--swap' ], extra, (code, lines) => {
@@ -231,7 +266,8 @@ function watch({ config, command, env, spawn, watchFiles, watchDir, stdin, log, 
       });
     },
     restartServer: () => stopServer(rebuild),
-    writeNotice:   ({ message, command, clears }) => writeWhole(path_.join(notices, `${clears ? 'clear' : 'notice'}-${process.pid}-${++n}`), clears ? '' : `${message}\n${command}\n`),
+    // Line 3 is the kind: restart, error or info.
+    writeNotice:   ({ message, command, kind, clears }) => writeWhole(path_.join(notices, `${clears ? 'clear' : 'notice'}-${process.pid}-${++n}`), clears ? '' : `${message}\n${command}\n${kind}\n`),
     writeState:    ({ line, restartNeeded }) => writeWhole(path_.join(swapDir, 'state'), `${line}\nrestart needed: ${restartNeeded ? 'yes' : 'no'}\n`)
   });
 

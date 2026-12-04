@@ -23,14 +23,28 @@ foam.CLASS({
     set, so nothing is retained in production. The controller loaded before
     this existed, so init() adds root by hand.
 
-    What it cannot do, and says so in the console: a file that defines a
-    foam.SCRIPT, a class in foam.lang, an instance rendered through a
-    SlotNode, an instance that is itself a root, and a file holding only
-    refinements or a mixin all ask for a page reload.`,
+    What it cannot do, and says so in the console and, through the
+    devNoticeListener, in the page with a Reload page button: a file that
+    defines a foam.SCRIPT, a class in foam.lang, an instance rendered through
+    a SlotNode, an instance that is itself a root, a file holding only
+    refinements or a mixin, and a changed model (not a view): screens that
+    show it hold the old class, and so do the client DAOs and their caches.
+    A file that fails to load keeps the old classes and is shown as an error
+    until it loads.
+
+    Each change also refreshes the browser's cached copy of the file, which
+    is served immutable, so the next page reload gets the saved file.`,
+
+  requires: [
+    'foam.core.fs.DevNotice',
+    'foam.core.fs.DevNoticeKind'
+  ],
 
   imports: [
+    'devNoticeListener?',
     'document',
-    'sourceChangeDAO'
+    'sourceChangeDAO',
+    'window'
   ],
 
   properties: [
@@ -44,6 +58,20 @@ foam.CLASS({
       transient: true,
       documentation: 'Promise chain serializing overlapping reload() calls, so two rapid saves run one after another instead of racing.',
       factory: function() { return Promise.resolve(); }
+    },
+    {
+      name: 'outputter',
+      hidden: true,
+      transient: true,
+      documentation: 'Writes a model as text for isUnchanged and isCssOnly, with the settings of foam.json.Compact. Its own, because propertyText reads its buffer.',
+      factory: function() {
+        return foam.json.Outputter.create({
+          pretty: false,
+          strict: false,
+          formatDatesAsNumbers: true,
+          outputDefaultValues: false
+        });
+      }
     }
   ],
 
@@ -60,21 +88,43 @@ foam.CLASS({
         .filter(m => this.pathOf(m.source) === path);
     },
 
+    function propertyText(p) {
+      /* One property of the model with what it declares: label, postSet,
+         view and the rest. outputFObject_ writes the property by value, where
+         output() would write it as a __Property__ reference; properties
+         nested inside it stay references. */
+      this.outputter.reset();
+      this.outputter.outputFObject_(p);
+      return this.outputter.buf_;
+    },
+
     function stripped(cls) {
       /* The model as text, minus css:, the foam.u2.CSS axiom the css postSet
-         pushes into axioms_, and the two fields every reload changes. */
+         pushes into axioms_, and the three fields every reload changes: a
+         class re-run here also gets the default flags, not the ones its pom
+         gave it at boot. Its own properties are written by propertyText. */
       var m = { ...cls.model_.instance_ };
       delete m.css;
       delete m.order;
       delete m.source;
+      delete m.flags;
       m.axioms_ = (m.axioms_ || []).filter(a => ! foam.u2.CSS.isInstance(a));
-      return foam.json.Compact.stringify(m);
+      var properties = (m.properties || []).map(p => this.propertyText(p));
+      delete m.properties;
+      return this.outputter.stringify(m) + properties.join('');
+    },
+
+    function cssText(cls) {
+      /* The css cls has installed: its own css axioms' code. swapCSS writes
+         a new edit there and leaves model_.css as the class was defined, so
+         a save that undoes a css edit must be compared with this. */
+      return cls.getOwnAxiomsByClass(foam.u2.CSS).map(a => a.code).join('\n');
     },
 
     function isUnchanged(oldCls, newCls) {
       /* True when the save changed nothing: a formatter run, or :w on an
          unchanged buffer. Nothing to swap or rebuild then. */
-      return oldCls.model_.css === newCls.model_.css &&
+      return this.cssText(oldCls) === this.cssText(newCls) &&
         this.stripped(oldCls) === this.stripped(newCls);
     },
 
@@ -88,7 +138,7 @@ foam.CLASS({
            newCls.getOwnAxiomsByClass(foam.u2.CSS).length ) {
         return false;
       }
-      return oldCls.model_.css !== newCls.model_.css &&
+      return this.cssText(oldCls) !== this.cssText(newCls) &&
         this.stripped(oldCls) === this.stripped(newCls);
     },
 
@@ -219,15 +269,27 @@ foam.CLASS({
     function load(path) {
       /* Re-run the file as a <script> tag so foam.CLASS sees
          document.currentScript.src and Model.source stays matchable. The
-         query string defeats the browser cache. */
+         query string defeats the browser cache. A syntax error, or a throw
+         while the file runs, goes to window's error event and the tag still
+         fires load: that error, with its line, is the one to report. A throw
+         inside foam code the file calls names that code's file, so the
+         file is looked for in the stack too. */
       return new Promise((resolve, reject) => {
-        var s = this.document.createElement('script');
+        var s     = this.document.createElement('script');
+        var error = null;
+        var onError = e => { if ( ! error && ( e.filename === s.src || e.error?.stack?.includes(s.src) ) ) error = e; };
+        var done = () => { s.remove(); this.window.removeEventListener('error', onError); };
         s.src     = path + '?t=' + Date.now();
-        s.onload  = () => { s.remove(); resolve(); };
+        s.onload  = () => {
+          done();
+          if ( error ) reject(new Error(( error.filename === s.src ? 'line ' + error.lineno + ': ' : '' ) + error.message.replace(/^Uncaught /, '')));
+          else resolve();
+        };
         s.onerror = () => {
-          s.remove();
+          done();
           reject(new Error('reload failed to load ' + path));
         };
+        this.window.addEventListener('error', onError);
         this.document.head.appendChild(s);
       });
     },
@@ -295,7 +357,17 @@ foam.CLASS({
         { value: cls, configurable: true });
     },
 
+    function tell(kind, path, message) {
+      /* Shows message in the page, one notice per file, when a
+         devNoticeListener is there (the 'live' deployment journal). */
+      this.devNoticeListener?.show(this.DevNotice.create({ id: 'reload:' + path, kind: kind, message: message }));
+    },
+
     async function reload_(path) {
+      // The file is served immutable and load() asks for path?t=..., so the
+      // browser's copy of path itself stays old for the next page reload.
+      await this.window.fetch(path, { cache: 'reload' }).catch(() => {});
+
       var models = this.modelsFor(path);
       if ( ! models.length ) {
         console.info('[reload] ' + path + ': no loaded class came from this file');
@@ -356,8 +428,24 @@ foam.CLASS({
         if ( result.skipped ) {
           hints.push(result.skipped + ' instance(s) render through a SlotNode');
         }
+        // A model, not a view: the open screens, the client DAOs and their
+        // caches hold the old class, and its objects are not views to swap.
+        var dataClasses = order.filter(id => ! foam.u2.Element.isSubClass(foam.lookup(id)));
+        if ( dataClasses.length ) {
+          hints.push(dataClasses.join(', ') + ' changed; screens already open still show the old version');
+        }
 
         console.info('[reload] ' + path + ': ' + order.length + ' class(es) redefined, ' + cssOnly.length + ' stylesheet(s) swapped, ' + result.rebuilt + ' view(s) rebuilt' + ( same.length ? ', ' + same.length + ' unchanged' : '' ) + ( hints.length ? '. Reload the page: ' + hints.join('; ') : '' ));
+
+        var file = path.split('/').pop();
+        if ( hints.length ) {
+          this.tell(this.DevNoticeKind.RELOAD, path, file + ': reload the page to see this change. ' + hints.join('; ') + '.');
+        } else {
+          this.devNoticeListener?.hide('reload:' + path);
+          if ( result.rebuilt || cssOnly.length ) {
+            this.tell(this.DevNoticeKind.INFO, path, file + ': ' + ( result.rebuilt ? result.rebuilt + ' view(s) rebuilt' : 'styles swapped' ));
+          }
+        }
       } catch ( e ) {
         // A 404 or a throw partway leaves a reloaded id with nothing in the
         // cache; put back what reload_ found there before it ran.
@@ -366,6 +454,7 @@ foam.CLASS({
           else delete foam.__context__.__cache__[id];
         });
         console.error('[reload] ' + path + ' failed, old classes restored: ' + e.message + '. Fix the file and save again, or reload the page.');
+        this.tell(this.DevNoticeKind.ERROR, path, path.split('/').pop() + ' did not load, so the page keeps the version before it: ' + e.message + '. Fix the file and save again.');
       }
     },
 

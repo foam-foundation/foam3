@@ -38,10 +38,10 @@ function fakeClock() {
 }
 
 // A loop with recorders for everything it does.
-function fakeLoop() {
+function fakeLoop(extra) {
   var { createLoop } = require(loopFile);
   var clock = fakeClock(), r = { clock: clock, children: [], notices: [], states: [], logs: [] };
-  r.loop = createLoop({
+  r.loop = createLoop(Object.assign({
     clock: clock,
     codes: CODES,
     startChild: env => { r.children.push(env); },
@@ -49,7 +49,7 @@ function fakeLoop() {
     writeNotice: n => r.notices.push(n),
     writeState:  s => r.states.push(s),
     log:         m => r.logs.push(m)
-  });
+  }, extra));
   return r;
 }
 
@@ -58,13 +58,25 @@ function kinds() {
   var { kindOf } = require(loopFile);
   test(kindOf('src/a/B.java') === 'swap', 'a .java save swaps');
   test(kindOf('src/a/B.js') === 'swap', 'a .js save swaps (fast Java writes no Java for a view)');
-  test(kindOf('src/pom.js') === 'restart', 'a pom.js save needs a restart');
+  test(kindOf('src/x/pom.js') === 'swap' && kindOf('pom.js', '/no/such/root') === 'swap', 'a source pom.js only lists files: it swaps');
+  test(kindOf('deployment/x/pom.js') === 'restart' && kindOf('app/deployment/pom.js') === 'restart', 'a pom.js under deployment/ lists journals: it needs a restart');
+  test(kindOf('deployment/x/mypom.js') === 'swap', 'only a file named pom.js counts');
   test(kindOf('journals/x.jrl') === 'restart', 'a .jrl save needs a restart');
   test(kindOf('README.md') === null, 'other files do nothing');
   test(kindOf('build/x.js') === null, 'the build folder is skipped');
   test(kindOf('.git/x.js') === null && kindOf('src/.cache/x.js') === null, 'folders that start with a dot are skipped');
   test(kindOf('node_modules/x.js') === null && kindOf('tools/node_modules/x.java') === null, 'node_modules is skipped');
   test(kindOf(path_.join('src', 'a', 'B.java')) === 'swap', 'a path with this platform\'s separator works');
+  var proj = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'kinds-'));
+  try {
+    fs_.mkdirSync(path_.join(proj, 'src'));
+    fs_.writeFileSync(path_.join(proj, 'pom.js'), "foam.POM({ name: 'app', javaDependencies: [ 'a:b:1' ] });");
+    fs_.writeFileSync(path_.join(proj, 'src', 'pom.js'), "foam.POM({ name: 'src', files: [ { name: 'A' } ] });");
+    test(kindOf('pom.js', proj) === 'restart', 'a pom.js that declares javaDependencies needs a restart: a new jar is not on the running classpath');
+    test(kindOf('src/pom.js', proj) === 'swap', 'a pom.js that only lists files, read from the root, swaps');
+  } finally {
+    fs_.rmSync(proj, { recursive: true, force: true });
+  }
 }
 
 function debounce() {
@@ -96,20 +108,42 @@ function results() {
   var r = fakeLoop();
   r.loop.saved('src/A.java'); r.clock.tick(500);
   r.loop.childDone(0, [ 'compiling', 'swapped 1 classes in 4.1 s' ]);
-  test(r.notices.length === 0, 'a swap writes no notice');
+  test(r.notices.length === 1 && r.notices[0].kind === 'info' && r.notices[0].message === 'swapped 1 classes in 4.1 s' && r.notices[0].command === '', 'a swap that changed classes writes an info notice with the result line');
   test(last(r.states).line === 'swapped 1 classes in 4.1 s' && last(r.states).restartNeeded === false, 'state keeps the result line, no restart needed');
 
   r.loop.saved('src/Issue.js'); r.clock.tick(500);
   r.loop.childDone(2, [ 'restart needed (new or removed fields or methods in Issue)' ]);
-  test(r.notices.length === 1, 'a refused swap writes one notice');
-  test(r.notices[0] && r.notices[0].message === 'restart needed (new or removed fields or methods in Issue)', 'the notice has the reason');
-  test(r.notices[0] && r.notices[0].command === './build.sh -T+HotSwap hotRestart', 'and the foam3 command to run');
+  test(r.notices.length === 2, 'a refused swap writes one notice');
+  test(r.notices[1] && r.notices[1].message === 'restart needed (new or removed fields or methods in Issue)', 'the notice has the reason');
+  test(r.notices[1] && r.notices[1].command === './build.sh -T+HotSwap hotRestart', 'and the foam3 command to run');
+  test(r.notices[1] && r.notices[1].kind === 'restart', 'of kind restart');
   test(last(r.states).restartNeeded === true, 'state says restart needed');
   test(r.logs.some(l => /press R or run \.\/build\.sh -T\+HotSwap hotRestart/.test(l)), 'the terminal names the key and the command');
 
   r.loop.saved('src/A.java'); r.clock.tick(500);
   r.loop.childDone(0, [ 'swapped 1 classes in 3.0 s' ]);
   test(last(r.states).restartNeeded === true, 'a later swap does not clear it: the server still has the old shape');
+  test(last(r.notices).kind === 'restart' && last(r.notices).message === 'restart needed (new or removed fields or methods in Issue)' && last(r.notices).command === './build.sh -T+HotSwap hotRestart', 'a good swap while a restart is needed sends the restart notice again, with the original reason');
+
+  var back = fakeLoop();
+  back.loop.saved('src/Issue.js'); back.clock.tick(500);
+  back.loop.childDone(2, [ 'restart needed (static values changed in Issue)' ]);
+  back.loop.saved('src/Issue.java'); back.clock.tick(500);
+  back.loop.childDone(1, [ 'Issue.java:26: error: \';\' expected' ]);
+  back.loop.saved('src/Issue.java'); back.clock.tick(500);
+  back.loop.childDone(0, [ 'nothing to swap: none of the 1 changed classes is loaded in the server yet (2.0 s)' ]);
+  var n3 = back.notices.slice(-3);
+  test(n3[0].kind === 'restart' && n3[1].kind === 'error' && n3[2].kind === 'restart' && n3[2].message === 'restart needed (static values changed in Issue)', 'restart needed, then an error, then a fix: the restart reminder comes back');
+
+  var quiet = fakeLoop();
+  quiet.loop.saved('src/A.java'); quiet.clock.tick(500);
+  quiet.loop.childDone(0, [ 'nothing to swap: no class changed (3.2 s)' ]);
+  test(quiet.notices.length === 0, 'nothing to swap writes no notice');
+
+  var rooted = fakeLoop({ root: '/proj' });
+  rooted.loop.saved('src/A.java'); rooted.clock.tick(500);
+  rooted.loop.childDone(1, [ 'INFO building', '/proj/src/x/StringUtil.java:26: error: \';\' expected' + ' '.repeat(10) + 'x'.repeat(300) ]);
+  test(last(rooted.notices).message.startsWith('build failed, nothing swapped: src/x/StringUtil.java:26: error: \';\' expected') && last(rooted.notices).message.length === 'build failed, nothing swapped: '.length + 200, 'the error notice has the path relative to the project root, cut to 200 characters');
 
   var shape = fakeLoop();
   shape.loop.saved('src/Issue.js'); shape.clock.tick(500);
@@ -124,7 +158,32 @@ function results() {
   r.loop.saved('src/A.java'); r.clock.tick(500);
   r.loop.childDone(1, [ 'compiling', 'ERROR: Foo.java:3: missing ;', 'ERROR: Foo.java:9: other' ]);
   test(r.logs.includes('build failed, nothing swapped: ERROR: Foo.java:3: missing ;'), 'a failed build says so with its first error line');
-  test(r.notices.length === 1, 'and writes no notice');
+  var failedNotice = last(r.notices);
+  test(failedNotice.kind === 'error' && failedNotice.message === 'build failed, nothing swapped: ERROR: Foo.java:3: missing ;' && failedNotice.command === '', 'and writes an error notice with the first error line');
+  test(r.notices.filter(n => n.kind === 'error').length === 1, 'one error notice, not one per error line');
+  var fixed = fakeLoop();
+  [ 1, 0, 0 ].forEach(code => {
+    fixed.loop.saved('src/A.java'); fixed.clock.tick(500);
+    fixed.loop.childDone(code, code ? [ 'A.java:3: error: \';\' expected' ] : [ 'nothing to swap: no class changed (3.0 s)' ]);
+  });
+  test(fixed.notices.length === 2 && fixed.notices[0].kind === 'error', 'a failed build, then two good ones with nothing to swap: two notices');
+  test(fixed.notices[1].kind === 'info' && fixed.notices[1].message === 'nothing to swap: no class changed (3.0 s)', 'the good build after the failed one sends an info, which replaces the error; the next sends none');
+  var attach = fakeLoop();
+  [ 1, 3, 0 ].forEach(code => {
+    attach.loop.saved('src/A.java'); attach.clock.tick(500);
+    attach.loop.childDone(code, code === 1 ? [ 'A.java:3: error: \';\' expected' ] : code === 3 ? [ 'cannot attach to 127.0.0.1:8000' ] : [ 'nothing to swap: no class changed (3.0 s)' ]);
+  });
+  test(attach.notices[1] && attach.notices[1].kind === 'error' && attach.notices[1].message === 'cannot attach to 127.0.0.1:8000', 'a swap that cannot attach is an error in the page too, with its line');
+  test(attach.notices.length === 3 && attach.notices[2].kind === 'info', 'and the next good build still replaces it: a failure other than the build keeps the page told');
+
+  var node = fakeLoop({ root: '/proj' });
+  node.loop.saved('src/x/Thing.js'); node.clock.tick(500);
+  node.loop.childDone(1, [
+    'Error Loading: /proj/src/x/pom.js', '/proj/src/x/Thing.js:184', '      label: \'R4\',,,', '                 ^',
+    'SyntaxError: Unexpected token \',\'', '    at wrapSafe (node:internal/modules/cjs/loader:1662:18)',
+    'Error Loading: /proj/pom.js', 'ERROR :: [pmake] Unable to load POM /proj/pom.js' ]);
+  test(last(node.notices).message === 'build failed, nothing swapped: src/x/Thing.js:184: SyntaxError: Unexpected token \',\'', 'a .js syntax error names the file, the line and the error, not "Error Loading": ' + last(node.notices).message);
+  test(node.logs.includes('build failed, nothing swapped: src/x/Thing.js:184: SyntaxError: Unexpected token \',\''), 'and the terminal says the same');
 
   [ 3, 4, 5 ].forEach(code => {
     r.loop.saved('src/A.java'); r.clock.tick(500);
@@ -135,10 +194,16 @@ function results() {
   });
 
   var p = fakeLoop();
-  p.loop.saved('src/com/x/pom.js'); p.clock.tick(600);
-  test(p.children.length === 0, 'a pom.js save starts no child');
-  test(p.notices.length === 1 && p.notices[0].message === 'restart needed (pom.js or a journal changed)', 'it writes the restart notice');
+  p.loop.saved('deployment/x/pom.js'); p.clock.tick(600);
+  test(p.children.length === 0, 'a deployment pom.js save starts no child');
+  test(p.notices.length === 1 && p.notices[0].message === 'restart needed (pom.js or a journal changed)' && p.notices[0].kind === 'restart', 'it writes the restart notice');
   test(last(p.states).restartNeeded === true, 'and state says restart needed');
+  var j = fakeLoop();
+  j.loop.saved('src/x/data.jrl'); j.clock.tick(600);
+  test(j.children.length === 0 && j.notices.length === 1 && j.notices[0].kind === 'restart', 'a .jrl save needs a restart too');
+  var sp = fakeLoop();
+  sp.loop.saved('src/x/pom.js'); sp.clock.tick(600);
+  test(sp.children.length === 1 && sp.notices.length === 0 && ! sp.children[0].FOAM_JAVA_ONLY, 'a source pom.js save runs a full swap build and writes no notice');
 }
 
 function swapNow() {
@@ -180,7 +245,7 @@ function javaOnly() {
   r.loop.childDone(0, [ 'nothing to swap' ]);
   r.loop.saved('src/m/Issue.js'); r.clock.tick(500);
   r.loop.childDone(0, [ 'x' ]);
-  r.loop.saved('src/pom.js');
+  r.loop.saved('deployment/pom.js');
   r.loop.ask('restart');
   r.loop.restarted(false);
   r.loop.saved('src/A.java'); r.clock.tick(500);
@@ -210,10 +275,12 @@ function restarting() {
   test(r.children.length === 2, 'it is built once the restart is done');
   test(r.notices.some(n => n.clears) && last(r.states).restartNeeded === false && last(r.states).line === 'restarted', 'a restart that worked clears the banner and the state');
   var f = fakeLoop();
-  f.loop.saved('src/pom.js');
+  f.loop.saved('deployment/pom.js');
   f.loop.ask('restart');
+  var before = f.notices.length;
   f.loop.restarted(false);
   test(! f.notices.some(n => n.clears) && last(f.states).restartNeeded === true, 'a failed restart keeps restart needed');
+  test(f.notices.length === before, 'and writes no notice: CORE is down, so no page would read it, and the next start empties the folder');
 }
 
 function ending() {
@@ -307,6 +374,7 @@ function watchSwap() {
   test(renames.some(r => r[1] === path_.join(w.notices, n[0]) && r[0] === r[1] + '.tmp'), 'and that file arrived by a rename from <name>.tmp');
   var text = n[0] ? fs_.readFileSync(path_.join(w.notices, n[0]), 'utf8').split('\n') : [];
   test(text[0] === 'restart needed (new or removed fields or methods in Issue)' && text[1] === './build.sh -T+HotSwap hotRestart', 'the notice has the reason on line 1 and the command on line 2');
+  test(text[2] === 'restart' && text[3] === '', 'and the kind on line 3');
   test(/restart needed: yes/.test(fs_.readFileSync(path_.join(w.dir, 'swap', 'state'), 'utf8')), 'the state file says restart needed');
   var w2 = fakeWatch();
   w2.save('src/X.java'); w2.clock.tick(500);
@@ -314,6 +382,13 @@ function watchSwap() {
   test(w2.children().length === 1, 'r during a child waits for it');
   w2.children()[0].proc.emit('close', 0);
   test(w2.children().length === 2, 'then swaps once');
+  var w3 = fakeWatch();
+  w3.save('src/X.java'); w3.clock.tick(500);
+  w3.children()[0].proc.stdout.emit('data', 'compiling\n/proj/src/x/StringUtil.java:26: error: \';\' expected\n');
+  w3.children()[0].proc.emit('close', 1);
+  var en = files(w3.notices);
+  var et = en.length ? fs_.readFileSync(path_.join(w3.notices, en[0]), 'utf8').split('\n') : [];
+  test(en.length === 1 && et[0] === 'build failed, nothing swapped: src/x/StringUtil.java:26: error: \';\' expected' && et[1] === '' && et[2] === 'error', 'a failed build leaves an error notice: message, no command, kind error');
 }
 
 function watchQuit() {
@@ -365,6 +440,7 @@ function watchRestart() {
   f.children()[0].proc.emit('close', 1);
   test(f.spawned.filter(x => x.file === 'java').length === 1 && f.out.some(l => /restart failed.*press R/.test(l)), 'a failed R build says so and starts no server');
   test(f.exits.length === 0, 'and keeps watching, so R can be pressed again');
+  test(files(f.notices).length === 0, 'a failed R build leaves no notice behind');
 }
 
 function quitDuringRestart() {

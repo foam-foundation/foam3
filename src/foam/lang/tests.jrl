@@ -6,6 +6,7 @@ p({"class":"foam.lang.test.DateTimeUTCTest","id":"DateTimeUTCTest","description"
 p({"class":"foam.lang.test.CodePropertyInitRaceJSTest","id":"CodePropertyInitRaceJSTest","description":"a currency or country set right after clone() survives the async initObject normalize", language: 0})
 p({"class":"foam.lang.test.CurrencyFormatJSTest","id":"CurrencyFormatJSTest","description":"Currency.format minor-units contract and CurrencyView round-trip (#5298)", language: 0})
 p({"class":"foam.lang.test.EnumCompareJSTest","id":"EnumCompareJSTest","description":"values of one enum compare by ordinal, as Java enums do", language: 0})
+p({"class":"foam.lang.test.FunctionArgsJSTest","id":"FunctionArgsJSTest","description":"foam.Function.argsStr and argNames handle arrow, async, and regular functions", language: 0})
 p({"class":"foam.lang.test.JSONEscapeTest","id":"JSONEscapeTest","description":"Test escape function in foam.json.Outputter"})
 p({"class":"foam.lang.test.SlotlessValidationTest","id":"SlotlessValidationTest","description":"getErrors() slotless validation matches reactive errors_ and preserves reactivity", language: 0})
 p({"class":"foam.lang.test.FObjectArrayErrorsTest","id":"FObjectArrayErrorsTest","description":"an FObjectArray errors slot is built once per object and follows element edits", language: 0})

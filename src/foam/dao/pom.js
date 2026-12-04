@@ -205,7 +205,7 @@ foam.POM({
     { name: "test/IDBDAOBlobTest",                                flags: "js&test|java&test" },
     { name: "test/MDAOIndexDedupTest",                            flags: "js&test|java&test" },
     { name: "test/TTLSelectCachingDAOKeyTest",                    flags: "js&test|java&test" },
-    { name: "test/TTLSelectCachingDAORemoveAllTest",              flags: "js&test|java&test" },
+    { name: "test/CachingDAORemoveAllTest",                       flags: "js&test|java&test" },
     { name: "FreezingDAO",                                        flags: "js|java" },
     { name: "history/HistoryDAO",                                 flags: "js|java" },
     { name: "UnreliableDAO",                                      flags: "js|java" },

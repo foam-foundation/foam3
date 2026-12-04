@@ -6,15 +6,16 @@
 
 foam.CLASS({
   package: 'foam.dao.test',
-  name: 'TTLSelectCachingDAORemoveAllTest',
+  name: 'CachingDAORemoveAllTest',
   extends: 'foam.core.test.JSTest',
 
-  documentation: `Awaiting removeAll() on a TTLSelectCachingDAO waits until its
-    source has finished, so a put made right after it cannot reach the source
-    first and be removed.`,
+  documentation: `Awaiting removeAll() on a caching DAO waits until its source
+    has finished, so a put made right after it cannot reach the source first
+    and be removed.`,
 
   requires: [
     'foam.dao.ArrayDAO',
+    'foam.dao.QueryCachingDAO',
     'foam.dao.TTLSelectCachingDAO'
   ],
 
@@ -45,18 +46,24 @@ foam.CLASS({
 
   methods: [
     async function runTest(x) {
+      await this.check(x, this.TTLSelectCachingDAO);
+      await this.check(x, this.QueryCachingDAO);
+    },
+
+    async function check(x, cls) {
       var R      = this.Rec;
       var source = this.SlowRemoveAllDAO.create({ delegate: this.ArrayDAO.create({ of: R }, x) }, x);
-      var dao    = this.TTLSelectCachingDAO.create({ delegate: source }, x);
+      var dao    = cls.create({ delegate: source }, x);
       await dao.put(R.create({ id: 1 }, x));
 
       await dao.removeAll();
-      x.test(source.removed, 'Awaiting removeAll waits for the source to finish');
+      x.test(source.removed, cls.name + ': awaiting removeAll waits for the source to finish');
 
       await dao.put(R.create({ id: 2 }, x));
-      var all = await dao.select();
-      x.test(all.array.length === 1 && all.array[0].id === 2,
-        'A put after removeAll is kept. Ids: ' + all.array.map(r => r.id).join(','));
+      // Let a removeAll that is still running land before reading.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      var ids = ( await source.select() ).array.map(r => r.id).join(',');
+      x.test(ids === '2', cls.name + ': the put after removeAll is kept, ids left: ' + ( ids || 'none' ));
     }
   ]
 });

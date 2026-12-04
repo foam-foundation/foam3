@@ -74,6 +74,11 @@ function kinds() {
     fs_.writeFileSync(path_.join(proj, 'src', 'pom.js'), "foam.POM({ name: 'src', files: [ { name: 'A' } ] });");
     test(kindOf('pom.js', proj) === 'restart', 'a pom.js that declares javaDependencies needs a restart: a new jar is not on the running classpath');
     test(kindOf('src/pom.js', proj) === 'swap', 'a pom.js that only lists files, read from the root, swaps');
+    var jars = new Map();
+    test(kindOf('pom.js', proj, jars) === 'restart', 'the loop remembers that this pom.js declares jars');
+    fs_.writeFileSync(path_.join(proj, 'pom.js'), "foam.POM({ name: 'app' });");
+    test(kindOf('pom.js', proj, jars) === 'restart', 'a save that takes javaDependencies out needs a restart too: the old jar is still on the classpath');
+    test(kindOf('pom.js', proj, jars) === 'swap', 'the next save of that pom.js, with no jars before or after, swaps');
   } finally {
     fs_.rmSync(proj, { recursive: true, force: true });
   }

@@ -13,8 +13,9 @@ foam.CLASS({
     changed file as a <script> tag after clearing its classes from the context
     cache, then either swaps the stylesheet when only css: changed or replaces
     on-screen instances of the rebuilt classes in place. Created by
-    ApplicationController.onClientLoad, which hands itself over as root; the
-    class is built under dev&web, so a foam-bin build never carries it.
+    foam.u2.LiveReload, which ApplicationController.onClientLoad creates with
+    itself as root; the class is built under dev&web, so a foam-bin build
+    never carries it.
 
     Instances are looked for under every Element loaded as a root of its own:
     the ApplicationController, and any Popup or ModalOverlay open beside it.
@@ -58,20 +59,6 @@ foam.CLASS({
       transient: true,
       documentation: 'Promise chain serializing overlapping reload() calls, so two rapid saves run one after another instead of racing.',
       factory: function() { return Promise.resolve(); }
-    },
-    {
-      name: 'outputter',
-      hidden: true,
-      transient: true,
-      documentation: 'Writes a model as text for isUnchanged and isCssOnly, with the settings of foam.json.Compact. Its own, because propertyText reads its buffer.',
-      factory: function() {
-        return foam.json.Outputter.create({
-          pretty: false,
-          strict: false,
-          formatDatesAsNumbers: true,
-          outputDefaultValues: false
-        });
-      }
     }
   ],
 
@@ -93,9 +80,9 @@ foam.CLASS({
          view and the rest. outputFObject_ writes the property by value, where
          output() would write it as a __Property__ reference; properties
          nested inside it stay references. */
-      this.outputter.reset();
-      this.outputter.outputFObject_(p);
-      return this.outputter.buf_;
+      foam.json.Compact.reset();
+      foam.json.Compact.outputFObject_(p);
+      return foam.json.Compact.buf_;
     },
 
     function stripped(cls) {
@@ -111,7 +98,7 @@ foam.CLASS({
       m.axioms_ = (m.axioms_ || []).filter(a => ! foam.u2.CSS.isInstance(a));
       var properties = (m.properties || []).map(p => this.propertyText(p));
       delete m.properties;
-      return this.outputter.stringify(m) + properties.join('');
+      return foam.json.Compact.stringify(m) + properties.join('');
     },
 
     function cssText(cls) {
@@ -368,6 +355,7 @@ foam.CLASS({
       // browser's copy of path itself stays old for the next page reload.
       await this.window.fetch(path, { cache: 'reload' }).catch(() => {});
 
+      var file   = path.split('/').pop();
       var models = this.modelsFor(path);
       if ( ! models.length ) {
         console.info('[reload] ' + path + ': no loaded class came from this file');
@@ -437,7 +425,6 @@ foam.CLASS({
 
         console.info('[reload] ' + path + ': ' + order.length + ' class(es) redefined, ' + cssOnly.length + ' stylesheet(s) swapped, ' + result.rebuilt + ' view(s) rebuilt' + ( same.length ? ', ' + same.length + ' unchanged' : '' ) + ( hints.length ? '. Reload the page: ' + hints.join('; ') : '' ));
 
-        var file = path.split('/').pop();
         if ( hints.length ) {
           this.tell(this.DevNoticeKind.RELOAD, path, file + ': reload the page to see this change. ' + hints.join('; ') + '.');
         } else {
@@ -454,7 +441,7 @@ foam.CLASS({
           else delete foam.__context__.__cache__[id];
         });
         console.error('[reload] ' + path + ' failed, old classes restored: ' + e.message + '. Fix the file and save again, or reload the page.');
-        this.tell(this.DevNoticeKind.ERROR, path, path.split('/').pop() + ' did not load, so the page keeps the version before it: ' + e.message + '. Fix the file and save again.');
+        this.tell(this.DevNoticeKind.ERROR, path, file + ' did not load, so the page keeps the version before it: ' + e.message + '. Fix the file and save again.');
       }
     },
 

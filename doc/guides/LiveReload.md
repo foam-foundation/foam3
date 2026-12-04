@@ -20,7 +20,7 @@ For the basics of how a class is defined and rendered, start with [U3.md](U3.md)
 - `sourceChangeDAO`, an in-memory DAO served to the browser with remote listener support;
 - `sourceWatcher`, the server-side poller that writes into it.
 
-Without `-l` neither exists, and the browser side stays off: `foam.u2.ViewReloader` is built only under the `dev` flag (which only a source run sets) or in a test build (`dev&web|web&test` in `src/foam/u2/pom.js`), so a production `foam-bin` has no such class, and `ApplicationController.onClientLoad` creates it only when the class exists and the client has `sourceChangeDAO`.
+Without `-l` neither exists, and the browser side stays off: `foam.u2.ViewReloader` is built only under the `dev` flag (which only a source run sets) or in a test build (`dev&web|web&test` in `src/foam/u2/pom.js`), so a production `foam-bin` has no such class, and `ApplicationController.onClientLoad` creates it (through `foam.u2.LiveReload`) only when the class exists and the client has `sourceChangeDAO`.
 
 ## What you see
 

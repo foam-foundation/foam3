@@ -51,8 +51,6 @@ foam.CLASS({
 
           Files.setLastModifiedTime(pid, FileTime.fromMillis(System.currentTimeMillis()));
           Path ask = Files.createDirectories(swap.resolve("ask"));
-          Files.writeString(ask.resolve("page-old.answer"), "{}");
-          Files.writeString(ask.resolve("cli-1.answer"), "{}");
           test(refusal(service, allowX).isEmpty(), "with a live loop the ask goes through");
           List<String> files;
           try ( Stream<Path> s = Files.list(ask) ) {
@@ -60,7 +58,6 @@ foam.CLASS({
           }
           test(files.stream().filter(f -> f.startsWith("page-") && f.endsWith(".restart")).count() == 1, "it writes one page-<id>.restart request: " + files);
           test(files.stream().noneMatch(f -> f.endsWith(".tmp")), "renamed whole: no .tmp is left for the loop to skip");
-          test(! files.contains("page-old.answer") && files.contains("cli-1.answer"), "it removes the answers to earlier page asks, which nobody reads, and leaves a command's");
 
           System.clearProperty("foam.devnotice.dir");
           test(refusal(service, allowX).contains("No watch loop runs this server"), "a server the loop did not start (no foam.devnotice.dir) refuses");

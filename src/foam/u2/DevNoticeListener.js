@@ -13,8 +13,8 @@ foam.CLASS({
     is shown one at a time and a new one replaces it; an INFO is a toast. devNoticeDAO keeps the current banner,
     so it is read at start and on every reset (which the DAO sends for events a page may have missed): a page
     that connects late, or reconnects, shows the truth.
-    Created by the ApplicationController before the ViewReloader, which it exports itself to, in dev and test
-    builds only.`,
+    Created by foam.u2.LiveReload before the ViewReloader, which it exports itself to, in dev and test builds
+    only.`,
 
   requires: [
     'foam.core.fs.DevNotice',
@@ -101,8 +101,10 @@ foam.CLASS({
         await new Promise(r => this.window.setTimeout(r, 1000));
         if ( ! this.restarting ) return;
         try {
-          var response = await this.window.fetch(this.window.location.origin + '/service/health', { cache: 'no-store' });
-          if ( down && response.ok ) return this.window.location.reload();
+          var response = await this.window.fetch('service/health', { cache: 'no-store' });
+          // A proxy in front answers 502 while the server is down, where a direct server cuts the connection.
+          if ( ! response.ok ) down = true;
+          else if ( down ) return this.window.location.reload();
         } catch (e) {
           down = true;
         }

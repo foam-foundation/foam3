@@ -41,11 +41,11 @@ foam.CLASS({
         // The loop stops the server as soon as it reads the ask, often before this call's answer is sent, so the
         // page waits for the server from the moment it asks. A refusal answers with its reason; an answer cut
         // off (an HTTPException) is the restart itself.
-        X.devNoticeListener.reloadWhenBack();
+        X.devNoticeListener?.reloadWhenBack();
         try {
           await this.watchLoopService.restart(X);
         } catch (e) {
-          if ( ! this.HTTPException.isInstance(e) ) X.devNoticeListener.refused(e.data?.message || e.message);
+          if ( ! this.HTTPException.isInstance(e) ) X.devNoticeListener?.refused(e.data?.message || e.message);
         }
       }
     },

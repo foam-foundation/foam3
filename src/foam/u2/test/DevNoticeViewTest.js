@@ -142,6 +142,26 @@ foam.CLASS({
           'a refusal stops the wait and says why in a red banner, got: ' + listener.shown?.data.message);
         x.test(listener.shown?.data.kind === this.DevNoticeKind.ERROR, 'and that banner is an error');
         listener.hide();
+
+        // Waiting for the server: a proxy in front answers 502 while it is down, where a direct server cuts the connection.
+        var asks    = [];
+        var reloads = 0;
+        var health  = [ 200, 502, 502, 200 ];
+        var waiter  = this.DevNoticeListener.create({ root: root }, x.createSubContext({ window: {
+          setTimeout: f => setTimeout(f, 0),
+          fetch:      async url => { asks.push(url); return { ok: health.shift() === 200 }; },
+          location:   { reload: () => reloads++ }
+        } }));
+        await waiter.reloadWhenBack();
+        x.test(reloads === 1 && health.length === 0, 'a 502 counts as down: the page reloads at the first 200 after it, not the one before');
+        x.test(asks[0] === 'service/health', 'it asks service/health relative to the page, as the other services are, got ' + asks[0]);
+        waiter.detach();
+
+        var before = restarts;
+        answer = () => Promise.resolve();
+        this.DevNotice.create({ id: 'notice-1-7', command: command, kind: this.DevNoticeKind.RESTART }, x).restart();
+        await settle();
+        x.test(restarts === before + 1, 'Restart server pressed where no listener runs (a DAO browser on devNoticeDAO) still asks the loop');
       }
     }
   ]

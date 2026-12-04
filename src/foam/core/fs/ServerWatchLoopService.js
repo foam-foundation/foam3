@@ -18,7 +18,6 @@ foam.CLASS({
     'foam.core.auth.AuthService',
     'foam.core.auth.AuthorizationException',
     'foam.util.SafetyUtil',
-    'java.nio.file.DirectoryStream',
     'java.nio.file.Files',
     'java.nio.file.Path',
     'java.nio.file.Paths',
@@ -52,10 +51,6 @@ foam.CLASS({
           throw new RuntimeException("The watch loop has stopped: restart it with ./build.sh -T+HotSwap --watch");
 
         Path   ask = Files.createDirectories(swap.resolve("ask"));
-        // The loop answers every ask; no page reads its answer, so the next ask removes the earlier ones.
-        try ( DirectoryStream<Path> answers = Files.newDirectoryStream(ask, "page-*.answer") ) {
-          for ( Path answer : answers ) Files.deleteIfExists(answer);
-        }
         String id  = "page-" + UUID.randomUUID();
         Path   tmp = Files.write(ask.resolve(id + ".restart.tmp"), new byte[0]);
         Files.move(tmp, ask.resolve(id + ".restart"), StandardCopyOption.ATOMIC_MOVE);

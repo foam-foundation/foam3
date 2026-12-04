@@ -56,7 +56,10 @@ foam.CLASS({
           dao.removeAll();
         } else {
           List<String> lines = Files.readAllLines(file);
-          DevNoticeKind kind = lines.size() > 2 ? DevNoticeKind.valueOf(lines.get(2).trim().toUpperCase()) : DevNoticeKind.RESTART;
+          // A loop of another version may write a kind this server does not know: show it as a restart, never drop it.
+          DevNoticeKind kind = DevNoticeKind.RESTART;
+          try { if ( lines.size() > 2 ) kind = DevNoticeKind.valueOf(lines.get(2).trim().toUpperCase()); }
+          catch ( IllegalArgumentException e ) { /* kept as RESTART */ }
           // An INFO is a good build: an error before it is fixed, a restart it follows is still needed.
           if ( kind == DevNoticeKind.INFO ) dao.where(MLang.NEQ(DevNotice.KIND, DevNoticeKind.RESTART)).removeAll();
           else dao.removeAll();

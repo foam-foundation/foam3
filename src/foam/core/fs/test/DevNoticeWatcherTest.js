@@ -68,6 +68,10 @@ foam.CLASS({
             Files.writeString(dir.resolve("clear-7-7"), "");
             test(await(() -> dao.find("notice-7-6") == null, 2000), "an empty clear- file (after a restart) empties the DAO");
             test(dao.find("clear-7-7") == null, "a clear is not a notice itself");
+
+            Files.writeString(dir.resolve("notice-7-8"), "from a newer loop\\n\\nsomething-new\\n");
+            test(await(() -> dao.find("notice-7-8") != null, 2000), "a kind this server does not know is still put, not dropped");
+            test(((DevNotice) dao.find("notice-7-8")).getKind() == DevNoticeKind.RESTART, "and shown as a restart");
           } finally {
             stopWatcher(w, t, 2000);
           }

@@ -26,12 +26,18 @@ const SKIPPED = /(^|\/)(build|node_modules|\.[^/]+)\//;
 // 'swap' for a file a --swap build can carry into the server, 'restart' for one only a restart loads, null for
 // the rest. A view-only .js still swaps: fast Java writes no Java for it, and the line says "nothing to swap".
 // A source pom.js only lists files (new classes load from disk on first use); one under deployment/ lists journals,
-// and one that declares javaDependencies changes the server's classpath.
-function kindOf(file, root = '') {
+// and one that declares javaDependencies changes the server's classpath, as does one whose save takes them out:
+// jars maps each pom.js read to whether it declared them (the loop keeps one; a pom not read yet since the watch
+// started has no earlier text to compare).
+function kindOf(file, root = '', jars = new Map()) {
   const f = file.split(path_.sep).join('/');
   if ( SKIPPED.test(f) ) return null;
   if ( /(^|\/)deployment\/(.*\/)?pom\.js$/.test(f) || f.endsWith('.jrl') ) return 'restart';
-  if ( /(^|\/)pom\.js$/.test(f) && readText(path_.join(root, file)).includes('javaDependencies') ) return 'restart';
+  if ( /(^|\/)pom\.js$/.test(f) ) {
+    const had = jars.get(f);
+    jars.set(f, readText(path_.join(root, file)).includes('javaDependencies'));
+    if ( had || jars.get(f) ) return 'restart';
+  }
   if ( f.endsWith('.js') || f.endsWith('.java') ) return 'swap';
   return null;
 }
@@ -40,9 +46,11 @@ function kindOf(file, root = '') {
 // startChild(env) starts one `./build.sh <flags> --swap` with these extra env settings; the caller calls
 // childDone(code, outputLines) when it ends. The loop never has two children at once.
 // restartServer() stops CORE, builds and starts it again; the caller calls restarted(ok) when it is done.
-// root: the project folder, cut off the front of the paths in an error notice.
+// root: the project folder, where a saved pom.js is read and what is cut off the front of the paths in an error notice.
 function createLoop({ clock, codes, root = '', startChild, restartServer, writeNotice, writeState, log }) {
   let timer = null, running = false, again = false, stopped = false, restartNeeded = false, restartReason = '';
+  // Whether each pom.js saved so far declared javaDependencies (kindOf).
+  const pomJars = new Map();
   // failed: the page shows an error from the last build, so the next good build says so even with nothing to swap.
   let restarting = false, restartAfterChild = false, failed = false;
   // A save that is not .java may change models. The generated Java is current when the last full build that
@@ -94,7 +102,7 @@ function createLoop({ clock, codes, root = '', startChild, restartServer, writeN
   return {
     saved(file) {
       if ( stopped ) return;
-      const kind = kindOf(file, root);
+      const kind = kindOf(file, root, pomJars);
       if ( kind && ! file.endsWith('.java') ) modelEdits++;
       if ( kind === 'restart' ) needRestart('restart needed (pom.js or a journal changed)');
       if ( kind !== 'swap' ) return;

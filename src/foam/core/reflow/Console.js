@@ -1107,10 +1107,9 @@ foam.CLASS({
     },
     {
       name: 'sidebarView',
-      documentation: `A view a command puts in the right sidebar in place of the block and
-        flow properties, such as a checklist beside an agent's chat. It shows in every mode
-        that shows the prompt line, CHAT included, which otherwise hides the sidebar.
-        Empty, the sidebar shows the properties as before.`
+      documentation: `A view a command puts in the right sidebar. It shows in the modes
+        with a prompt line and no block properties, CHAT included, which otherwise hide
+        the sidebar; modes that show the properties keep them. Cleared with the flow.`
     },
     {
       class: 'StringArray',
@@ -1467,6 +1466,8 @@ foam.CLASS({
     },
 
     function clearFlow() {
+      // a replay of the flow's commands sets it again
+      this.clearProperty('sidebarView');
       this.removeAllFlowChildren();
 
       // Remove stale flowScope bindings so a script replay (undo/redo)
@@ -1548,10 +1549,15 @@ foam.CLASS({
       let setupEditMode = () => {
         this.deepSub(this.onFlowChildrenChange, [this.FLOW_CHILDREN, this.VALUE]);
         layout.left.tag(this.FlowableTree, {data: this, selected$: this.selected$, softSelected$: this.softSelected$, isMenuOpen$: layout.isMenuOpen$});
-        layout.right.add(this.dynamic(function(sidebarView) {
-          if ( sidebarView ) this.tag(sidebarView);
-          else this.tag(self.ReflowConfigView, { data$: self.selected$, flowMode$: self.flowMode$ });
-        }));
+        // both stay built, so switching modes keeps the command's view and its state
+        layout.right
+          .start(this.ReflowConfigView, { data$: this.selected$, flowMode$: this.flowMode$ })
+            .show(this.slot(function(showDetail, sidebarView) { return showDetail || ! sidebarView; }))
+          .end()
+          .start()
+            .show(this.slot(function(showDetail, sidebarView) { return ! showDetail && !! sidebarView; }))
+            .add(this.sidebarView$)
+          .end();
       };
 
       if ( this.showPrompts ) {

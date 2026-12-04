@@ -1105,6 +1105,13 @@ foam.CLASS({
       }
     },
     {
+      class: 'String',
+      name: 'promptMode',
+      documentation: `A toolbar a command pins, such as a chat box for one agent. Set, the
+        toolbar shows only that mode's controls, without the mode picker, and the user's
+        own choice for other flows is left as it was.`
+    },
+    {
       class: 'StringArray',
       name: 'history_',
       factory: function() {

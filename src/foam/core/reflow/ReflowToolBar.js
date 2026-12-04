@@ -56,7 +56,8 @@ foam.CLASS({
     {
       class: 'String',
       name: 'promptMode',
-      postSet: function(o, n) { localStorage.promptMode2 = n; },
+      // A mode the Console pins (Console.promptMode) is the flow's, not the user's choice.
+      postSet: function(o, n) { if ( ! this.data?.promptMode ) localStorage.promptMode2 = n; },
       factory: function() {
         return localStorage.promptMode2 || foam.core.reflow.ToolbarControl.TOOLBAR.value;
       },
@@ -89,6 +90,11 @@ foam.CLASS({
       this.updateHasControls();
       this.onDetach(this.showPrompts$.sub(this.updateHasControls));
 
+      // A command may pin the prompt, such as an agent's own chat box: follow it.
+      var pinMode = () => { if ( this.data.promptMode ) this.promptMode = this.data.promptMode; };
+      pinMode();
+      this.onDetach(this.data.promptMode$.sub(pinMode));
+
       this.
         addClass().
         show(this.slot(function(hasControls, childLocked_) {
@@ -110,7 +116,9 @@ foam.CLASS({
         end().
         startContext({ data: this }).
           start().
-            show(this.promptModes$.map(modes => modes && modes.length > 1)).
+            show(this.slot(function(promptModes, pinned) {
+              return promptModes && promptModes.length > 1 && ! pinned;
+            }, this.promptModes$, this.data.promptMode$)).
             add(this.PROMPT_MODE).
           end().
         endContext();

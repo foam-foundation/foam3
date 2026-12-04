@@ -313,27 +313,29 @@ foam.CLASS({
             this.passed = 0;
             this.failed = 0;
             this.output = '';
+            // output is capped at MAX_OUTPUT_CHARS, so failures are kept apart and
+            // written first: a long run of SUCCESS lines must not push them out.
+            var output   = '';
+            var failures = '';
             var log = function() {
-              this.output += Array.from(arguments).join('') + '\n';
-            }.bind(this);
+              output += Array.from(arguments).join('') + '\n';
+            };
             var test = (condition, message) => {
               if ( condition ) {
                 this.passed += 1;
+                if ( ! this.onlyReportFailed ) output += 'SUCCESS: ' + message + '\n';
               } else {
                 this.failed += 1;
-              }
-              if ( ! this.onlyReportFailed || ! condition ) {
-                this.output += ( condition ? 'SUCCESS: ' : 'FAILURE: ' ) +
-                  message + '\n';
+                failures += 'FAILURE: ' + message + '\n';
               }
             };
             var expect = (value, expectedValue, message) => {
               if ( foam.util.equals(value, expectedValue) ) {
                 this.passed += 1;
-                this.output += 'SUCCESS: '+message+'\n';
+                output += 'SUCCESS: '+message+'\n';
               } else {
                 this.failed += 1;
-                this.output += 'FAILURE: '+message+' (expected "'+expectedValue+'", actual result: "'+value+'")\n';
+                failures += 'FAILURE: '+message+' (expected "'+expectedValue+'", actual result: "'+value+'")\n';
               }
             };
 
@@ -347,8 +349,9 @@ foam.CLASS({
               // lines, and without it the test shows as a bare name with no reason.
               // The stack goes on the lines below, so Script.run() does not add it again.
               if ( err ) {
-                this.output += 'FAILURE: ' + ( err.stack || err ) + '\n';
+                failures += 'FAILURE: ' + ( err.stack || err ) + '\n';
               }
+              this.output = failures + output;
               this.testEventDAO.put(this.ScriptEvent.create({
                 scriptType: this.cls_.id,
                 scriptId: this.id,

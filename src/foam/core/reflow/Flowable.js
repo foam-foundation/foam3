@@ -26,6 +26,10 @@ foam.CLASS({
     <<error {
       color: $textDestructive;
     }
+    <<blockHidden {
+      opacity: 0.5;
+      font-style: italic;
+    }
   `,
 
   properties: [
@@ -69,6 +73,7 @@ foam.CLASS({
         let dependent$ = this.softSelected$.map(s => s && s.dependencies.indexOf(this.flowName) != -1);
 
         e.enableClass(this.myClass('error'), this.error$);
+        e.enableClass(this.myClass('blockHidden'), this.shown$.map(s => ! s));
         e.parentNode.enableClass(this.myClass('dependent'), dependent$);
         e.tooltip$ = this.error$;
         e.tag(this.ReadWriteView, { data$: this.flowName$ });

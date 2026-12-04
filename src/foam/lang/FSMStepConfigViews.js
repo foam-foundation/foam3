@@ -914,8 +914,8 @@ foam.CLASS({
           e = e.exception;
         if ( e && this.UserFeedbackAware.isInstance(e) && e.userFeedback ) {
           var feedback = e.userFeedback;
-          errorMessage = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.'+feedback.message, feedback.message, feedback.messageTemplateMap);
-          subMessage = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.'+feedback.subMessage, feedback.subMessage, feedback.messageTemplateMap);
+          errorMessage = feedback.getTranslation(this.translationService);
+          subMessage = feedback.getTranslation(this.translationService, 'subMessage');
           if ( feedback.status != this.UserFeedbackStatus.ERROR )
             logLevel = this.LogLevel.INFO;
         } else {
@@ -1022,8 +1022,8 @@ foam.CLASS({
                 e = e.exception;
               if ( e && this.UserFeedbackAware.isInstance(e) && e.userFeedback ) {
                 var feedback = e.userFeedback;
-                errorMessage = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.'+feedback.message, feedback.message, feedback.messageTemplateMap);
-                subMessage = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.'+feedback.subMessage, feedback.subMessage, feedback.messageTemplateMap);
+                errorMessage = feedback.getTranslation(this.translationService);
+                subMessage = feedback.getTranslation(this.translationService, 'subMessage');
                 if ( feedback.status != this.UserFeedbackStatus.ERROR )
                   logLevel = this.LogLevel.INFO;
               } else {

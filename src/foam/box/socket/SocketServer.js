@@ -42,8 +42,8 @@ foam.CLASS({
     {
       class: 'String',
       name: 'bindAddress',
-      documentation: 'The one address the socket server listens on, for example 127.0.0.1 so only this machine can connect. Empty listens on every address. The system property socket.bindAddress sets the default. This moves the socket server only, which cluster nodes also use to reach each other: a cluster or Docker setup leaves it empty. For a server only this computer can reach, set http.bindAddress and socket.bindAddress together.',
-      javaFactory: `return System.getProperty("socket.bindAddress", "");`
+      documentation: 'The one address the socket server listens on, for example 127.0.0.1 so only this machine can connect. Empty listens on every address. The system property SocketServer.bindAddress sets the default. This moves the socket server only, which cluster nodes also use to reach each other: a cluster or Docker setup leaves it empty. For a server only this computer can reach, set http.bindAddress and SocketServer.bindAddress together.',
+      javaFactory: `return System.getProperty("SocketServer.bindAddress", "");`
     },
     {
       documentation: 'The listening socket, kept so a caller can read its address or close it.',

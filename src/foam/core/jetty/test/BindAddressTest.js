@@ -30,9 +30,9 @@ foam.CLASS({
       name: 'runTest',
       javaCode: `
       String saved = System.getProperty("http.bindAddress");
-      String savedSocket = System.getProperty("socket.bindAddress");
+      String savedSocket = System.getProperty("SocketServer.bindAddress");
       System.clearProperty("http.bindAddress");
-      System.clearProperty("socket.bindAddress");
+      System.clearProperty("SocketServer.bindAddress");
       try {
         test(httpBoundTo(x, "127.0.0.1").isLoopbackAddress(), "HttpServer with bindAddress 127.0.0.1 listens on a loopback address");
         test(httpBoundTo(x, "").isAnyLocalAddress(), "HttpServer with an empty bindAddress listens on every address");
@@ -59,11 +59,11 @@ foam.CLASS({
         System.setProperty("http.bindAddress", "127.0.0.1");
         test("127.0.0.1".equals(new HttpServer().getBindAddress()), "HttpServer reads http.bindAddress");
         test(new SocketServer().getBindAddress().isEmpty(), "SocketServer ignores http.bindAddress");
-        System.setProperty("socket.bindAddress", "127.0.0.1");
-        test("127.0.0.1".equals(new SocketServer().getBindAddress()), "SocketServer reads socket.bindAddress");
+        System.setProperty("SocketServer.bindAddress", "127.0.0.1");
+        test("127.0.0.1".equals(new SocketServer().getBindAddress()), "SocketServer reads SocketServer.bindAddress");
       } finally {
         restore("http.bindAddress", saved);
-        restore("socket.bindAddress", savedSocket);
+        restore("SocketServer.bindAddress", savedSocket);
       }
       `
     },

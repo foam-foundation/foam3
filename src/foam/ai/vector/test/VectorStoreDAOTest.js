@@ -155,7 +155,7 @@ foam.CLASS({
             long expected = Math.max(0, Math.min(limit, b.size() - skip));
             if ( got.size() != expected ) return false;
             for ( int i = 0 ; i < got.size() ; i++ ) {
-              float score = got.get(i).getScore();
+              float score = got.get(i).getSearchScore();
               if ( Math.abs(score - cos(q, got.get(i))) > 1e-4 ) return false;              // score is the row's true cosine
               if ( Math.abs(score - cos(q, b.get((int) skip + i))) > 1e-4 ) return false;   // and sits at the right rank
             }
@@ -196,7 +196,7 @@ foam.CLASS({
         // FloatArray's factory makes an unset vector read as an empty array, never null.
         test(r7.getVector().length == 0, "the stored row keeps only the int8 form, not the floats");
         got = fx.search(dao, r7.floats(), "m", null, 0, 1);
-        test(got.size() == 1 && "r7".equals(got.get(0).getId()) && got.get(0).getScore() > 0.999f, "a stored vector finds itself first");
+        test(got.size() == 1 && "r7".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.999f, "a stored vector finds itself first");
 
         // ── filter before scoring ─────────────────────────────────────────────
         Predicate kindX = EQ(VectorEmbedding.KIND, "x");
@@ -231,10 +231,10 @@ foam.CLASS({
         scales.put(fx.emb("huge", "m", "y", huge));
         scales.put(fx.emb("small", "m", "y", small));
         got = fx.search(scales, huge, "m", null, 0, 1);
-        test(got.size() == 1 && "huge".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "huge".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "a vector of very large components is indexed by its direction");
         got = fx.search(scales, small, "m", null, 0, 1);
-        test(got.size() == 1 && "small".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "small".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "and so is one of very small components, instead of being rejected as all zeros");
 
         // ── models and dimensions never mix ───────────────────────────────────
@@ -295,7 +295,7 @@ foam.CLASS({
         MDAO legacyRows = new MDAO(VectorEmbedding.getOwnClassInfo());
         legacyRows.put(legacy);
         got = fx.search(new VectorStoreDAO.Builder(x).setDelegate(legacyRows).build(), new float[] { 0.6f, 0.8f }, "m", null, 0, 1);
-        test(got.size() == 1 && "old".equals(got.get(0).getId()) && got.get(0).getScore() > 0.999f,
+        test(got.size() == 1 && "old".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.999f,
           "an old journal row holding floats loads and is searchable");
 
         String json = new Outputter(x).setPropertyPredicate(new StoragePropertyPredicate()).stringify(r7);
@@ -411,7 +411,7 @@ foam.CLASS({
         got = fx.search(upd, fresh, "m", null, 0, 1);
         test(! oldData.equals(storedU3.getVectorData()) && storedU3.getVector().length == 0,
           "a found row given a new float vector is re-packed; the old bytes are not kept");
-        test(got.size() == 1 && "u3".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "u3".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "after the update, a search for the new vector finds the row");
 
         // ── a query that cannot be scored ─────────────────────────────────────
@@ -422,7 +422,7 @@ foam.CLASS({
         test(nanQRejected, "a query holding NaN is rejected instead of ranking rows by NaN");
         got = fx.search(upd, new float[16], "m", null, 0, 3);
         boolean allZero = got.size() == 3;
-        for ( VectorEmbedding e : got ) allZero = allZero && e.getScore() == 0f;
+        for ( VectorEmbedding e : got ) allZero = allZero && e.getSearchScore() == 0f;
         test(allZero, "an all-zero query returns k rows that all score 0");
 
         // ── a row journaled as floats by an earlier version, re-put, then replayed ──
@@ -447,7 +447,7 @@ foam.CLASS({
         test(replayedRow != null && replayedRow.getVector().length == 0 && ! SafetyUtil.isEmpty(replayedRow.getVectorData()),
           "after a restart the re-put row holds only its packed vector; the old floats are gone");
         got = fx.search(new VectorStoreDAO.Builder(x).setDelegate(replayedJ).build(), newV, "m", null, 0, 1);
-        test(got.size() == 1 && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && got.get(0).getSearchScore() > 0.99f,
           "after a restart the row ranks by its new vector");
 
         // ── a large store (25,000 rows) ───────────────────────────────────────
@@ -476,7 +476,7 @@ foam.CLASS({
           test(fx.matchesBrute(got, fx.rows(fmt), qf, "m", null, 0, 10), f + ": top 10 equals an exact scan of the stored vectors");
           double tol = qz instanceof Int8Quantizer ? 0.02 : ( qz instanceof Fp16Quantizer ? 0.002 : 1e-5 );
           boolean trueCosine = got.size() == 10;
-          for ( VectorEmbedding h : got ) trueCosine = trueCosine && Math.abs(h.getScore() - fx.cosine(qf, original.get(h.getId()))) < tol;
+          for ( VectorEmbedding h : got ) trueCosine = trueCosine && Math.abs(h.getSearchScore() - fx.cosine(qf, original.get(h.getId()))) < tol;
           test(trueCosine, f + ": every score is the cosine of the original, unnormalised vector");
         }
 
@@ -494,7 +494,7 @@ foam.CLASS({
         boolean stillFound = true;
         for ( int i = 0 ; i < 50 ; i += 7 ) {
           List<VectorEmbedding> top = fx.search(asInt8, sharedVectors.get("s" + i), "m", null, 0, 1);
-          stillFound = stillFound && top.size() == 1 && ("s" + i).equals(top.get(0).getId()) && top.get(0).getScore() > 0.99f;
+          stillFound = stillFound && top.size() == 1 && ("s" + i).equals(top.get(0).getId()) && top.get(0).getSearchScore() > 0.99f;
         }
         test(stillFound, "after switching the configured format from fp16 to int8, fp16 rows are still found at the right rank");
 
@@ -518,7 +518,7 @@ foam.CLASS({
         withCustom.put(fx.emb("c1", "m", "y", cv));
         got = fx.search(withCustom, cv, "m", null, 0, 1);
         test("test-f32".equals(((VectorEmbedding) customRows.find("c1")).getVectorFormat())
-          && got.size() == 1 && "c1".equals(got.get(0).getId()) && got.get(0).getScore() > 0.9999f,
+          && got.size() == 1 && "c1".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.9999f,
           "a custom quantizer set on the store stores and searches its own format");
         boolean unknownThrows = false;
         try { ((VectorEmbedding) customRows.find("c1")).floats(); } catch (IllegalArgumentException e) { unknownThrows = true; }
@@ -558,7 +558,7 @@ foam.CLASS({
           "a store with no quantizer journals float32 and drops the floats");
         test(fx.cosine(dv, d1Row.floats()) > 0.999999, "float32 keeps the direction to float precision: " + fx.cosine(dv, d1Row.floats()));
         got = fx.search(byDefault, dv, "m", null, 0, 1);
-        test(got.size() == 1 && Math.abs(got.get(0).getScore() - 1f) < 1e-5f, "and a search scores it as the true cosine, 1 against itself");
+        test(got.size() == 1 && Math.abs(got.get(0).getSearchScore() - 1f) < 1e-5f, "and a search scores it as the true cosine, 1 against itself");
 
         // Rows an app journaled as int8 stay readable when the app is later opened with the default.
         MDAO sharedFormats = new MDAO(VectorEmbedding.getOwnClassInfo());
@@ -567,7 +567,7 @@ foam.CLASS({
         wroteInt8.put(fx.emb("i8", "m", "y", i8v));
         VectorStoreDAO opensAsDefault = new VectorStoreDAO.Builder(x).setDelegate(sharedFormats).build();
         got = fx.search(opensAsDefault, i8v, "m", null, 0, 1);
-        test(got.size() == 1 && "i8".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "i8".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "int8 rows are found by a store whose default is float32");
         opensAsDefault.put(((VectorEmbedding) sharedFormats.find("i8")).fclone());
         test("f32".equals(((VectorEmbedding) sharedFormats.find("i8")).getVectorFormat()),
@@ -729,12 +729,12 @@ foam.CLASS({
         expect((long) bi.size(), 64L, "one row is gone");
         float[] movedV = ((VectorEmbedding) blk.find("bk64")).floats();
         got = fx.search(blk, movedV, "m", null, 0, 1);
-        test(got.size() == 1 && "bk64".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "bk64".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "a row moved between blocks by a remove is still found at its new place");
         float[] freshV = fx.rand(16);
         blk.put(fx.emb("bk64", "m", "y", freshV));
         got = fx.search(blk, freshV, "m", null, 0, 1);
-        test(got.size() == 1 && "bk64".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f,
+        test(got.size() == 1 && "bk64".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f,
           "the moved row can be updated in place");
         blk.remove(blk.find("bk64"));
         test(blk.find("bk64") == null && fx.search(blk, freshV, "m", null, 0, 100).size() == 63,
@@ -787,7 +787,7 @@ foam.CLASS({
         boolean fuzzOk = true;
         for ( Map.Entry<String, float[]> e : expected.entrySet() ) {
           List<VectorEmbedding> top = fx.search(fuzz, e.getValue(), "m", null, 0, 1);
-          fuzzOk = fuzzOk && top.size() == 1 && e.getKey().equals(top.get(0).getId()) && top.get(0).getScore() > 0.99f;
+          fuzzOk = fuzzOk && top.size() == 1 && e.getKey().equals(top.get(0).getId()) && top.get(0).getSearchScore() > 0.99f;
         }
         test(fuzzOk, "every live id still ranks first for its own vector");
         for ( String id : expected.keySet() ) fuzz.remove(fuzz.find(id));
@@ -853,7 +853,7 @@ foam.CLASS({
         for ( VectorIndex.Hit h : part.getIndex().search(pq, "m", null, null, 1000) ) everyId.add(h.row.getId());
         expect((long) everyId.size(), 90L, "and no partition holds a row twice: all 90 rows are found once");
         got = fx.search(part, p0v, "m", EQ(VectorEmbedding.KIND, "c"), 0, 1);
-        test(got.size() == 1 && "p0".equals(got.get(0).getId()) && got.get(0).getScore() > 0.99f, "and ranks first in its new one");
+        test(got.size() == 1 && "p0".equals(got.get(0).getId()) && got.get(0).getSearchScore() > 0.99f, "and ranks first in its new one");
 
         // Two models in one partition stay apart.
         part.put(fx.emb("m2a", "m2", "a", fx.rand(16)));

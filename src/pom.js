@@ -29,6 +29,7 @@ foam.POM({
     { name: 'foam-bootstrap-3-pom'},
 
     { name: "foam/mlang/pom" },
+    { name: "foam/dao/search/pom" },
     { name: "foam/ai/vector/pom" },
     { name: "foam/ai/llm/pom" },
     { name: "foam/ai/dataset/pom", flags: "ml" },

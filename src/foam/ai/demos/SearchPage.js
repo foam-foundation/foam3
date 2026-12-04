@@ -244,7 +244,7 @@ foam.CLASS({
               var r       = results[i];
               var preview = r.text ? r.text.slice(0, 200) + (r.text.length > 200 ? '…' : '') : '';
               table.start('tr')
-                .start('td').add((r.score * 100).toFixed(1) + '%').end()
+                .start('td').add((r.searchScore * 100).toFixed(1) + '%').end()
                 .start('td').add(r.sourceId).end()
                 .start('td').add(preview).end()
               .end();

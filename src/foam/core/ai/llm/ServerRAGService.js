@@ -169,7 +169,7 @@ Answer in the language named on the Answer in line, even when the documents or t
         for ( Object o : chunks ) {
           VectorEmbedding c = (VectorEmbedding) o;
           // nearest first, so the first chunk under minScore ends the useful ones
-          if ( c.getScore() < getMinScore() ) break;
+          if ( c.getSearchScore() < getMinScore() ) break;
           if ( docs.length() > 0 && docs.length() + c.getText().length() > getContextChars() ) break;
           String key = c.getDaoKey() + ":" + c.getSourceId();
           if ( ! given.containsKey(key) ) {

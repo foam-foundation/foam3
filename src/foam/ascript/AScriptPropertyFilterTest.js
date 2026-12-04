@@ -102,6 +102,16 @@ foam.CLASS({
         'A two-step path still reads the nested object' );
       x.test( this.lookup('outer.inner.code', this.Subject.create()) === null,
         'A path through an unset step is null, got ' + this.lookup('outer.inner.code', this.Subject.create()) );
+
+      var counted = this.Subject.create({ outer: this.Outer.create({ inner: this.Item.create({ code: '07', qty: 5 }) }) });
+      x.test( this.lookup('IF(outer.inner.code = "07", "yes", "no")', counted) === 'yes',
+        'A path compares to a quoted text, got ' + this.lookup('IF(outer.inner.code = "07", "yes", "no")', counted) );
+      x.test( this.lookup('IF(outer.inner.code = "07" and outer.inner.qty >= 5, 1, 2)', counted) === 1,
+        'A path compares to a number, joined by and' );
+      x.test( this.lookup('IF(outer.inner.code != "07", 1, 2)', counted) === 2,
+        'A path compares with != too' );
+      x.test( this.lookup('IF(outer.inner.code = "07", 1, 2)', this.Subject.create()) === 2,
+        'A path through an unset step does not equal the value' );
     },
 
     function lookupTests(x) {

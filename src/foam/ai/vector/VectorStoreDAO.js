@@ -251,7 +251,7 @@ foam.CLASS({
             FObject row = checked.get(id);
             if ( row == null ) continue;
             VectorEmbedding scored = (VectorEmbedding) row.fclone();
-            scored.setScore(hit.score);
+            scored.setSearchScore(hit.score);
             visible.add(scored);
             if ( visible.size() == want ) break;
           }

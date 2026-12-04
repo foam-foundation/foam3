@@ -1043,3 +1043,4 @@ p({ class: "foam.i18n.Locale", locale: "fr", source: "foam.log.LogLevel.DEBUG.la
 p({ class: "foam.i18n.Locale", locale: "fr", source: "foam.log.LogLevel.INFO.label", target: "Info" })
 p({ class: "foam.i18n.Locale", locale: "fr", source: "foam.log.LogLevel.WARN.label", target: "Avertissement" })
 p({ class: "foam.i18n.Locale", locale: "fr", source: "foam.log.LogLevel.ERROR.label", target: "Erreur" })
+p({l:"fr",s:"foam.u2.view.JSONTextView.INVALID_JSON",t:"JSON non valide."})

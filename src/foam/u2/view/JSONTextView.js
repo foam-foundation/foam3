@@ -76,7 +76,8 @@ foam.CLASS({
       // The parser reads the unquoted keys Pretty.stringify writes, but only an object; a string,
       // number or array falls through to JSON.parse. Undefined means the text does not parse.
       var obj = this.Parser.create({ strict: false }).parseString(text, this.__context__);
-      if ( obj !== null ) return obj;
+      // A class that is not found, such as a misspelt one, parses to a plain object that keeps its class key.
+      if ( obj !== null ) return foam.lang.FObject.isInstance(obj) || ! obj.class ? obj : undefined;
       try {
         var value = JSON.parse(text);
         return value !== null && typeof value === 'object' ?

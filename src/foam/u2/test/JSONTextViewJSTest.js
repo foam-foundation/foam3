@@ -10,12 +10,14 @@ foam.CLASS({
   extends: 'foam.core.test.JSTest',
 
   documentation: `JSONTextView turns the text typed into it back into its value: FOAM's own JSON,
-    keys quoted or not, as an object, and a plain JSON value as itself. Text that does not parse
-    shows an error and keeps the value. A field changed by another view shows in the text.`,
+    keys quoted or not, as an object, and a plain JSON value as itself. Text that does not parse,
+    or names a class that is not found, shows an error and keeps the value. A field changed by
+    another view shows in the text.`,
 
   requires: [
     'foam.core.menu.LinkMenu',
     'foam.core.menu.Menu',
+    'foam.mlang.predicate.True',
     'foam.u2.view.JSONTextView'
   ],
 
@@ -39,6 +41,13 @@ foam.CLASS({
 
       view.data_ = '{class: "foam.core.menu.LinkMenu", link: "#d"}';
       x.test(menu.handler.link === '#d' && view.error === '', 'the next good text clears the error');
+
+      var predView = this.JSONTextView.create({ data$: menu.readPredicate$ }, x);
+      predView.data_ = '{class: "foam.mlang.predicate.True"}';
+      var pred = menu.readPredicate;
+      predView.data_ = '{class: "foam.mlang.predicate.Tru"}';
+      x.test(this.True.isInstance(pred) && menu.readPredicate === pred && predView.error === predView.INVALID_JSON,
+        'a misspelt class keeps the predicate and shows "' + predView.INVALID_JSON + '"; got ' + foam.json.stringify(menu.readPredicate) + ', error "' + predView.error + '"');
 
       view.write(x.document.body);
       menu.handler.link = '#e';

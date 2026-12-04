@@ -56,6 +56,13 @@ foam.CLASS({
         fScriptExpr.setProp(getProp());
         fScriptExpr.authorize(x, of);
       `
+    },
+    {
+      name: 'toString',
+      code: function () {
+        return this.query;
+      },
+      javaCode: 'return getQuery();'
     }
   ]
 });

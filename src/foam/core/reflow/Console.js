@@ -831,6 +831,24 @@ foam.ENUM({
       showsHelpKey: false,
       forceNavHide: true,
       getToggleTarget: function() { return foam.core.reflow.FlowMode.LIMIT_EDIT; }
+    },
+    {
+      // a page built on a flow, such as an agent's chat: the prompt line without the editor
+      name: 'CHAT_ONLY',
+      label: 'Chat Only',
+      showsPrompts: true,
+      showTree: false,
+      showDetail: false,
+      showsHeader: false,
+      autoscrollEnabled: true,
+      autosaveEnabled: false,
+      allowsEscapeToggle: false,
+      showsFullscreenButton: false,
+      fullscreenIcon: 'minimize',
+      isLimitedEditMode: false,
+      checksAutosave: false,
+      showsHelpKey: false,
+      getToggleTarget: function() { return null; }
     }
   ]
 });

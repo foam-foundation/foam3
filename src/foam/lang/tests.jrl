@@ -11,3 +11,4 @@ p({"class":"foam.lang.test.FObjectArrayErrorsTest","id":"FObjectArrayErrorsTest"
 p({"class":"foam.lang.test.DatePropertyBench","id":"DatePropertyBench","description":"Per-operation heap/CPU benchmark for date-typed properties","enabled":false})
 p({"class":"foam.lang.test.DatePropertyOpsTest","id":"DatePropertyOpsTest","description":"Date property behaviour across GROUP_BY, range, ordering, clone, JSON and the unset path"})
 p({"class":"foam.lang.test.ClassInfoImplConcurrencyTest","id":"ClassInfoImplConcurrencyTest","description":"ClassInfoImpl by-name table keeps its own axioms under concurrent first lookups"})
+p({"class":"foam.lang.test.MapPropertyCompareTest","id":"MapPropertyCompareTest","description":"numbers in a Map property compare by value, so Integer 120 equals Long 120 read back from JSON"})

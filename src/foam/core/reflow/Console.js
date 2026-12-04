@@ -933,6 +933,7 @@ foam.CLASS({
     'scrollToBottom',
     'selected',
     'selectFromTree',
+    'sidebarView',
     'softSelected',
     'showPrompts',
     'titlePrefix',
@@ -1103,6 +1104,13 @@ foam.CLASS({
       expression: function(flowMode) {
         return flowMode.showDetail;
       }
+    },
+    {
+      name: 'sidebarView',
+      documentation: `A view a command puts in the right sidebar in place of the block and
+        flow properties, such as a checklist beside an agent's chat. It shows in every mode
+        that shows the prompt line, CHAT included, which otherwise hides the sidebar.
+        Empty, the sidebar shows the properties as before.`
     },
     {
       class: 'StringArray',
@@ -1531,14 +1539,19 @@ foam.CLASS({
       }));
 
       layout.showLeft$   = this.showTree$;
-      layout.showRight$  = this.showDetail$;
+      layout.showRight$  = this.slot(function(showDetail, showPrompts, sidebarView) {
+        return showDetail || !! ( showPrompts && sidebarView );
+      });
       layout.showHeader$ = this.flowMode$.map(m => m.showsHeader);
       layout.middle.call(this.renderSelf, [this]);
 
       let setupEditMode = () => {
         this.deepSub(this.onFlowChildrenChange, [this.FLOW_CHILDREN, this.VALUE]);
         layout.left.tag(this.FlowableTree, {data: this, selected$: this.selected$, softSelected$: this.softSelected$, isMenuOpen$: layout.isMenuOpen$});
-        layout.right.tag(this.ReflowConfigView, { data$: this.selected$, flowMode$: this.flowMode$});
+        layout.right.add(this.dynamic(function(sidebarView) {
+          if ( sidebarView ) this.tag(sidebarView);
+          else this.tag(self.ReflowConfigView, { data$: self.selected$, flowMode$: self.flowMode$ });
+        }));
       };
 
       if ( this.showPrompts ) {

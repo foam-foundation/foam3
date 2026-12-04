@@ -112,6 +112,8 @@ foam.CLASS({
         'A path compares with != too' );
       x.test( this.lookup('IF(outer.inner.code = "07", 1, 2)', this.Subject.create()) === 2,
         'A path through an unset step does not equal the value' );
+      x.test( this.lookup('IF(outer.inner.code != "07", 1, 2)', this.Subject.create()) === 1,
+        'A path through an unset step is not equal to the value' );
     },
 
     function lookupTests(x) {

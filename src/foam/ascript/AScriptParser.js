@@ -272,14 +272,12 @@ foam.CLASS({
           // `status = ACTIVE` and `amount > 100` still take the inherited path.
           fieldCompare: seq(sym('field'), compareOp, sym('field')),
 
-          // A path compared to a value: outer.inner.code = "07". The inherited
-          // rules only read a property of the class itself, so a path needs its
-          // own rule; its steps have no type, so the value is a quoted text or a
-          // number as written.
+          // A path's steps have no type, so the value is taken as written: compare
+          // a text field to a quoted text, since Java cannot compare text to a number.
           pathCompare: seq(
             seq(seq1(1, sym('ws'), sym('fieldname')), sym('subField')),
             compareOp,
-            alt(lead(sym('quoted string')), sym('floatValue'), sym('number')))
+            alt(lead(sym('quoted string')), sym('floatValue')))
         };
       }
     }

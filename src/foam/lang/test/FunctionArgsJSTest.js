@@ -17,6 +17,10 @@ foam.CLASS({
     {
       name: 'runTest',
       code: function(x) {
+        // The build passes this file through uglify, which drops a live function's comments
+        // and the spaces between its arguments; a string source is left as written.
+        var strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*,\s*/g, ',').trim();
+
         function check(label, fn, expectedArgsStr, expectedArgNames) {
           var actualStr;
           try {
@@ -26,11 +30,10 @@ foam.CLASS({
             return;
           }
           if ( expectedArgsStr !== null ) {
-            // The build passes this file through uglify, which drops the spaces and
-            // comments of a live function's source; a string source is left as written.
-            var strip = s => typeof fn === 'string' ? s : s.replace(/\/\*.*?\*\/|\s/g, '');
             x.test(
-              strip(actualStr) === strip(expectedArgsStr),
+              typeof fn === 'string' ?
+                actualStr === expectedArgsStr :
+                strip(actualStr) === strip(expectedArgsStr),
               label + ' argsStr: expected ' + JSON.stringify(expectedArgsStr) +
                 ', got ' + JSON.stringify(actualStr));
           }
@@ -119,6 +122,7 @@ foam.CLASS({
         check('nested arrow', (a, b) => c => a + b + c, 'a, b', ['a', 'b']);
         check('rest-param arrow', (...rest) => rest, '...rest', ['...rest']);
         check('block-comment arrow', (/* int */ a, b) => a + b, '/* int */ a, b', ['a', 'b']);
+        check('block-comment arrow (string)', '(/* int */ a, b) => a + b', '/* int */ a, b', ['a', 'b']);
         check('sync arrow with param named async', async => async, 'async', ['async']);
         check('arrow with $ path arg', (foo$bar, baz) => foo$bar + baz, 'foo$bar, baz', ['foo$bar', 'baz']);
 
@@ -178,6 +182,11 @@ foam.CLASS({
         check(
           'block comments in regular function args',
           function(/* int */ a, /* String */ b) { return a + b; },
+          '/* int */ a, /* String */ b',
+          ['a', 'b']);
+        check(
+          'block comments in regular function args (string)',
+          'function(/* int */ a, /* String */ b) { return a + b; }',
           '/* int */ a, /* String */ b',
           ['a', 'b']);
         check(

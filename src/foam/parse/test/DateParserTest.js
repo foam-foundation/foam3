@@ -1863,8 +1863,7 @@ foam.CLASS({
           format: 'ddmmyyyy',
           expected: {
             dateOnly: { year: 2025, month: 0, day: 18 },  // parseString ignores time
-            // 04:15:30 UTC read in the browser's own timezone
-            local: (d => ({ year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }))(new Date(Date.UTC(2025, 0, 18, 4, 15, 30))),
+            local: this.localFields_(new Date(Date.UTC(2025, 0, 18, 4, 15, 30))),
             utc: { year: 2025, month: 0, day: 18, hour: 4, minute: 15, second: 30 }  // UTC time
           }
         },
@@ -2071,6 +2070,11 @@ foam.CLASS({
      * Returns array of 3 results: [dateResult, dateTimeResult, dateTimeUTCResult]
      * Each result is { pass: boolean, message: string, method: string }
      */
+    /** The date and time fields of an instant, read in the browser's own timezone. */
+    function localFields_(d) {
+      return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() };
+    },
+
     function testAllParseMethods(parser, dateStr, expected, opt_name) {
       let results = [];
 
@@ -2540,17 +2544,17 @@ foam.CLASS({
 
       // Test parseString (returns Date at noon UTC for date-only, or with time for datetime)
       let parseStringCases = [
-        { input: 'Tue Apr 01 05:17:59 GMT 2025', year: 2025, month: 3, day: 1 }
+        { input: 'Tue Apr 01 05:17:59 GMT 2025', year: 2025, month: 3, day: 1, utc: Date.UTC(2025, 3, 1, 5, 17, 59) }
       ];
 
       parseStringCases.forEach((testCase, i) => {
         try {
           let result = parser.parseString(testCase.input);
-          // parseString with time should keep time in local time
+          let expected = this.localFields_(new Date(testCase.utc));
           let pass = result &&
-                     result.getFullYear() === testCase.year &&
-                     result.getMonth() === testCase.month &&
-                     result.getDate() === testCase.day;
+                     result.getFullYear() === expected.year &&
+                     result.getMonth() === expected.month &&
+                     result.getDate() === expected.day;
           x.test(pass, `UnixDate-parseString Test${i + 1}: ${testCase.input}`);
         } catch (e) {
           x.test(false, `UnixDate-parseString Test${i + 1}: ${testCase.input} - ${e.message}`);

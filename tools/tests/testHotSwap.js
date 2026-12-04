@@ -510,7 +510,7 @@ function smoke() {
   var dir = fs_.mkdtempSync(path_.join(os_.tmpdir(), 'hotswap-'));
   var classes = path_.join(dir, 'classes');
   var javac = path_.join(jbr, 'bin', 'javac');
-  // Main has no static initializer of its own; its base class has one, as foam.util.StringUtil has for a ptv3 subclass.
+  // Main has no static initializer of its own; its base class has one, as an app's subclass of foam.util.StringUtil has.
   var src = v => 'class Base { static String b = new String("b"); }\n' +
     'public class Main extends Base { static int value() { return ' + v + '; }\n' +
     'public static void main(String[] a) throws Exception { while ( true ) { System.out.println("value=" + value()); Thread.sleep(200); } } }\n';

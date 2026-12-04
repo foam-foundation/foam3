@@ -125,7 +125,7 @@ Only the stat row has a repeatable producer: `SourceWatcherBenchmark` times one 
 
 `./build.sh -T+HotSwap --watch` runs live reload and Java hot swap together: each save reaches open pages as above, and a `--swap` build swaps the changed Java into the running server ([Tools.md](Tools.md), "Edit a running server"). `-l` alone reloads the browser only: after a model edit the browser has the new class and the server the old one, until a restart.
 
-Measured on a ptv3 server on the JetBrains Runtime 25, each change saved and checked in Chrome:
+Measured on an app's source run on the JetBrains Runtime 25, each change saved and checked in Chrome:
 
 | Saved change | Page | Server (watch terminal) |
 |---|---|---|
@@ -152,13 +152,14 @@ The loop's notices reach the page through `devNoticeDAO` (`foam.core.fs.DevNotic
 
 A restart-needed banner also shows the command to copy, for a terminal or an agent. A banner stays until another one replaces it or it is closed; a closed one stays closed when the page reconnects. A good build removes an error but leaves a restart-needed banner, since the restart is still due. A restart removes them all. The DAO keeps the current banner, so a page opened later, or one that reconnects, reads it.
 
-**Restart server** is offered only to a user who holds the `watchloop.restart` permission, which only admins hold (`availablePermissions` on `DevNotice.restart`). It calls `watchLoopService.restart()`, which checks the same permission, refuses when no live watch loop runs this server, and asks the loop the way `hotRestart` does, with a request file in `build/swap/ask/`. The page then waits until `/service/health` has stopped answering and answers 200 again, and reloads: a page reload is what gives a `pom.js` or journal change fresh client state. A server not back within three minutes failed to restart; the page stays and says so in a red banner, and the watch terminal says why.
+**Restart server** is offered only to a user who holds the `watchloop.restart` permission, which only admins hold (`availablePermissions` on `DevNotice.restart`). It calls `watchLoopService.restart()`, which checks the same permission, refuses when no live watch loop runs this server, and asks the loop the way `hotRestart` does, with a request file in `build/swap/ask/`. The loop stops the server as soon as it reads the file, often before the call's answer is sent, so the page starts waiting as it asks: until `/service/health` has stopped answering and answers 200 again, then it reloads. A refusal answers with its reason, shown in a red banner. The reload is what gives a `pom.js` or journal change fresh client state. A server not back within three minutes failed to restart; the page stays and says so in a red banner, and the watch terminal says why.
 
 Known limits:
 
-- An app that keeps sessions in memory signs every tab out on a restart; ptv3 does. Sign in again.
-- `/service/health` answers 200 as soon as the instance is UP, and the default `Health` is UP from the start. An app whose services finish starting later should report MAINT until they do ([Health.md](../../src/foam/core/app/Health.md)); otherwise the page can reload too early and come up blank. Reload it again. In ptv3, a tab signed out by the restart can also stay blank on a deep link such as `#programView`; open the site's root to sign in.
-- Every `.js` save runs a full swap build, 17 to 38 s on ptv3, even when only a view changed. The page is already updated by then.
+- An app that keeps sessions in memory signs every tab out on a restart; sign in again. foam3's own sessions are journaled, so its tabs stay signed in.
+- A tab that signs in without a page load gets no live reload or notices until its next page load.
+- `/service/health` answers 200 as soon as the instance is UP, and the default `Health` is UP from the start. An app whose services finish starting later should report MAINT until they do ([Health.md](../../src/foam/core/app/Health.md)); otherwise the page can reload too early and come up blank. Reload it again.
+- Every `.js` save runs a full swap build, 17 to 38 s on a large app, even when only a view changed. The page is already updated by then.
 
 ## Tune the watcher
 

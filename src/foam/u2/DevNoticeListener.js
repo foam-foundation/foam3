@@ -32,7 +32,8 @@ foam.CLASS({
   exports: [ 'as devNoticeListener' ],
 
   messages: [
-    { name: 'NOT_BACK', message: 'The server did not come back within three minutes: see the watch terminal for why.' }
+    { name: 'NOT_BACK', message: 'The server did not come back within three minutes: see the watch terminal for why.' },
+    { name: 'REFUSED',  message: 'The server did not restart: ' }
   ],
 
   properties: [
@@ -98,6 +99,7 @@ foam.CLASS({
       var down = false;
       for ( var waited = 0 ; waited < 180000 ; waited += 1000 ) {
         await new Promise(r => this.window.setTimeout(r, 1000));
+        if ( ! this.restarting ) return;
         try {
           var response = await this.window.fetch(this.window.location.origin + '/service/health', { cache: 'no-store' });
           if ( down && response.ok ) return this.window.location.reload();
@@ -107,6 +109,12 @@ foam.CLASS({
       }
       this.restarting = false;
       this.show(this.DevNotice.create({ id: 'restart-not-back', message: this.NOT_BACK, kind: this.DevNoticeKind.ERROR }));
+    },
+
+    function refused(reason) {
+      /* The restart was refused (no permission, no live watch loop): stop waiting and say why. */
+      this.restarting = false;
+      this.show(this.DevNotice.create({ id: 'restart-refused', message: this.REFUSED + reason, kind: this.DevNoticeKind.ERROR }));
     }
   ],
 

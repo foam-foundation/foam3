@@ -27,12 +27,13 @@ foam.CLASS({
       code: async function(x) {
         var toasts   = [];
         var restarts = 0;
+        var answer   = () => Promise.resolve();
         var asked    = [];
         x = x.createSubContext({
           auth:             { check: async (_, p) => { asked.push(p); return true; } },
           devNoticeDAO:     foam.dao.MDAO.create({ of: 'foam.core.fs.DevNotice' }, x),
           notify:           m => toasts.push(m),
-          watchLoopService: { restart: async () => restarts++ }
+          watchLoopService: { restart: () => { restarts++; return answer(); } }
         });
         var root    = foam.u2.Element.create(null, x);
         root.write();
@@ -119,6 +120,28 @@ foam.CLASS({
         x.test(banners().length === 0 && ! listener.shown, 'dismiss (the close button) removes the banner and the listener knows');
 
         x.test(restarts === 0, 'nothing restarts unless the button is pressed');
+
+        // Restart server: the loop stops the server as soon as it reads the ask, so the answer may never come.
+        var press = () => this.DevNotice.create({ id: 'notice-1-6', message: 'restart needed (pom.js or a journal changed)', command: command, kind: this.DevNoticeKind.RESTART }, listener.__subContext__).restart();
+        answer = () => new Promise(() => {});
+        press();
+        await settle();
+        x.test(restarts === 1 && listener.restarting, 'the page waits for the server from the moment it asks, though the answer never comes');
+        listener.restarting = false;
+
+        answer = () => Promise.reject(foam.box.HTTPException.create({ message: 'Failed to fetch' }));
+        press();
+        await settle();
+        x.test(listener.restarting && ! listener.shown, 'an answer cut off by the restart is not an error: the page keeps waiting');
+        listener.restarting = false;
+
+        answer = () => Promise.reject(foam.box.RPCErrorMessage.create({ data: { message: 'The watch loop has stopped: restart it with ./build.sh -T+HotSwap --watch' } }));
+        press();
+        await settle();
+        x.test(! listener.restarting && listener.shown?.data.message === 'The server did not restart: The watch loop has stopped: restart it with ./build.sh -T+HotSwap --watch',
+          'a refusal stops the wait and says why in a red banner, got: ' + listener.shown?.data.message);
+        x.test(listener.shown?.data.kind === this.DevNoticeKind.ERROR, 'and that banner is an error');
+        listener.hide();
       }
     }
   ]

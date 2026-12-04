@@ -22,6 +22,7 @@ foam.CLASS({
     'foam.comics.v2.userfeedback.UserFeedbackAlertType',
     'foam.comics.v2.userfeedback.UserFeedbackStatus',
     'foam.core.app.AppConfig',
+    'foam.core.auth.AuthService',
     'foam.core.auth.LifecycleState',
     'foam.core.auth.Subject',
     'foam.core.auth.User',
@@ -37,7 +38,6 @@ foam.CLASS({
     'static foam.mlang.MLang.OR',
     'static foam.mlang.MLang.STARTS_WITH_IC',
     'foam.util.Email',
-    'foam.util.Password',
     'foam.util.SafetyUtil',
     'java.util.Calendar',
     'java.util.HashMap',
@@ -58,7 +58,7 @@ foam.CLASS({
       javaCode: `
         String email = user.getEmail();
         if ( ! Email.isValid(email) )
-          throw new RuntimeException("Invalid Email");
+          throw new UserFeedbackException("Invalid Email");
 
         String spid = null;
         Theme theme = (Theme) x.get("theme");
@@ -70,7 +70,7 @@ foam.CLASS({
             spid = anonymous.getSpid();
         }
         if ( spid == null )
-          throw new RuntimeException("Invalid Email");
+          throw new UserFeedbackException("Invalid Email");
 
         User found = (User) getUserDAO().find(
           AND(
@@ -113,7 +113,7 @@ foam.CLASS({
       name: 'processToken',
       javaCode: `
         if ( user == null || SafetyUtil.isEmpty(user.getDesiredPassword()) ) {
-          throw new RuntimeException("Password Required");
+          throw new UserFeedbackException("Password Required");
         }
 
         String newPassword = user.getDesiredPassword();
@@ -127,7 +127,7 @@ foam.CLASS({
             MLang.EQ(Token.DATA, token)
           ));
         if ( tokenResult == null )
-          throw new RuntimeException("Token not found");
+          throw new UserFeedbackException("This reset link is invalid or has expired");
 
         // find user from token
         User userResult = (User) getUserDAO().find(tokenResult.getUserId());
@@ -135,9 +135,8 @@ foam.CLASS({
           throw new UserNotFoundException();
         }
 
-        if ( ! Password.isValid(x, userResult, newPassword) ) {
-          throw new RuntimeException("Invalid password");
-        }
+        // Throws the policy's own reason, e.g. "Password must contain at least 1 digit(s)."
+        ((AuthService) x.get("auth")).validatePassword(x, userResult, newPassword);
 
         // update user's password
         userResult = (User) userResult.fclone();

@@ -145,25 +145,32 @@ foam.CLASS({
         // Create notification message and description from
         // exception name and message.
         var ex = this.err.exception || this.err;
-        if ( ex.id ) {
-          if ( ex.title ) {
-            this.message = ex.title;
-          } else {
-            this.message = ex.id.split('.').pop();
-            if ( this.message.endsWith('Exception') ) {
-              this.message = this.message.replace('Exception', '');
-            }
-            this.message = foam.String.labelize(this.message);
-          }
-          this.message = this.translationService.getTranslation(foam.locale, ex.title || ex.id, this.message);
-        }
-        if ( ex.getTranslation ) {
-          this.description = ex.getTranslation();
+        var uf = ex.userFeedback;
+        if ( uf ) {
+          // A password-policy or other UserFeedback message is a template translated from locales.jrl.
+          this.message = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.' + uf.message, uf.message, uf.messageTemplateMap);
+          if ( uf.subMessage ) this.description = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.' + uf.subMessage, uf.subMessage, uf.messageTemplateMap);
         } else {
-          this.description = this.translationService.getTranslation(foam.locale, ex.id+'.'+ex.message, ex.message);
+          if ( ex.id ) {
+            if ( ex.title ) {
+              this.message = ex.title;
+            } else {
+              this.message = ex.id.split('.').pop();
+              if ( this.message.endsWith('Exception') ) {
+                this.message = this.message.replace('Exception', '');
+              }
+              this.message = foam.String.labelize(this.message);
+            }
+            this.message = this.translationService.getTranslation(foam.locale, ex.title || ex.id, this.message);
+          }
+          if ( ex.getTranslation ) {
+            this.description = ex.getTranslation();
+          } else {
+            this.description = this.translationService.getTranslation(foam.locale, ex.id+'.'+ex.message, ex.message);
+          }
         }
         if ( this.message === this.description ||
-             this.message.toLowerCase() === this.description.toLowerCase() ) {
+             this.message.toLowerCase() === this.description?.toLowerCase() ) {
           this.description = null;
         }
       }

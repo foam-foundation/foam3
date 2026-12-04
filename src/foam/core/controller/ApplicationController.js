@@ -897,7 +897,9 @@ foam.CLASS({
         // From __subContext__, where a theme's registrations are: a requires looks in __context__ and misses them.
         this.add(this.__subContext__.lookup('foam.u2.dialog.NotificationMessage').create({
           err: toastMessage.exception,
-          message: toastMessage.exception ? '' : toastMessage,
+          // A plain Java exception arrives as a RemoteException with no exception set: show its text.
+          message: toastMessage.exception ? '' :
+            foam.box.RemoteException.isInstance(toastMessage) ? toastMessage.message : toastMessage,
           description: toastSubMessage,
           type: severity,
           icon: icon

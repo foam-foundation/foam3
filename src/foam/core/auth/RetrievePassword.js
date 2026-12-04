@@ -195,8 +195,8 @@ foam.CLASS({
           if ( e && this.UserFeedbackAware.isInstance(e) && e.userFeedback &&
                e.alertType == this.UserFeedbackAlertType.NOTIFICATION ) {
             var uf = e.userFeedback;
-            msg = e.message = uf.message;
-            subMsg = uf.subMessage;
+            msg = e.message = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.' + uf.message, uf.message, uf.messageTemplateMap);
+            subMsg = uf.subMessage && this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.' + uf.subMessage, uf.subMessage, uf.messageTemplateMap);
             logLevel = uf.status == this.UserFeedbackStatus.ERROR ? this.LogLevel.ERROR : this.LogLevel.INFO;
           } else if ( this.UserNotFoundException.isInstance(e.exception) ) {
             msg = e.message = this.USER_NOT_FOUND_ERROR_MSG + this.email;

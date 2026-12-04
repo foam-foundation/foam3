@@ -505,7 +505,6 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.SE
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.UPDATE_PASSWORD_TITLE",target:"Atualize sua senha"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.UPDATE_PASSWORD_SUBTITLE",target:"Crie uma nova senha para sua conta"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.ORIGINAL_PASSWORD_MISSING",target:"Por favor insira a senha original"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.PASSWORD_LENGTH_10_ERROR",target:"A senha deve ter pelo menos 10 caracteres"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.PASSWORD_NOT_MATCH",target:"As senhas não coincidem"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.SHOULD_BE_LEAST",target:"deve ser pelo menos"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.SHOULD_BE_MOST",target:"deve ser no máximo"})

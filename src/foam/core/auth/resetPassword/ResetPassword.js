@@ -81,7 +81,7 @@ foam.CLASS({
         passwordIcon: true,
         autocomplete: 'new-password'
       },
-      minLength: 10
+      minLength: foam.core.auth.PasswordPolicy.MIN_PASSWORD_LENGTH
     },
     {
       class: 'Password',

@@ -26,8 +26,11 @@ foam.CLASS({
             return;
           }
           if ( expectedArgsStr !== null ) {
+            // The build passes this file through uglify, which drops the spaces and
+            // comments of a live function's source; a string source is left as written.
+            var strip = s => typeof fn === 'string' ? s : s.replace(/\/\*.*?\*\/|\s/g, '');
             x.test(
-              actualStr === expectedArgsStr,
+              strip(actualStr) === strip(expectedArgsStr),
               label + ' argsStr: expected ' + JSON.stringify(expectedArgsStr) +
                 ', got ' + JSON.stringify(actualStr));
           }

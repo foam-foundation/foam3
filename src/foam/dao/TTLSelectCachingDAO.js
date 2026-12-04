@@ -133,7 +133,7 @@ foam.CLASS({
     /** removeAll is executed on the cache and the source, ensuring both are up to date. */
     function removeAll_(x, skip, limit, order, predicate) {
       this.cache = {};
-      this.delegate.removeAll_(x, skip, limit, order, predicate);
+      return this.delegate.removeAll_(x, skip, limit, order, predicate);
     },
 
     function cmd_(x, obj) {

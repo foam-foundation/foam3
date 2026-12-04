@@ -121,6 +121,17 @@ foam.CLASS({
         x.test(longCalls === 1, "sub('propertyChange', 'value', l) hears a nested edit");
         longSub.detach();
         x.test(! [ holder, person, address ].some(listening), 'the long-form sub releases everything when detached');
+        var topicCalls = 0, plainCalls = 0;
+        var topicSub   = deep.sub('propertyChange', () => topicCalls++);
+        var plainSub   = deep.sub(() => plainCalls++);
+        address.city = 'Lyon';
+        x.test(topicCalls === 1 && plainCalls === 1, "sub('propertyChange', l) then sub(l) both hear a nested edit: " + topicCalls + ',' + plainCalls);
+        topicSub.detach();
+        topicSub.detach();
+        x.test(listening(address), 'detaching one of two listeners, even twice, keeps the walk');
+        plainSub.detach();
+        x.test(! [ holder, person, address ].some(listening), 'detaching the last listener releases everything');
+        address.city = 'Paris';
         var deepSub = person.deepSub(() => {});
         x.test(foam.lang.FObject.isInstance(deepSub), 'deepSub() returns an FObject');
         deepSub.detach();
@@ -210,6 +221,22 @@ foam.CLASS({
         x.test(await republishes(false, e => e.firstName = 'Kim'), 'an edit to an ArrayView row object republishes the array');
         x.test(! await republishes(false, e => e.address.city = 'Bern'), 'an ArrayView without deep ignores an edit inside the row object');
         x.test(await republishes(true, e => e.address.city = 'Bern'), 'a deep ArrayView republishes on an edit inside the row object');
+
+        // A row whose object is replaced follows the new one.
+        var first     = Person.create({ firstName: 'Lu' });
+        var second    = Person.create({ firstName: 'Mo' });
+        var swapView  = x.lookup('foam.u2.view.ArrayView').create({ data: [ first ], valueView: { class: 'foam.u2.View' } }, x);
+        swapView.write(x.document.body);
+        await wait(50);
+        swapView.dataViewMap[first.$UID].value = second;
+        await wait(50);
+        x.test(! listening(first) && listening(second), 'a replaced row object is released and its replacement watched');
+        var swapData = swapView.data;
+        second.firstName = 'Ned';
+        await wait(50);
+        x.test(swapView.data !== swapData && swapView.data[0] === second, 'an edit to the replacement object republishes the array');
+        swapView.remove();
+        x.test(! listening(second), 'a removed ArrayView leaves no listener on the replacement object');
       }
     }
   ]

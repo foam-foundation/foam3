@@ -444,20 +444,18 @@ foam.CLASS({
     Never pass a deep slot to add() or framed(): a framed
     slot drops an update whose value is the same object, so it never fires.
 
-    Limits: a non-transient reference from an element back to its container
-    makes a deep ArrayView republish in a loop, so mark it transient.
-
-    Cost: each subscribe walks the whole value, and builds any of its
-    non-transient properties a factory has not built yet. An expression
-    argument named <property>$deep subscribes again after every change it
-    hears, so each edit inside the value walks it again; keep it for small
-    objects.
+    Cost: the first subscribe walks the whole value, and builds any of its
+    non-transient properties a factory has not built yet; an edit then walks
+    only the property it changed. An expression: argument named
+    <property>$deep subscribes again after every change it hears, so there
+    each edit walks the whole value again; keep it for small objects.
   `,
 
   properties: [
     'parent', // parent slot, not parent object
     'parentSub_',
-    'deepSub_'
+    'deepSub_',
+    { class: 'Int', name: 'subCount_' } // live subs that hear the value
   ],
 
   methods: [
@@ -469,24 +467,30 @@ foam.CLASS({
       this.parent.set(value);
     },
 
-    function sub(l) {
-      // The long form sub('propertyChange', 'value', l) is the same listener.
-      if ( arguments.length == 3 && arguments[0] == 'propertyChange' && arguments[1] == 'value' ) l = arguments[2];
-      else if ( arguments.length != 1 ) return this.SUPER.apply(this, arguments);
+    function sub() {
+      // sub(l), sub('propertyChange', l) and sub('propertyChange', 'value', l)
+      // all hear the value, so each of them is a listener of the walk.
+      var a = arguments;
+      var l = a[a.length - 1];
+      if ( ! ( a.length == 1 ||
+               a.length == 2 && a[0] == 'propertyChange' ||
+               a.length == 3 && a[0] == 'propertyChange' && a[1] == 'value' ) )
+        return this.SUPER.apply(this, a);
 
-      var self  = this;
-      var first = ! this.hasListeners('propertyChange', 'value');
-      var s     = this.SUPER('propertyChange', 'value', l);
-      var d     = s.detach;
+      var self = this;
+      var s    = this.SUPER('propertyChange', 'value', l);
+      var d    = s.detach;
+      var live = true;
 
       // The listener receives s as its first argument and may detach it
       // there, so wrap s.detach itself rather than returning a new object.
       s.detach = function() {
         d();
-        if ( ! self.hasListeners('propertyChange', 'value') ) self.unwatch_();
+        if ( live && --self.subCount_ == 0 ) self.unwatch_();
+        live = false;
       };
 
-      if ( first ) {
+      if ( this.subCount_++ == 0 ) {
         this.parentSub_ = this.parent.sub(this.parentChange);
         this.watchValue_();
       }

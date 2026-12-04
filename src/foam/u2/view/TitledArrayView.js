@@ -156,11 +156,6 @@ foam.CLASS({
 
   properties: [
     {
-      class: 'Boolean',
-      name: 'deep',
-      value: true
-    },
-    {
       name: 'title',
       documentation: 'This property is used to populate the header for each individual array element'
     },

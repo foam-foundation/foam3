@@ -73,7 +73,8 @@ foam.CLASS({
       documentation: `
         Republish data on edits at any depth inside a row's object, e.g. an
         element's address.city, not only on edits to the element itself.
-        Each edit walks the row's object again, see Slot.deep().
+        A non-transient reference from an element back to its container then
+        republishes in a loop, so mark it transient. Cost: see DeepSlot.
       `
     },
     {
@@ -294,10 +295,20 @@ foam.CLASS({
     function watchRow(row) {
       // Republish data when the row gets a new value or its object changes,
       // at any depth when deep is set; detached with the row.
-      var s = this.deep ? row.value$.deep() : row.value$;
-      row.onDetach(s.sub(this.updateDataWithoutFeedback));
-      var e = row.value;
-      if ( ! this.deep && e && e.sub ) row.onDetach(e.sub(this.updateDataWithoutFeedback));
+      var update = this.updateDataWithoutFeedback;
+      if ( this.deep ) {
+        row.onDetach(row.value$.deep().sub(update));
+        return;
+      }
+      // Follow the row's current object, moving to a new one when it is replaced.
+      var valueSub;
+      var watch = () => {
+        valueSub && valueSub.detach();
+        valueSub = row.value && row.value.sub ? row.value.sub(update) : null;
+      };
+      watch();
+      row.onDetach(row.value$.sub(() => { watch(); update(); }));
+      row.onDetach(() => valueSub && valueSub.detach());
     },
     function addAction() {
       return this.E().start(this.ADD_ROW, {

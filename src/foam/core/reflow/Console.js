@@ -927,6 +927,7 @@ foam.CLASS({
     'moveFlowChildAfter',
     'out',
     'perfCapture_',
+    'promptMode',
     'refreshFlowScope',
     'save',
     'scope',
@@ -1105,13 +1106,6 @@ foam.CLASS({
       }
     },
     {
-      class: 'String',
-      name: 'promptMode',
-      documentation: `A toolbar a command pins, such as a chat box for one agent. Set, the
-        toolbar shows only that mode's controls, without the mode picker, and the user's
-        own choice for other flows is left as it was.`
-    },
-    {
       class: 'StringArray',
       name: 'history_',
       factory: function() {
@@ -1121,6 +1115,13 @@ foam.CLASS({
         }
         return [];
       }
+    },
+    {
+      class: 'String',
+      name: 'promptMode',
+      documentation: `A ToolbarControl toolbar a command pins for this flow. Set, the
+        prompt line shows that toolbar without the mode picker, and the user's own choice
+        is kept for other flows. Cleared with the flow.`
     },
     {
       class: 'Int',
@@ -1474,6 +1475,9 @@ foam.CLASS({
 
       // Select the top-level FLOW object after clearing
       this.selected = this.value;
+
+      // a replay of the flow's commands pins it again
+      this.clearProperty('promptMode');
     },
 
     function historyKey() {

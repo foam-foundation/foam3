@@ -17,6 +17,7 @@ foam.POM({
     { name: 'MarkdownExampleTagTest', flags: 'js&test|java&test' },
     { name: 'MarkdownTermTagTest', flags: 'js&test|java&test' },
     { name: 'CommandToolTest', flags: 'js&test|java&test' },
+    { name: 'CommandCloneTest', flags: 'js&test|java&test' },
     { name: 'MappingAScriptTest', flags: 'js&test|java&test' },
     { name: 'FlowDocumentDocsTest',   flags: 'js&test|java&test' },
     { name: 'UploadTestRow',          flags: 'js&test|java&test' },

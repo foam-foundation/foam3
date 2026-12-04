@@ -1863,7 +1863,8 @@ foam.CLASS({
           format: 'ddmmyyyy',
           expected: {
             dateOnly: { year: 2025, month: 0, day: 18 },  // parseString ignores time
-            local: { year: 2025, month: 0, day: 18, hour: 0, minute: 15, second: 30 },  // Local time after TZ conversion
+            // 04:15:30 UTC read in the browser's own timezone
+            local: (d => ({ year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }))(new Date(Date.UTC(2025, 0, 18, 4, 15, 30))),
             utc: { year: 2025, month: 0, day: 18, hour: 4, minute: 15, second: 30 }  // UTC time
           }
         },

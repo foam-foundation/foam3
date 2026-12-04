@@ -12,6 +12,7 @@ p({
   "client":"""
     {
       "of":"foam.core.fs.SourceChange",
+      "cache":false,
       "remoteListenerSupport":true
     }
   """
@@ -38,6 +39,7 @@ p({
   "client":"""
     {
       "of":"foam.core.fs.DevNotice",
+      "cache":false,
       "remoteListenerSupport":true
     }
   """
@@ -48,4 +50,25 @@ p({
   "name":"devNoticeWatcher",
   "lazy":false,
   "serviceClass":"foam.core.fs.DevNoticeWatcher"
+})
+
+p({
+  "class":"foam.core.boot.CSpec",
+  "name":"watchLoopService",
+  "serve":true,
+  "authNotes": "Dev-only: the Restart server button of a watch loop notice. Restarting needs the watchloop.restart permission, which only admins hold; the method refuses when no watch loop runs this server.",
+  "boxClass":"foam.core.fs.WatchLoopServiceSkeleton",
+  "serviceClass":"foam.core.fs.ServerWatchLoopService",
+  "client":"""
+    {
+      "class":"foam.core.fs.ClientWatchLoopService",
+      "delegate":{
+        "class":"foam.box.SessionClientBox",
+        "delegate":{
+          "class":"foam.box.HTTPBox",
+          "url":"service/watchLoopService"
+        }
+      }
+    }
+  """
 })

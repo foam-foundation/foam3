@@ -47,7 +47,7 @@ How apps pick them up: `foam3/.claude/skills/README.md`.
 ./build.sh -T+HotSwap --hot-swap --swap       # after a Java edit
 ```
 
-**Edit a running server (`--watch`).** One command builds, starts the server and keeps it current while you edit: a saved view reaches the browser, saved Java is swapped in. What cannot load (a new field, a `pom.js` or journal change) says `restart needed (why)` in the terminal and in a banner in the page, with the command to copy. Same JetBrains Runtime as above.
+**Edit a running server (`--watch`).** One command builds, starts the server and keeps it current while you edit: a saved view reaches the browser, saved Java is swapped in. What cannot load (a new static field, a changed constant, a journal, a `pom.js` under `deployment/` or one that declares `javaDependencies`) says `restart needed (why)` in the terminal and in a banner in the page, with the command to copy and a **Restart server** button (admins only). A build error shows the same way, until the next good build. Same JetBrains Runtime as above. What reloads and what needs a restart, change by change: [LiveReload.md](LiveReload.md#with---watch-what-reloads-and-what-needs-a-restart).
 
 ```bash
 ./build.sh -T+HotSwap --watch                  # watching: save a file to reload; r swap, R restart, q quit

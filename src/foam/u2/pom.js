@@ -125,6 +125,7 @@ foam.POM({
     { name: "DetailView",                                         flags: "web" },
     { name: "ViewReloader",                                       flags: "dev&web|web&test" },
     { name: "DevNoticeListener",                                  flags: "dev&web|web&test" },
+    { name: "LiveReload",                                         flags: "dev&web|web&test" },
     { name: "DevNoticeView",                                      flags: "dev&web|web&test" },
     { name: "test/ViewReloaderTest",                              flags: "js&test|java&test" },
     { name: "test/DevNoticeViewTest",                             flags: "js&test|java&test" },

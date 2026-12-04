@@ -561,7 +561,7 @@ p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Password is weak."
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Password must be different from previous ${count} passwords.",t:"Le mot de passe doit être différent des ${count} mots de passe précédents."})
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Invalid Email",t:"Email invalide"})
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Password Required",t:"Mot de passe requis"})
-p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Token not found",t:"Ce lien de réinitialisation est invalide ou a expiré"})
+p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.This reset link is invalid or has expired",t:"Ce lien de réinitialisation est invalide ou a expiré"})
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Password fields cannot be blank",t:"Les champs de mot de passe ne peuvent pas être vides"})
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.Old password is incorrect",t:"L'ancien mot de passe est incorrect"})
 p({l:"fr",s:"foam.comics.v2.userfeedback.UserFeedback.message.New password must be different",t:"Le nouveau mot de passe doit être différent"})

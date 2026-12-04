@@ -517,7 +517,7 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.User
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password must be different from previous ${count} passwords.",target:"A senha deve ser diferente das ${count} senhas anteriores."})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Invalid Email",target:"E-mail inválido"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password Required",target:"Senha obrigatória"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Token not found",target:"Este link de redefinição é inválido ou expirou"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.This reset link is invalid or has expired",target:"Este link de redefinição é inválido ou expirou"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password fields cannot be blank",target:"Os campos de senha não podem ficar em branco"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Old password is incorrect",target:"A senha antiga está incorreta"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.New password must be different",target:"A nova senha deve ser diferente"})

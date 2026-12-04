@@ -127,7 +127,7 @@ foam.CLASS({
             MLang.EQ(Token.DATA, token)
           ));
         if ( tokenResult == null )
-          throw new UserFeedbackException("Token not found");
+          throw new UserFeedbackException("This reset link is invalid or has expired");
 
         // find user from token
         User userResult = (User) getUserDAO().find(tokenResult.getUserId());

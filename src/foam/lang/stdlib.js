@@ -245,23 +245,20 @@ foam.LIB({
     function argsStr(f) {
       var str = f.
         toString().
-        replace(/(\r\n|\n|\r)/gm, '');
-      var isArrowFunction = !/(async )?function/.test(str);
+        replace(/(\r\n|\n|\r)/gm, ' ');
 
-      var match = isArrowFunction ?
-        // (...args...) => ...
-        // or
-        // arg => ...
-        match = str.match(/^(\(([^)]*)\)[^=]*|([^=]+))=>/) :
-        // function (...args...) { ...body... }
-        match = str.match(/^(async )?function(\s+[_$\w]+|\s*)\s*\((.*?)\)/);
+      var match =
+        // [async] function[* ] [name](...args...) { ...body... }
+        str.match(/^\s*(?:async\s+)?function(?:\s*\*\s*(?:[_$\w]+)?|\s+[_$\w]+)?\s*\(([^)]*)\)/) ||
+        // [async] (...args...) => ...  or  [async] arg => ...
+        str.match(/^\s*(?:(?:async\s*)?\(([^)]*)\)|(?:async\s+)?([_$\w]+))\s*=>/);
 
       if ( ! match ) {
         /* istanbul ignore next */
         throw new TypeError("foam.Function.argsStr could not parse input function:\n" + ( f ? f.toString() : 'undefined' ) );
       }
 
-      return isArrowFunction ? (match[2] || match[1] || '') : (match[3] || '');
+      return match[1] !== undefined ? match[1] : (match[2] || '');
     },
 
     function argNames(f) {

@@ -202,6 +202,7 @@ foam.POM({
     { name: "foam/lang/test/FSMDAOLifecycleTest",                     flags: "js&test|java&test" },
     { name: "foam/lang/test/NamedPropertyInfoTest",                   flags: "js&test|java&test" },
     { name: "foam/lang/test/EnumCompareJSTest",                       flags: "js&test|java&test" },
+    { name: "foam/lang/test/FunctionArgsJSTest",                      flags: "js&test|java&test" },
     { name: "foam/lang/test/CountingSemaphoreTest",                   flags: "js&test|java&test" }
   ],
 

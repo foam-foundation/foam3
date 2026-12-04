@@ -14,7 +14,10 @@ foam.CLASS({
 
   implements: [ 'foam.core.reflow.TreeCellFormatter' ],
 
-  requires: [ 'foam.core.reflow.TreeCellFormatter' ],
+  requires: [
+    'foam.core.reflow.TreeCellFormatter',
+    'foam.u2.ReadWriteView'
+  ],
 
   css: `
     <<dependent {
@@ -68,7 +71,7 @@ foam.CLASS({
         e.enableClass(this.myClass('error'), this.error$);
         e.parentNode.enableClass(this.myClass('dependent'), dependent$);
         e.tooltip$ = this.error$;
-        e.add(this.flowName$);
+        e.tag(this.ReadWriteView, { data$: this.flowName$ });
       }
     },
     {

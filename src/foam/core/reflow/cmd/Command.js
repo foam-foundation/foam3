@@ -45,7 +45,7 @@ foam.CLASS({
         var cls = foam.maybeLookup(this.parserClass);
         return cls ? cls.create(null, this) : null;
       },
-      // Each command call clones the command; a deep copy of the parser costs about 1 s per flow block.
+      // Clones share the parser: a deep copy cost about 1 s per flow block, and a parse keeps no state between calls.
       cloneProperty: function(value, cloneMap) { cloneMap[this.name] = value; }
     }
   ],

@@ -14,6 +14,7 @@ foam.CLASS({
 
   requires: [
     'foam.core.reflow.cmd.DAO',
+    'foam.core.reflow.cmd.DAOCreate',
     'foam.core.reflow.cmd.From'
   ],
 
@@ -29,6 +30,10 @@ foam.CLASS({
       var from = this.From.create({ id: 'from' }, x);
       var fp   = from.parser;
       x.test(from.clone(x).parser === fp, 'a clone of a command that overrides parser shares it too');
+
+      var create = this.DAOCreate.create({ id: 'create' }, x.createSubContext({ scope: {} }));
+      var cp     = create.parser;
+      x.test(create.clone(x).parser === cp, 'a clone of the create command shares its parser');
     }
   ]
 });

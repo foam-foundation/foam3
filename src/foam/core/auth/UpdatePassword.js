@@ -146,7 +146,7 @@ foam.CLASS({
           this.notify(this.SUCCESS_MSG, '', this.LogLevel.INFO, true);
         })
         .catch((err) => {
-          this.notify(err.data, '', this.LogLevel.ERROR, true);
+          this.notify(err.data || err.message, '', this.LogLevel.ERROR, true);
         });
       }
     }

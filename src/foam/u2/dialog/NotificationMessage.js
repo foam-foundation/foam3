@@ -148,8 +148,8 @@ foam.CLASS({
         var uf = ex.userFeedback;
         if ( uf ) {
           // A password-policy or other UserFeedback message is a template translated from locales.jrl.
-          this.message = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.' + uf.message, uf.message, uf.messageTemplateMap);
-          if ( uf.subMessage ) this.description = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.' + uf.subMessage, uf.subMessage, uf.messageTemplateMap);
+          this.message = uf.getTranslation(this.translationService);
+          if ( uf.subMessage ) this.description = uf.getTranslation(this.translationService, 'subMessage');
         } else {
           if ( ex.id ) {
             if ( ex.title ) {

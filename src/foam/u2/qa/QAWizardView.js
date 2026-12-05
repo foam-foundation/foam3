@@ -462,7 +462,11 @@ foam.ENUM({
     },
     {
       name: 'OUTCOME',
-      labelFormatter: function() { return this.MATCH_FOUND; },
+      // With no candidate left the step body says "No match found", so a
+      // "Match found!" label above it would contradict it.
+      labelFormatter: function(candidatesCount) {
+        return candidatesCount ? this.MATCH_FOUND : this.NO_MATCH_FOUND;
+      },
       headingFormatter: function(self) {
         // A custom outcomeView owns the whole end step — no framework heading.
         if ( self.outcomeView ) return '';

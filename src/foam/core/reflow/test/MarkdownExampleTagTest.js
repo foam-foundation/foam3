@@ -11,8 +11,8 @@ foam.CLASS({
 
   documentation: `
     An <example> in markdown hands its source to the Example as one string,
-    whether it spans one line or many, while other tags still parse multi-line
-    content as markdown.
+    whether it spans one line or many, without the code fence it may hold its
+    code in, while other tags still parse multi-line content as markdown.
   `,
 
   requires: [
@@ -50,6 +50,11 @@ foam.CLASS({
       v  = await render("<example>\nlog('one');\n\nlog('two');\n</example>");
       ex = example(v);
       x.test(ex && ex.code === "log('one');\n\nlog('two');", 'multi-line example captures its code, got ' + ( ex && ex.code ));
+      v.remove();
+
+      v  = await render("<example id=\"fenced\">\n\n```javascript\nlog('one');\n\nlog('two');\n```\n\n</example>");
+      ex = example(v);
+      x.test(ex && ex.code === "log('one');\n\nlog('two');", 'fenced example captures its code without the fence, got ' + ( ex && ex.code ));
       v.remove();
 
       v = await render('<details>\n**bold**\n</details>');

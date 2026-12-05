@@ -15,6 +15,14 @@ foam.ENUM({
     interrupt path to cancel one. COMPLETED and FAILED are terminal, and are
     the only states the retention sweep removes.`,
 
+  properties: [
+    {
+      class: 'Boolean',
+      name: 'terminal',
+      documentation: 'The Job has ended and nothing changes its status again: COMPLETED and FAILED.'
+    }
+  ],
+
   values: [
     {
       name: 'SCHEDULED',
@@ -32,6 +40,7 @@ foam.ENUM({
     },
     {
       name: 'COMPLETED',
+      terminal: true,
       label: 'Completed',
       ordinal: 2,
       color: '$statusSuccessText',
@@ -39,6 +48,7 @@ foam.ENUM({
     },
     {
       name: 'FAILED',
+      terminal: true,
       label: 'Failed',
       ordinal: 3,
       color: '$statusDangerText',

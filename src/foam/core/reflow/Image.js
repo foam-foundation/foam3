@@ -85,6 +85,7 @@ foam.CLASS({
   ]
 });
 
+
 foam.CLASS({
   package: 'foam.core.reflow',
   name: 'ImageTag',
@@ -109,6 +110,7 @@ foam.CLASS({
     }
   ]
 });
+
 
 foam.SCRIPT({
   package: 'foam.core.reflow',

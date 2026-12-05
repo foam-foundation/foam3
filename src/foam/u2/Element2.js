@@ -368,6 +368,9 @@ foam.CLASS({
           } else if ( this.config && this.config.onEmpty ) {
             this.config.onEmpty.call(this);
           }
+          if ( this.config && this.config.onEOF ) {
+            this.config.onEOF.call(this);
+          }
         });
       }
     }
@@ -630,7 +633,11 @@ foam.CLASS({
     {
       name: 'nodeName',
       hidden: true,
-      adapt: function(_, v) { return foam.String.toLowerCase(v); },
+      // SVG names are case-sensitive: a <lineargradient> is an unknown element,
+      // so keep the case of elements created inside an <svg>.
+      adapt: function(_, v) {
+        return this.__context__.namespace === 'http://www.w3.org/2000/svg' ? v : foam.String.toLowerCase(v);
+      },
       value: 'div'
     },
     {
@@ -1060,10 +1067,13 @@ foam.CLASS({
             this.element_.setAttribute(name, value === true ? '' : value);
           }
         }
-      }
 
-      if ( name === 'title' && ! this.tooltip && value ) {
-        this.Tooltip.create({target: this, text$: this.attrSlot('title')});
+        // Only a DOM title becomes a tooltip. An element with its own title
+        // property, such as <hint title="Note">, shows that text itself, and
+        // a tooltip here would read the empty DOM attribute and pop up blank.
+        if ( name === 'title' && ! this.tooltip && value ) {
+          this.Tooltip.create({target: this, text$: this.attrSlot('title')});
+        }
       }
 
       return this;
@@ -2622,7 +2632,11 @@ foam.CLASS({
   name: 'HTMLView',
   extends: 'foam.u2.Element',
 
-  documentation: 'View for safely displaying HTML content.',
+  documentation: `Shows HTML that the code itself builds, such as an SVG glyph
+    or a translated message with <br> in it. It writes data into the page as
+    raw innerHTML and cleans nothing, so a value like
+    <img src=x onerror=alert(1)> runs its script. For HTML a user typed, such
+    as a note or a comment, use foam.u2.SafeHTMLView.`,
 
   css: '<< { padding: 6px 0; }',
 
@@ -2652,7 +2666,6 @@ foam.CLASS({
     {
       name: 'update',
       code: function() {
-        // TODO: add validation
         this.element_.innerHTML = this.data || '';
       }
     }

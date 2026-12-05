@@ -24,11 +24,13 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static foam.mlang.MLang.EQ;
+
 public class PartitionedDAO
   extends AbstractPartitionedDAO // generated from AbstractPartitionDAO.js
 {
 
-  protected final static String NO_PART = "".intern();
+  protected final static String NO_PART = "";
 
   /** Every partition owns a directory, and its journal lives inside under this
       fixed name. That keeps two namespaces apart structurally rather than by
@@ -109,6 +111,9 @@ public class PartitionedDAO
       if ( dao == null ) {
         if ( ref != null )
           Loggers.logger(getX(), this).info("This DAO Partition was garbage collected. A new DAO will be created and cached:", part);
+        // Replay as the system user, not as whichever user's request triggered the load.
+        X callerX = ((ProxyX) XLocator.get()).getX();
+        XLocator.set(getX());
         loadingStarted(part);
         try {
           dao = createDAO(part);
@@ -117,6 +122,7 @@ public class PartitionedDAO
           }
         } finally {
           loadingEnded(part);
+          XLocator.set(callerX);
         }
       }
 
@@ -145,6 +151,15 @@ public class PartitionedDAO
     Loggers.logger(getX(), this).info("Unloading all partitions.", getDirName());
     synchronized ( delegates_ ) {
       delegates_.clear();
+    }
+  }
+
+  /** Drop one partition's cached delegate, so the memory its journal took
+      can be reclaimed; the next access replays the journal again. Same
+      caveat as unload(): only for a partition no writer is using. */
+  public void unload(String part) {
+    synchronized ( delegates_ ) {
+      delegates_.remove(part == null ? NO_PART : part);
     }
   }
 
@@ -285,9 +300,6 @@ public class PartitionedDAO
       // Resume a migration interrupted after the legacy file was staged.
       if ( ! parent.exists() && journal.isFile() )
         Files.move(staged.toPath(), parent.toPath());
-
-      if ( ! parent.isDirectory() && ! parent.mkdirs() )
-        throw new IOException("Failed to create directory " + parent);
     } catch ( IOException e ) {
       throw new RuntimeException(
         "Failed to prepare partition directory " + parent, e);
@@ -295,16 +307,17 @@ public class PartitionedDAO
   }
 
   public DAO createDAO(String part) {
-    Loggers.logger(getX(), this).info("Creating partiion " + part);
+    Loggers.logger(getX(), this).info("Creating partition " + part);
 
     String rawPart     = part;
     String journalName = journalNameFor(part);
 
-    // TODO: directory creation would be better done by JDAO itself
-    // Create the directory in the WRITABLE FileSystemStorage where JDAO writes the
+    // Only a legacy single-file partition is upgraded here. A partition with
+    // no data gets no directory: the journal creates it on its first write,
+    // so a query spanning a hundred empty days leaves nothing on disk.
+    // Upgrade in the WRITABLE FileSystemStorage where JDAO writes the
     // journal, not the Storage.class read storage — the two differ when
-    // resource.journals.dir is set (read journals come from a resource/jar), so
-    // mkdirs on Storage.class would target the wrong root and the write would fail.
+    // resource.journals.dir is set (read journals come from a resource/jar).
     Storage storage = (Storage) getX().get(foam.core.fs.FileSystemStorage.class);
     File    parent  = storage.get(journalName).getParentFile();
     preparePartitionDirectory(parent);
@@ -328,7 +341,6 @@ public class PartitionedDAO
         // because the journal formats the object AFTER the delegate stamps
         // it (AbstractF3FileJournal.put executes dao.put_ under lock first).
         DAO seq = new foam.core.partition.PartitionedSequenceNumberDAO.Builder(loadX)
-          .setPrefix(rawPart + SEPARATOR)
           .setProperty("id")
           .setDelegate(new foam.dao.MDAO(getOf()))
           .build();
@@ -359,7 +371,11 @@ public class PartitionedDAO
 
   public FObject put_(X x, FObject obj) {
     String part = getPartition(obj);
-    String[] a = getID(obj).split(SEPARATOR);
+    // -1 keeps a trailing empty segment: a new record reaches the second
+    // level as "1~", which must split to ["1", ""] (no key yet), not ["1"],
+    // or the outer part "1" is reused as its key and every new record in
+    // the partition gets the same id.
+    String[] a = getID(obj).split(SEPARATOR, -1);
     //    System.err.println("**** PUT id: " + getID(obj) + "  part: " + part + "  len: " + a.length);
     if ( a.length <= getDepth() ) {
       StringBuilder sb = new StringBuilder();
@@ -370,7 +386,6 @@ public class PartitionedDAO
       sb.append(part);
       sb.append(SEPARATOR);
       sb.append(a[a.length-1]);
-      // System.err.println("**** PUT2 " + sb.toString());
       setID(obj, sb.toString());
     }
     FObject ret = getDelegate(part).put_(x, obj);
@@ -405,27 +420,11 @@ public class PartitionedDAO
       that are directories are the partitions and their names are the partition
       values. Nothing has to be parsed. */
   public String[] getPartitions() {
-    Storage storage = (Storage) getX().get(foam.core.fs.FileSystemStorage.class);
-    String  dirName = getDirName();
-    File[]  entries;
-    String  prefix  = "";
+    File dir = partitionRoot();
+    if ( dir == null ) return new String[0];
 
-    if ( dirName.endsWith("/") ) {
-      // dirName owns its directory, so every entry in it is one of ours.
-      File dir = storage.get(dirName);
-      if ( dir == null || ! dir.isDirectory() ) return new String[0];
-      entries = dir.listFiles();
-    } else {
-      // A flat dirName shares its parent with unrelated journals, so only
-      // entries carrying its basename as a prefix are ours.
-      File probe = storage.get(dirName);
-      File dir   = probe == null ? null : probe.getParentFile();
-      if ( dir == null || ! dir.isDirectory() ) return new String[0];
-      prefix = probe.getName();
-      final String p = prefix;
-      entries = dir.listFiles((d, name) -> name.startsWith(p));
-    }
-
+    String prefix  = partitionPrefix();
+    File[] entries = dir.listFiles((d, name) -> name.startsWith(prefix));
     if ( entries == null ) return new String[0];
 
     Set<String> names = new HashSet<>();
@@ -443,40 +442,82 @@ public class PartitionedDAO
     return parts.toArray(new String[0]);
   }
 
+  /** The directory holding this DAO's partitions, or null when it does not
+      exist yet. A dirName ending in "/" owns its directory, so every entry in
+      it is one of ours. A flat dirName such as "tx" shares its parent with
+      unrelated journals, so only entries named "tx<part>" are ours, and
+      partitionPrefix() returns "tx". */
+  protected File partitionRoot() {
+    Storage storage = (Storage) getX().get(foam.core.fs.FileSystemStorage.class);
+    File    probe   = storage.get(getDirName());
+    File    dir     = probe == null || getDirName().endsWith("/") ? probe : probe.getParentFile();
+    return dir != null && dir.isDirectory() ? dir : null;
+  }
+
+  /** The text every partition entry in partitionRoot() starts with: empty
+      when dirName owns its directory, else dirName's basename. */
+  protected String partitionPrefix() {
+    String dirName = getDirName();
+    return dirName.endsWith("/") ? "" : dirName.substring(dirName.lastIndexOf('/') + 1);
+  }
+
   /** The partitions a select has to visit: every one of them when the
       predicate carries an AllPartitions naming this level's property,
       otherwise the single one an EQ routes to. */
   public String[] resolvePartitions(Predicate predicate) {
-    if ( hasAllPartitions(predicate) ) return getPartitions();
+    String[] parts = resolvePartitions(predicate, getPartitionProperty(),
+      "select() on " + getDirName());
+    return parts != null ? parts : getPartitions();
+  }
 
-    Object part = extractPredicateValue(predicate);
+  /** The partitions the predicate names for the level partitioned on prop:
+      null when it carries an AllPartitions for prop (every partition, which
+      only the caller can list), otherwise the value, or each distinct value of
+      an IN, that prop is matched against. Throws when the query names none;
+      subject says who is asking, for the message. Static so a DAO that routes
+      by the same terms without being a PartitionedDAO resolves them the same
+      way. */
+  public static String[] resolvePartitions(Predicate predicate, Expr prop, String subject) {
+    if ( hasAllPartitions(predicate, prop) ) return null;
+
+    Object part = extractPredicateValue(predicate, prop);
 
     if ( part == null ) {
-      String prop = ((PropertyInfo) getPartitionProperty()).getName();
+      String name = prop instanceof PropertyInfo
+        ? ((PropertyInfo) prop).getName()
+        : prop.toString();
       // Previously this fell through to getDelegate(String.valueOf(null)),
       // which loaded a partition literally named "null" -- an empty result
       // plus a stray journal file. A fully partitioned DAO requires the
       // selector in the query (see design.md), so say so.
       throw new UnsupportedOperationException(
-        "select() on " + getDirName() + " needs '" + prop +
-        "' in the query to pick a partition, or AllPartitions(" + prop +
+        subject + " needs '" + name +
+        "' in the query to pick a partition, or AllPartitions(" + name +
         ") to visit every partition.");
     }
 
-    return new String[] { String.valueOf(part) };
+    if ( ! ( part instanceof Object[] ) ) return new String[] { String.valueOf(part) };
+
+    // IN over the partition property: one partition per listed value, same
+    // fan-out as AllPartitions. A repeated value still names one partition.
+    Set<String> parts = new java.util.LinkedHashSet<>();
+    for ( Object p : (Object[]) part ) parts.add(String.valueOf(p));
+    return parts.toArray(new String[0]);
   }
 
-  /** True when the predicate asks for every partition of THIS level. Mirrors
-      extractPredicateValue's traversal: a bare term, or any arg of an AND.
-      Comparing arg1 by reference matches how extractPredicateValue matches the
-      partition property. */
-  protected boolean hasAllPartitions(Predicate predicate) {
+  /** True when the predicate asks for every partition of the level
+      partitioned on prop. Mirrors extractPredicateValue's traversal: a bare
+      term, or any arg of an AND. Comparing arg1 by reference matches how
+      extractPredicateValue matches the partition property. Static so that
+      decorators above a PartitionedDAO, such as ProgramAwareDAO, can ask the
+      same question without a PartitionedDAO instance. */
+  public static boolean hasAllPartitions(Predicate predicate, Expr prop) {
     if ( predicate instanceof AllPartitions )
-      return ((AllPartitions) predicate).getArg1() == getPartitionProperty();
+      return ((AllPartitions) predicate).getArg1() == prop;
 
     if ( predicate instanceof And ) {
       for ( Predicate arg : ((And) predicate).getArgs() ) {
-        if ( hasAllPartitions(arg) ) return true;
+        if ( hasAllPartitions(arg, prop) ) return true;
       }
     }
 
@@ -535,6 +576,13 @@ public class PartitionedDAO
   }
 
   public Object extractPredicateValue(Predicate predicate) {
+    return extractPredicateValue(predicate, getPartitionProperty());
+  }
+
+  /** The value an EQ, or the values an IN, on prop gives, looking inside AND;
+      null when the predicate has no such term. Static so a DAO that routes by
+      the same terms without being a PartitionedDAO reads them the same way. */
+  public static Object extractPredicateValue(Predicate predicate, Expr prop) {
     if ( predicate == null ) {
       return null;
     }
@@ -543,9 +591,14 @@ public class PartitionedDAO
       Binary expr = (Binary) predicate;
 
       // Check if this binary predicate applies to our target property
-      if ( expr.getArg1() == getPartitionProperty() ) {
+      if ( expr.getArg1() == prop ) {
         if ( predicate.getClass() == Eq.class ) {
           return expr.getArg2().f(expr);
+        }
+        if ( predicate.getClass() == In.class ) {
+          Object values = expr.getArg2().f(expr);
+          if ( values instanceof Object[] ) return values;
+          if ( values instanceof java.util.List ) return ((java.util.List) values).toArray();
         }
         /*
         // For range predicates, you could return a Range object or array
@@ -562,7 +615,7 @@ public class PartitionedDAO
 
       // Process each argument in the AND predicate
       for ( Predicate arg : andPredicate.getArgs() ) {
-        Object value = extractPredicateValue(arg);
+        Object value = extractPredicateValue(arg, prop);
         if ( value != null ) {
           return value;
         }
@@ -570,6 +623,51 @@ public class PartitionedDAO
     }
 
     return null;
+  }
+
+  /** Path of the leaf partition this object routes to, one segment per
+      level ("<a>~<b>" for two levels), built the same way put_ routes. A
+      nested partitioned delegate is asked for its own segment; a leaf ends
+      the path. */
+  public String leafPath(FObject obj) {
+    String part = getPartition(obj);
+    DAO    d    = getDelegate(part);
+    return d instanceof PartitionedDAO ? part + SEPARATOR + ((PartitionedDAO) d).leafPath(obj) : part;
+  }
+
+  /** A blank instance of `of` carrying only the partition-key properties of
+      obj, at every level. The values, not the partition names: partitionPredicate
+      turns them back into the terms the router understands. */
+  public FObject partitionKey(FObject obj) {
+    try {
+      FObject key = (FObject) getOf().newInstance();
+      copyPartitionKey(obj, key);
+      return key;
+    } catch ( java.lang.Exception e ) {
+      throw new RuntimeException(e);
+    }
+  }
+
+  protected void copyPartitionKey(FObject from, FObject to) {
+    PropertyInfo prop = (PropertyInfo) getPartitionProperty();
+    prop.set(to, prop.get(from));
+    DAO d = getDelegate(getPartition(from));
+    if ( d instanceof PartitionedDAO ) ((PartitionedDAO) d).copyPartitionKey(from, to);
+  }
+
+  /** The predicate that routes to exactly the leaf holding `key` and is true
+      for every row in it, at every level. Equality on the partition property
+      here; DatePartitionedDAO answers with the partition's date range. */
+  public Predicate partitionPredicate(FObject key) {
+    Predicate mine = levelPredicate(key);
+    DAO       d    = getDelegate(getPartition(key));
+    return d instanceof PartitionedDAO
+      ? foam.mlang.MLang.AND(mine, ((PartitionedDAO) d).partitionPredicate(key))
+      : mine;
+  }
+
+  protected Predicate levelPredicate(FObject key) {
+    return EQ(getPartitionProperty(), getPartitionProperty().f(key));
   }
 
   /** Copy a legacy single-file journal's records into this DAO's per-partition

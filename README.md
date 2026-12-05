@@ -55,6 +55,21 @@ From the root of the FOAM repository, execute:
 
 See [INSTALL.md](INSTALL.md) for more detailed installation notes.
 
+### Optional: Python Jobs
+
+`PythonJob` allows long-running Python processes (e.g. ML training) to run as
+tracked server-side jobs with live output streaming in the browser. It requires:
+
+* [uv](https://docs.astral.sh/uv/) — Python environment and package manager
+
+Install uv:
+
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+
+To verify all AI/Python prerequisites are in place:
+
+    ./build.sh check-ai
+
 ## Building
 ### Build and run Java webserver
 
@@ -121,10 +136,13 @@ All code should follow the [style guide.](doc/guides/StyleGuide.md)
 
 ## Testing
 To run all, Java and Javacript, tests from the command-line, run:
-`./build.sh --run-tests`
+`./build.sh -W9090 --run-tests`
 
 To run individual tests from the command-line, run:
-`./build.sh --run-tests:testName1,testName2,...testNameN`
+`./build.sh -W9090 --run-tests:testName1,testName2,...testNameN`
+
+The `-W9090` option runs the test server on port 9090 so that it doesn't conflict
+with a server that may already be running on the default port 8080.
 
 <!--
 * _npm test_ runs standard unit tests.
@@ -166,7 +184,6 @@ The full set of guides is published at **[foam-foundation.github.io/foam3/guides
 
 ## Live Demos
 Launch FOAM 
-- [FOAM By Example](http://localhost:8080/foam3/src/foam/demos/examples/index.html)
 - [Seven GUIs](http://localhost:8080/foam3/src/foam/demos/sevenguis/index.html)
 - [Other Demos](http://localhost:8080/foam3/src/foam/demos/index.html)
 

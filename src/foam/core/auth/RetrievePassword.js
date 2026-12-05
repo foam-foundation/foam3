@@ -82,13 +82,6 @@ foam.CLASS({
         en: 'Unable to find user with email: ',
         fr: 'Impossible de trouver un utilisateur avec un e-mail'
       }
-    },
-    {
-      name: 'USER_NOT_FOUND_ERROR_TITLE',
-      messageMap: {
-        en: 'Invalid Email',
-        fr: 'Email invalide'
-      }
     }
   ],
 
@@ -195,16 +188,14 @@ foam.CLASS({
           if ( e && this.UserFeedbackAware.isInstance(e) && e.userFeedback &&
                e.alertType == this.UserFeedbackAlertType.NOTIFICATION ) {
             var uf = e.userFeedback;
-            msg = e.message = uf.message;
-            subMsg = uf.subMessage;
+            msg = e.message = uf.getTranslation(this.translationService);
+            subMsg = uf.subMessage && uf.getTranslation(this.translationService, 'subMessage');
             logLevel = uf.status == this.UserFeedbackStatus.ERROR ? this.LogLevel.ERROR : this.LogLevel.INFO;
           } else if ( this.UserNotFoundException.isInstance(e.exception) ) {
             msg = e.message = this.USER_NOT_FOUND_ERROR_MSG + this.email;
           } else if ( this.DuplicateEmailException.isInstance(e.exception) ) {
             this.usernameRequired = true;
             msg = e.message = this.DUPLICATE_ERROR_MSG;
-          } else if ( e.message && e.message.contains("Invalid") ) {
-            msg = e.message = this.USER_NOT_FOUND_ERROR_TITLE;
           }
           this.notify(msg, subMsg, logLevel, true);
           throw err;

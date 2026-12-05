@@ -59,7 +59,7 @@ FooBarServiceTest
 	 ✘ FAILURE: Expecting xyz
 ```
 
-Per test output is limited by a buffer. If a Test Case has a large number of tests, the `FAILURE`s may not be output as they are reported last.  In this scenario, set property `onlyReportFailed` to `true` in the Test Case as follows to use the buffer for failure messages.
+Per test output is limited by a buffer. A client-side Test Case that fills it moves its `FAILURE`s to the front, so they are always shown. A server-side Test Case writes in run order, so with a large number of tests its `FAILURE`s may be cut off. In that case, set property `onlyReportFailed` to `true` in the Test Case as follows to use the buffer for failure messages.
 ```
   properties: [
     {

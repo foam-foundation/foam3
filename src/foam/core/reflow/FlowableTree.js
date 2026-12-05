@@ -107,6 +107,11 @@ foam.CLASS({
     }
   `,
 
+  messages: [
+    { name: 'HIDE', message: 'Hide' },
+    { name: 'SHOW', message: 'Show' }
+  ],
+
   properties: [
     'selected',
     {
@@ -173,6 +178,14 @@ foam.CLASS({
               left: contextMenuData.x + 'px',
               top: contextMenuData.y + 'px'
             })
+            .start('div')
+              .addClass(self.myClass('context-menu-item'))
+              .on('click', () => {
+                contextMenuData.item.shown = ! contextMenuData.item.shown;
+                self.contextMenuVisible = false;
+              })
+              .add(contextMenuData.item.shown ? self.HIDE : self.SHOW)
+            .end()
             .start('div')
               .addClass(self.myClass('context-menu-item'))
               .on('click', () => {
@@ -347,7 +360,7 @@ foam.CLASS({
       isAvailable: function(isChildLocked) {
         return ! isChildLocked;
       },
-      code: function() { 
+      code: function() {
         var root = this.flowRoot();
         if ( root.isChildLocked_() ) return;
         root.deleteFlowChild(this);

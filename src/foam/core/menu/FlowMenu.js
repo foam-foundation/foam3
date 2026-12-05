@@ -20,20 +20,28 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.reflow.Flow',
       name: 'flow'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.core.reflow.FlowMode',
+      name: 'flowMode',
+      value: 'PRESENTATION_ONLY',
+      documentation: `How the flow opens. The default shows the flow with no prompt
+        line; CHAT_ONLY adds one, still without the editor.`
     }
   ],
 
   methods: [
     function select(X, menu) {
-      /** Include flowMode in route to preserve PRESENTATION_ONLY mode. **/
+      /** Include flowMode in route to preserve the menu's mode. **/
       if ( this.currentMenu?.id === menu.id ) return;
-      X.routeTo(menu.id + '?flowMode=PRESENTATION_ONLY');
+      X.routeTo(menu.id + '?flowMode=' + this.flowMode.name);
     },
     function createView(X) {
       return {
         class: "foam.core.reflow.Console",
         route: this.flow,
-        flowMode: "PRESENTATION_ONLY"
+        flowMode: this.flowMode
       };
     }
   ]

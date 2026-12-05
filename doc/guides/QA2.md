@@ -110,7 +110,7 @@ An outcome with no predicate is never ruled out (`QA.js:308`).
 After every answer, the wizard counts the candidates (`QAWizardView.advance_()`, `src/foam/u2/qa/QAWizardView.js:215-256`):
 
 - **one left:** it applies that outcome and shows the result step;
-- **none left:** the result step says "No candidates eligible..." (`QAWizardView.js:42`, `:294-298`);
+- **none left:** the result step says "No candidates eligible..." under a "No match found" label (`QAWizardView.js:42`, `:294-298`, `:467-469`);
 - **several left, and a question still worth asking:** it asks that question;
 - **several left, and no question worth asking:** it picks one itself.
 

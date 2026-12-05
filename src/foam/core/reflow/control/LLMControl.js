@@ -13,15 +13,17 @@ foam.CLASS({
     Chat-style prompt for users who only talk to the agent. Whatever is typed
     is sent as an 'agent' command, so the console behaves like a conventional
     LLM chat window. With Dry Run ticked the agent only proposes the
-    commands it generates, without running them.
+    commands it generates, without running them. Show Work, ticked by
+    default, is passed to the agent as the showWork option.
   `,
 
   imports: [ 'eval_' ],
 
   messages: [
-    { name: 'DRY_RUN_LABEL', message: 'Dry Run' },
-    { name: 'ASK',           message: 'Ask the agent...' },
-    { name: 'THINKING',      message: 'Thinking...' }
+    { name: 'DRY_RUN_LABEL',   message: 'Confirm' },
+    { name: 'SHOW_WORK_LABEL', message: 'Show Work' },
+    { name: 'ASK',             message: 'Ask the agent...' },
+    { name: 'THINKING',        message: 'Thinking...' }
   ],
 
   css: `
@@ -43,7 +45,7 @@ foam.CLASS({
       padding-right: 0;
       width: 100%;
     }
-    <<dryRun {
+    <<toggle {
       display: flex;
       align-items: center;
       gap: 4px;
@@ -60,7 +62,13 @@ foam.CLASS({
     },
     {
       class: 'Boolean',
-      name: 'dryRun'
+      name: 'dryRun',
+      label: 'Confirm'
+    },
+    {
+      class: 'Boolean',
+      name: 'showWork',
+      value: true
     },
     {
       class: 'String',
@@ -79,8 +87,12 @@ foam.CLASS({
           .on('keydown', this.onKeyDown)
         .end()
         .start()
-          .addClass(this.myClass('dryRun'))
+          .addClass(this.myClass('toggle'))
           .add(this.DRY_RUN, this.DRY_RUN_LABEL)
+        .end()
+        .start()
+          .addClass(this.myClass('toggle'))
+          .add(this.SHOW_WORK, this.SHOW_WORK_LABEL)
         .end();
       //        .add(this.SUBMIT.clone().copyFrom({ toolTip: this.SUBMIT.label, label: '' })) // Leave, might want to use later
     }
@@ -98,7 +110,7 @@ foam.CLASS({
 
         this.status = this.THINKING;
         try {
-          await this.eval_(`agent(${JSON.stringify(prompt)}, ${this.dryRun})`);
+          await this.eval_(`agent(${JSON.stringify(prompt)}, {showBubble: true, dryRun: ${this.dryRun}, showWork: ${this.showWork}})`);
         } finally {
           this.status = this.ASK;
         }

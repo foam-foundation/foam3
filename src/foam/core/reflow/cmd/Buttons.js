@@ -12,6 +12,11 @@ foam.CLASS({
     classes: [
     {
       name: 'FlowActionArrayHolder',
+
+      methods: [
+        function toSummary() { return this.actions.length + ' buttons'; }
+      ],
+
       properties: [
         {
           class: 'FObjectArray',
@@ -34,6 +39,8 @@ foam.CLASS({
 
   properties: [
     [ 'description', 'Buttons group with custom logic' ],
+    [ 'category', 'input' ],
+    [ 'color', '$success400' ],
     'holder_'
   ],
 

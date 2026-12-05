@@ -132,7 +132,7 @@ foam.CLASS({
           .limit(10)
           .select(new ArraySink())).getArray();
         int above = 0;
-        for ( Object o : found ) if ( ((VectorEmbedding) o).getScore() >= getMinScore() ) above++;
+        for ( Object o : found ) if ( ((VectorEmbedding) o).getSearchScore() >= getMinScore() ) above++;
         return above;
       `
     }

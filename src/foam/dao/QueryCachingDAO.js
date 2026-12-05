@@ -98,7 +98,7 @@ foam.CLASS({
     // RemoveAll invalidates cache and is forwarded to the source.
     function removeAll_(x, skip, limit, order, predicate) {
       this.purgeCache();
-      this.delegate.removeAll_(x, skip, limit, order, predicate);
+      return this.delegate.removeAll_(x, skip, limit, order, predicate);
     },
 
     function cmd_(x, obj) {

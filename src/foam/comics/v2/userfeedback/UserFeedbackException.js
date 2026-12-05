@@ -22,6 +22,16 @@ foam.CLASS({
     setUserFeedback(feedback);
     setAlertType(alertType);
   }
+
+  // An error notification the client translates from a locales.jrl row; getMessage() is the English text with the \${key}s filled in.
+  public UserFeedbackException(String template, String... templateKV) {
+    this(new UserFeedback(UserFeedbackStatus.ERROR, template, null, templateKV), UserFeedbackAlertType.NOTIFICATION);
+    String message = template;
+    for ( int i = 0 ; i + 1 < templateKV.length ; i += 2 ) {
+      message = message.replace("\${" + templateKV[i] + "}", templateKV[i + 1]);
+    }
+    setMessage(message);
+  }
   `,
 
   properties: [

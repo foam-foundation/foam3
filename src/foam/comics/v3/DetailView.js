@@ -458,8 +458,8 @@ foam.CLASS({
               var currentFeedback = o.userFeedback;
               while ( currentFeedback ) {
                 var logLevel = currentFeedback.status == self.UserFeedbackStatus.ERROR ? self.LogLevel.ERROR : self.LogLevel.INFO;
-                var msg = self.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.'+currentFeedback.message, currentFeedback.message, currentFeedback.messageTemplateMap);
-                var subMsg = currentFeedback.subMessage && self.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.'+currentFeedback.subMessage, currentFeedback.subMessage, currentFeedback.messageTemplateMap);
+                var msg = currentFeedback.getTranslation(self.translationService);
+                var subMsg = currentFeedback.subMessage && currentFeedback.getTranslation(self.translationService, 'subMessage');
                 self.notify(msg, subMsg, logLevel, true);
                 currentFeedback = currentFeedback.next;
               }
@@ -480,7 +480,7 @@ foam.CLASS({
             var currentFeedback = e.userFeedback;
             let fn = this.notify.bind(this);
             if ( e.alertType == this.UserFeedbackAlertType.ALERT ) {
-              var msg = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.'+currentFeedback.message, currentFeedback.message, currentFeedback.messageTemplateMap);
+              var msg = currentFeedback.getTranslation(this.translationService);
               fn = () => {
                 this.ConfirmationModal.create({
                   title: this.ERROR_MSG,
@@ -495,8 +495,8 @@ foam.CLASS({
             }
             while ( currentFeedback ) {
               var logLevel = currentFeedback.status == this.UserFeedbackStatus.ERROR ? this.LogLevel.ERROR : this.LogLevel.INFO;
-              var msg = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.message.'+currentFeedback.message, currentFeedback.message, currentFeedback.messageTemplateMap);
-              var subMsg = this.translationService.getTranslation(foam.locale, 'foam.comics.v2.userfeedback.UserFeedback.subMessage.'+currentFeedback.subMessage, currentFeedback.subMessage, currentFeedback.messageTemplateMap);
+              var msg = currentFeedback.getTranslation(this.translationService);
+              var subMsg = currentFeedback.getTranslation(this.translationService, 'subMessage');
               fn(msg, subMsg, logLevel, true);
 
               currentFeedback = currentFeedback.next;

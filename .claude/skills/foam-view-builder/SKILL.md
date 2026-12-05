@@ -7,6 +7,8 @@ description: Use when building, designing, or modifying FOAM UI views. Triggers 
 
 Build correct, production-ready FOAM views following patterns established in the codebase.
 
+A chart (bar, line, pie, a dashboard chart) is a `foam.u2.chart` view: use `foam-chart-builder` for it.
+
 ## Critical Mental Model
 
 **FOAM views are declarative and reactive.** Properties drive the DOM. Use FOAM's slot/dynamic system for reactivity instead of manual DOM manipulation. Key principles:
@@ -346,10 +348,10 @@ view: function(_, X) {
 | `this.myClass()` inside dynamic() | `self.myClass()` (capture self first) |
 | `this.method()` inside event handler | `self.method()` |
 | Inline `style="..."` | CSS classes with the `<<` self-selector (`^` is the deprecated spelling) |
-| Hardcoded colors (`#04338D`, `red`) | FOAM semantic tokens (`$primary500`, `$textDestructive`) — theme/dark-mode aware (3.2) |
+| Hardcoded colors or font values (`#04338D`, `red`, `font-weight: 600`) | FOAM semantic tokens (`$primary500`, `$textDestructive`, `$font-medium`) from `src/foam/u2/CSSTokens.js` — theme/dark-mode aware (3.2). `CSSAuditTest` fails the build on either (`src/foam/core/theme/test/CSSAuditTest.js:432`) |
 | Raw color scale (`$blue500`) when semantic exists | Use semantic alias (`$primary500`) (3.2) |
 | Hand-rolled `font-size` / `font-weight` in custom CSS | Global typography class — `addClass('h300')`, `addClass('p-bold')`, `addClass('p-label')` (3.2.1) |
-| `font-weight: 600` / `font-size: 14px` literals | `$font-medium` / `$header-xxs` weight + size tokens (3.2) |
+| `font-weight: 600` / `font-size: 14px` literals | `$font-medium` / `$header-xxs` weight + size tokens (3.2). `CSSAuditTest`, a server test, fails CI on any colour or font literal in `css:` (`src/foam/core/theme/test/CSSAuditTest.js:432-440`) |
 | Redefining body font / `font-family` per view | Already on `body` via `$fontFamily` (Fonts.js) — don't redeclare |
 | `foam.lookup('known.Model')` | `requires: ['known.Model']` + `this.Model` |
 | `imports: ['ctrl']` for exported fn | `imports: ['pushMenu']` directly |
@@ -358,6 +360,7 @@ view: function(_, X) {
 | Recreating reactive views | Cache element + `moveTo()` |
 | A listener or method named `load` in a view | Another name (`loadData`): `foam.u2.Element.load()` is the step that renders the element (`Element2.js:764`), so the view stays an empty `<div>` with none of its classes. A listener named `load` logs `Assertion failed: Attempt to override non-listener load` as the class loads (`Listener.js:103-106`); a method named `load` logs nothing |
 | Only a `view` on a property shown in read-only summary rows | Add a `tableCellFormatter`: in VIEW mode on a row wider than 320px, `foam.u2.detail.RowPropertyView` draws `tableCellFormatter`, not `view` (`RowPropertyView.js:58,81-88`), so a Reference shows its raw id. For the summary text, use `foam.u2.view.ReferenceToSummaryCellFormatter` (references/patterns.md, Reference Formatter); to keep the view itself, such as a link that opens a popup, tag it from the formatter |
+| A popup or dialog opened from a read-only summary screen, showing its own properties in VIEW mode | Register `foam.u2.PropertyBorder` back in the popup view's `init()`: `var x = this.__context__.createSubContext(); x.register(foam.u2.PropertyBorder, 'foam.u2.PropertyBorder'); this.__context__ = x;`. The summary's `foam.u2.detail.TabularSectionView` registers `RowPropertyView` as `foam.u2.PropertyBorder` (`TabularSectionView.js:48-50`) and the popup inherits that context. In VIEW mode a `RowPropertyView` wider than 320px draws `tableCellFormatter`, not `view`, so the rows show while the popup is still narrow, then go empty. Name the class directly; `requires:` resolves through the same context and returns `RowPropertyView` |
 | Full rerender on array change | Track by `$UID`, surgical add/remove |
 | Manual `.sub()` for property changes | `on: ['this.propertyChange.prop']` on listener |
 | `FObjectArrayView` for arrays | `TitledArrayView` with `valueView` + `propertyWhitelist` |

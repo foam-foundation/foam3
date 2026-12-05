@@ -30,6 +30,12 @@ foam.ENUM({
       glyphName: 'hintInfo' 
     },
     {
+      name: 'IMPORTANT',
+      label: 'Important',
+      cssClass: 'important',
+      glyphName: 'hintInfo'
+    },
+    {
       name: 'WARNING',
       label: 'Warning',
       cssClass: 'warning',

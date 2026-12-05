@@ -7,8 +7,9 @@
 foam.POM({
   name: 'test',
   files: [
-    { name: 'VectorStoreDAOTest',         flags: 'js&test|java&test' },
+    { name: 'VectorStoreMinScoreTest',    flags: 'js&test|java&test' },
     { name: 'VectorStoreMemoryBenchmark', flags: 'js&test|java&test' },
-    { name: 'VectorStoreSearchBenchmark', flags: 'js&test|java&test' }
+    { name: 'VectorStoreSearchBenchmark', flags: 'js&test|java&test' },
+    { name: 'RAGServiceTest',             flags: 'js&test|java&test' }
   ]
 });

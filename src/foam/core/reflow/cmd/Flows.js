@@ -9,7 +9,12 @@ foam.CLASS({
   name: 'Flows',
   extends: 'foam.core.reflow.cmd.Command',
 
-  requires: [ 'foam.core.reflow.Flow' ],
+  mixins: [ 'foam.mlang.Expressions' ],
+
+  requires: [
+    'foam.core.reflow.Flow',
+    'foam.core.reflow.FlowDocumentGroupingList'
+  ],
 
   imports: [ 'flowDAO?' ],
 
@@ -20,18 +25,20 @@ foam.CLASS({
   methods: [
     function execute(q) {
       if ( ! this.flowDAO ) return;
-      if ( q ) q = q.toLowerCase();
-      var self = this;
-      this.out.start('table').attr('cellpadding', '6px').select(this.flowDAO.orderBy(this.Flow.CATEGORY, this.Flow.NAME), function(f) {
-        if ( q != undefined && (f.id + f.category + f.status + f.description).toLowerCase().indexOf(q) == -1 ) return;
-        // TODO: use a real TableView instead
-        // FROM flowDAO ORDER BY -category,name COLUMNS category,name,status,description TO CSV
-        this.start('tr').
-          start('td').add(f.category).end().
-          start('td').start(self.Link).add(f.name).on('click', () => self.eval_('load("' + f.name + '")')).end().end().
-          start('td').call(function() { f.STATUS.tableCellFormatter.f.call(this, f.status); }).end().
-          start('td').add(f.description).end().
-        end();
+      var dao = this.flowDAO;
+      // "flows test" keeps flows with "test" anywhere in their name, category,
+      // status or description, ignoring case.
+      if ( q ) dao = dao.where(this.OR(
+        this.CONTAINS_IC(this.Flow.NAME,        q),
+        this.CONTAINS_IC(this.Flow.CATEGORY,    q),
+        this.CONTAINS_IC(this.Flow.STATUS,      q),
+        this.CONTAINS_IC(this.Flow.DESCRIPTION, q)
+      ));
+      this.out.tag(this.FlowDocumentGroupingList, {
+        data:             dao,
+        groupExpr:            this.Flow.CATEGORY,
+        hideKnowledgeKeyword: false,
+        showEmptyMessage:     true
       });
     },
 

@@ -54,6 +54,8 @@ foam.CLASS({
 
   methods: [
     async function execute(q) {
+      this.addValue(foam.core.reflow.ai.ChatBubbleView.create({data: q}, this));
+
       try {
         var options = this.LLMOptions.create({
           systemPrompt: this.systemPrompt,
@@ -67,7 +69,7 @@ foam.CLASS({
 
         var result = await this.llmService.complete(null, request);
 
-        this.out.tag(this.Markdown, {markdown: result.content});
+        this.addValue(foam.core.reflow.ai.ChatBubbleView.create({data: result.content, align: 'left'}, this));
       } catch (e) {
         this.notify('LLM error: ' + e.message, '', this.LogLevel.ERROR);
         //        this.response = '**Error:** ' + e.message;

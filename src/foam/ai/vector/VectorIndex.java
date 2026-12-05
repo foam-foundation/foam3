@@ -453,6 +453,10 @@ public class VectorIndex {
    * minScore is the lowest score a row needs. A finite minScore scores each row first and
    * leaves out a row below it before the predicate sees it; negative infinity keeps every row.
    */
+  public List<Hit> search(float[] query, String model, String[] partitions, Predicate predicate, int k) {
+    return search(query, model, partitions, predicate, Float.NEGATIVE_INFINITY, k);
+  }
+
   public List<Hit> search(
     float[] query, String model, String[] partitions, Predicate predicate, float minScore, int k) {
     List<Hit> result = new ArrayList<>();

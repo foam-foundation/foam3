@@ -14,8 +14,7 @@ foam.CLASS({
   requires: [
     'foam.ai.llm.CompletionRequest',
     'foam.ai.llm.LLMOptions',
-    'foam.core.reflow.Markdown',
-    'foam.log.LogLevel'
+    'foam.core.reflow.Markdown'
   ],
 
   imports: [

@@ -577,12 +577,7 @@ foam.CLASS({
       isFramed: true,
       code: function() {
         if ( ! this.of ) return [];
-        // selectedColumnNames keeps only names, as the memento and columnStorage
-        // save them, so a column given as an object ({ name, label }) is found again in columns.
-        var cols = this.editColumnsEnabled ?
-          this.selectedColumnNames.map(n => ( this.columns || [] ).find(c =>
-            this.columnHandler.canColumnBeTreatedAsAnAxiom(c) && c.name === n) || n) :
-          this.columns;
+        var cols = this.editColumnsEnabled ? this.selectedColumnNames : this.columns;
         // Filter out any columns not preset in allColumns since that performs the permission checks before being populated
         Promise.all(this.filterColumnsThatAllColumnsDoesNotIncludeForArrayOfColumns(this, cols).map(
           c => foam.Array.isInstance(c) ?

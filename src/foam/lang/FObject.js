@@ -205,6 +205,15 @@ foam.LIB({
       return !! ( o && o.cls_ && this.isSubClass(o.cls_) );
     },
 
+    function deepSubObjects_(v) {
+      /**
+       * The objects deepSub() walks into from a value: the value itself, or
+       * each distinct object in an array. A Property is never walked.
+       */
+      var ok = o => foam.lang.FObject.isInstance(o) && ! foam.lang.Property.isInstance(o);
+      return foam.Array.isInstance(v) ? [ ...new Set(v.filter(ok)) ] : ok(v) ? [ v ] : [];
+    },
+
     function isSubClass(c) {
       /**
        * Determine if a class is either this class, a sub-class, or
@@ -481,7 +490,11 @@ foam.CLASS({
 
         // Avoid creating slot and publishing event if nobody is listening.
         if ( this.hasListeners('propertyChange', name) ) {
-          this.pub('propertyChange', name, this.slot(name));
+          // Set the slot's previous value as a set() does, otherwise a
+          // listener reading getPrev() sees the value from an earlier change.
+          var slot = this.slot(name);
+          slot.setPrev(oldValue);
+          this.pub('propertyChange', name, slot);
         }
       }
     },
@@ -1076,71 +1089,81 @@ foam.CLASS({
     },
 
     function deepSub(listener, opt_props) {
-      var cleanup = foam.lang.FObject.create();
-      var visited = new Map();
+      /**
+       * Call listener on every propertyChange of this object and of every
+       * FObject reachable from it through property values and array
+       * elements, at any depth. Returns a detachable which removes every
+       * subscription made.
+       *
+       * opt_props limits the properties watched on this object only; objects
+       * below it are watched through all of their non-transient properties.
+       *
+       * Every non-transient property is read, which runs its factory or
+       * expression if it has no value yet. Building a value publishes no
+       * change, and neither does the first set of a property nobody has
+       * read, so a value left unbuilt would never be heard.
+       * Arrays are walked when their property is set: a push() into the
+       * same array publishes nothing, so the new element is not heard.
+       *
+       * An object reachable by two paths is counted once per path, so
+       * dropping one path, e.g. team.lead = otherPerson while the old lead
+       * is still in team.members, keeps it watched. A cycle of objects
+       * which no longer hangs from this object stays watched until detach().
+       */
+      var self    = this;
+      // One entry per watched object: subs are its propertyChange
+      // subscriptions, count is the number of paths reaching it, and
+      // children maps a property name to the objects walked from its value.
+      var watched = new Map();
 
-      function updateSub_(o, n, path) {
-        // console.log('*** Update', path);
-
-        // TODO: cleanup old listeners
-        if ( foam.lang.FObject.isInstance(o) ) {
-          var sub = visited.get(o);
-          if ( sub ) sub.detach();
-          visited.delete(o);
-        } else if ( foam.Array.isInstance(o) ) {
-          for ( let i = 0 ; i < o.length ; i++ ) {
-            updateSub_(o[i], null, path);
-          }
-        }
-
-        if ( foam.lang.FObject.isInstance(n) ) {
-          visit_(n, path);
-        } else if ( foam.Array.isInstance(n) ) {
-          for ( let i = 0 ; i < n.length ; i++ ) {
-            let e = n[i];
-            visit_(e, [...path, i]);
-          }
-        }
+      function walk(o, e, name) {
+        var objs = foam.lang.FObject.deepSubObjects_(o[name]);
+        objs.forEach(retain);
+        e.children[name] = objs;
       }
 
-      function listener_() {
-        // console.log('*** Change', arguments);
-        var oldValue = arguments[arguments.length-1].oldValue;
-        var newValue = arguments[arguments.length-1].get();
+      function retain(o) {
+        var e = watched.get(o);
+        if ( e ) { e.count++; return; }
 
-        updateSub_(oldValue, newValue, [arguments[2]]);
-        listener.apply(null, arguments);
-      }
+        e = { count: 1, subs: [], children: Object.create(null) };
+        watched.set(o, e);
 
-      function visit_(o, path, opt_props) {
-        if ( ! o || ! o.cls_ || foam.lang.Property.isInstance(o) || visited.has(o) ) return;
+        var l = function(_, __, name) {
+          // Walk the new value before releasing the old one, so an object
+          // found in both keeps its subscriptions.
+          var old = e.children[name];
+          walk(o, e, name);
+          old.forEach(release);
+          listener.apply(null, arguments);
+        };
 
-        var props = opt_props || o.cls_.getAxiomsByClass(foam.lang.Property);
+        var props = o === self && opt_props ? opt_props :
+          o.cls_.getAxiomsByClass(foam.lang.Property).filter(p => ! p.transient);
 
-        if ( opt_props ) {
-          for ( let prop of props ) {
-            var value = prop.get(o);
-            visited.set(o, o.propertyChange.sub(prop.name, listener_));
-            updateSub_(null, value, [...path, prop.name]);
-          }
-        } else {
-          var sub = foam.lang.FObject.create();
-
-          for ( let prop of props ) {
-            if ( ! prop.transient ) {
-              // if ( o.hasOwnProperty(prop.name) ) {
-                var value = prop.get(o);
-                updateSub_(null, value, [...path, prop.name]);
-              // }
-              sub.onDetach(o.propertyChange.sub(prop.name, listener_));
-            }
-          }
-          visited.set(o, sub);
+        for ( let prop of props ) {
+          e.subs.push(o.propertyChange.sub(prop.name, l));
+          walk(o, e, prop.name);
         }
       }
 
-      visit_(this, [], opt_props);
-      return cleanup; // Return detachable subscription
+      function release(o) {
+        var e = watched.get(o);
+        if ( ! e || --e.count > 0 ) return;
+        watched.delete(o);
+        e.subs.forEach(s => s.detach());
+        for ( var name in e.children ) e.children[name].forEach(release);
+      }
+
+      retain(this);
+
+      var sub = foam.lang.FObject.create();
+      sub.onDetach(function() {
+        // Ignore the counts: a cycle never reaches zero.
+        watched.forEach(e => e.subs.forEach(s => s.detach()));
+        watched.clear();
+      });
+      return sub;
     }
   ]
 });

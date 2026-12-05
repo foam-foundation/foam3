@@ -83,7 +83,11 @@ foam.CLASS({
       methods: [
         function render() {
           let arrView = this.arrayView
-          var summaryType = arrView.title || this.value.toSummary ? this.value$.map(v => v.toSummary()) : ('New ' + arrView.of.model_.label);
+          // value$.map() alone would only rerun when the row gets a new
+          // object, so a title typed into a new row stayed empty; deep() also
+          // reruns it on edits inside the object, e.g. its firstName.
+          // this.slot() releases the slot when the row detaches.
+          var summaryType = arrView.title || ( this.value.toSummary ? this.slot(v => v.toSummary(), this.value$.deep()) : 'New ' + arrView.of.model_.label );
           var summaryTypeClass = this.value.toCSSClassName ? this.value$.map(v => v.toCSSClassName().code()) : 'default';
 
           this
@@ -177,7 +181,7 @@ foam.CLASS({
         : (self.collapseBehaviour == 'START_COLLAPSED');
 
       var row = self.CollapsableRow.create({ index: i, value: e, collapsed: initialCollapsed, of: self.of });
-      row.onDetach(row.sub(self.updateDataWithoutFeedback));
+      self.watchRow(row);
       row.onDetach(row.collapsed$.sub(function() {
         self.collapseState[key] = row.collapsed;
       }));

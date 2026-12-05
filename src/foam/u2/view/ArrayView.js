@@ -68,6 +68,16 @@ foam.CLASS({
       value: true
     },
     {
+      class: 'Boolean',
+      name: 'deep',
+      documentation: `
+        Republish data on edits at any depth inside a row's object, e.g. an
+        element's address.city, not only on edits to the element itself.
+        A non-transient reference from an element back to its container then
+        republishes in a loop, so mark it transient. Cost: see DeepSlot.
+      `
+    },
+    {
       name: 'disabledData_',
       documentation: 'Optional list of choices that should be disabled',
       expression: function(allowDuplicates, data) {
@@ -279,13 +289,26 @@ foam.CLASS({
     },
     function buildRow(e, i, self) {
       var row = self.Row.create({ index: i, value: e });
-      e && e.sub && e.sub(self.updateDataWithoutFeedback);
-      row.onDetach(row.sub(
-        'propertyChange',
-        'value',
-        self.updateDataWithoutFeedback
-      ));
+      self.watchRow(row);
       return row;
+    },
+    function watchRow(row) {
+      // Republish data when the row gets a new value or its object changes,
+      // at any depth when deep is set; detached with the row.
+      var update = this.updateDataWithoutFeedback;
+      if ( this.deep ) {
+        row.onDetach(row.value$.deep().sub(update));
+        return;
+      }
+      // Follow the row's current object, moving to a new one when it is replaced.
+      var valueSub;
+      var watch = () => {
+        valueSub && valueSub.detach();
+        valueSub = row.value && row.value.sub ? row.value.sub(update) : null;
+      };
+      watch();
+      row.onDetach(row.value$.sub(() => { watch(); update(); }));
+      row.onDetach(() => valueSub && valueSub.detach());
     },
     function addAction() {
       return this.E().start(this.ADD_ROW, {

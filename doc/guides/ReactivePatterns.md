@@ -47,7 +47,7 @@ var slot = person.slot(function(fname, lname) { return fname + ' ' + lname; });
 
 ---
 
-## 3. `obj.slot('a$b$c')` or `obj.a$.dot('b').dot('c')` — Deep Slot Chain
+## 3. `obj.slot('a$b$c')` or `obj.a$.dot('b').dot('c')` — Slot Chain
 
 **Source**: `FObject.js:792-802` splits on `$` then calls `slot.dot()`. `Slot.js:72-87` `dot()` creates `SubSlot` instances.
 
@@ -73,6 +73,8 @@ Each `SubSlot.parentChange` listener (line 384) does:
 2. Gets the new parent value
 3. If the new value has the axiom, subscribes to `newValue.slot(name)`
 4. Fires `valueChange` to propagate
+
+A chain ends at an object, not inside it: an edit to `currency`'s own properties publishes nothing on the chain. To react to edits inside an object, use `x$.deep()` (see [Slots](Slots.md)).
 
 **Use case**: When you need to reactively track a deeply nested property, and any object along the chain might be swapped out. The chain automatically re-wires.
 

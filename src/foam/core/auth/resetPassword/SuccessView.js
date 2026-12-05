@@ -14,8 +14,9 @@ foam.CLASS({
   imports: [
     'loginView?',
     'notify',
-    'pushMenu',
-    'stack'
+    'requestLogin',
+    'stack',
+    'window'
   ],
 
   requires: [
@@ -93,7 +94,8 @@ foam.CLASS({
             .start().addClass('Back-Button')
               .add('Back to Sign In')
               .on('click', function() {
-                this.pushMenu('sign-in');
+                self.window.history.replaceState(null, null, self.window.location.origin);
+                self.requestLogin();
               })
             .end()
           .end()

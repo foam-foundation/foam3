@@ -14,7 +14,10 @@ foam.CLASS({
 
   implements: [ 'foam.core.reflow.TreeCellFormatter' ],
 
-  requires: [ 'foam.core.reflow.TreeCellFormatter' ],
+  requires: [
+    'foam.core.reflow.TreeCellFormatter',
+    'foam.u2.ReadWriteView'
+  ],
 
   css: `
     <<dependent {
@@ -22,6 +25,10 @@ foam.CLASS({
     }
     <<error {
       color: $textDestructive;
+    }
+    <<blockHidden {
+      opacity: 0.5;
+      font-style: italic;
     }
   `,
 
@@ -66,9 +73,10 @@ foam.CLASS({
         let dependent$ = this.softSelected$.map(s => s && s.dependencies.indexOf(this.flowName) != -1);
 
         e.enableClass(this.myClass('error'), this.error$);
+        e.enableClass(this.myClass('blockHidden'), this.shown$.map(s => ! s));
         e.parentNode.enableClass(this.myClass('dependent'), dependent$);
         e.tooltip$ = this.error$;
-        e.add(this.flowName$);
+        e.tag(this.ReadWriteView, { data$: this.flowName$ });
       }
     },
     {
@@ -90,6 +98,15 @@ foam.CLASS({
       expression: function(dependencies) {
         return dependencies.length != 0;
       }
+    },
+    {
+      class: 'Boolean',
+      name: 'childTransient',
+      hidden: true,
+      transient: true,
+      documentation: `When true, this block's children are not saved with the flow and
+        addFlowChild() ignores new ones. An 'include' block sets it once its flow is in,
+        so each load includes a fresh copy of the library flow instead of a saved one.`
     }
   ],
 
@@ -147,7 +164,7 @@ foam.CLASS({
     },
 
     function addFlowChild(f) {
-      if ( f.deleted_ ) return;
+      if ( f.deleted_ || this.childTransient ) return;
       f.flowParent = this;
       this.flowChildren$push(f);
       this?.addFlowChild_(f);

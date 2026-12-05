@@ -17,7 +17,7 @@ foam.CLASS({
     'foam.core.reflow.TreeCellFormatter'
   ],
 
-  imports: [ 'data', 'showPrompts', 'addToScope', 'selected', 'commandDAO' ],
+  imports: [ 'data', 'showPrompts', 'addToScope', 'selected', 'commandDAO', 'isChildLocked?' ],
 
   exports: [ 'addValue', 'log', 'out', 'as block' ],
 
@@ -110,7 +110,17 @@ foam.CLASS({
       class: 'String',
       name: 'cmd',
       visibility: 'RO',
-      displayWidth: 80
+      displayWidth: 80,
+      // A command is code, so every backslash in it is a real character. The
+      // default JSON escape keeps an existing \" as it is, so Save wrote
+      // markdown("a \"b\" c") back as markdown("a "b" c") and the block
+      // failed when the flow loaded. Escaping every backslash keeps the
+      // command as typed. The outputter escapes the result once more, which
+      // leaves it alone: the forced pass writes only whole \\, \" and \u00XX
+      // pairs, and the second pass keeps those as they are.
+      toJSON: function(value, outputter) {
+        return outputter.escape(value, true);
+      }
     },
     [ 'value', null ],
     {
@@ -215,6 +225,16 @@ foam.CLASS({
       }));
     },
 
+    async function answer() {
+      // What this block answers when an agent runs it with `ask`. The value
+      // decides if it can: a Prompt answers with what the user entered.
+      // Anything else answers with the text the block shows.
+      if ( typeof this.value?.answer === 'function' ) return this.value.answer();
+
+      await new Promise(function(c) { setTimeout(c, 40); });
+      return this.childNodes[1].element_.innerText;
+    },
+
     function setTitle(title) {
       if ( this.borderEl_ ) {
         this.borderEl_.title = title;
@@ -228,7 +248,11 @@ foam.CLASS({
       this.addClass('block');
       this.enableClass(this.myClass('hidePrompts'), this.showPrompts$.not());
       this.title.add(this.flowName$);
-      this.rightSection.tag(this.DEL, { label: ''});
+      this.rightSection.start(this.DEL, { label: '' }).
+        // Moving the childLock check to del's isAvailable here will
+        // cause a requireAll block to be visible when Flows are created
+        show(this.isChildLocked$.map(l => ! l)).
+      end();
       this.SUPER();
       this.initCSSProps(this.content);
       if ( ! this.padding_st )
@@ -257,8 +281,10 @@ foam.CLASS({
     },
 
     function outputJSON(json) {
+      // An 'include' block marks its children childTransient: they are a copy
+      // of a library flow, so saving them would freeze an old copy into this flow.
       json.outputFObject_(this, this.cls_, [
-        this.FLOW_NAME, this.CMD, this.VALUE, this.FLOW_CHILDREN, this.REACTIONS_, this.ALLOW_LIMITED_EDIT, this.BORDER,
+        this.FLOW_NAME, this.CMD, this.VALUE, ...( this.childTransient ? [] : [ this.FLOW_CHILDREN ] ), this.REACTIONS_, this.ALLOW_LIMITED_EDIT, this.BORDER,
         this.SHOWN, ...foam.u2.StyleConfigurator.getAxiomsByClass(foam.lang.Property).filter(p => ! p.hidden && ! p.transient)
       ]);
     },

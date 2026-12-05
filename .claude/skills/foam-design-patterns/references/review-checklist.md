@@ -8,6 +8,8 @@ citing the reference file, never a person. Style nits go in one grouped line at 
 - `start('div')` where `start()` is the same? `addClass(this.myClass())` where `addClass()` is the same? Grep both; they hide in plain sight.
 - Any other restated default? (`implements Expressions` on a View, `value: false`, `after/async: false`, `factory: () => []` on an Array, `.select(new ArraySink())`)
 - A one-liner for this block? (`tag`, `show`, `enableClass`, `copyFrom`, `IN`)
+- A `foam.mlang` object built by hand (`ThenBy.create({...})`, `And.create`) where an `Expressions` helper builds it (`THEN_BY`, `AND`)? Check the parent chain for `implements: ['foam.mlang.Expressions']` first.
+- A value already in hand (class, object, id) looked up again through a wrapper or lookup instead of used directly?
 - A class with this job already exists? Extended, refined, or paralleled?
 - Every hunk traces to the ticket? No reformat, rename, or second feature riding along?
 - Any `console.log`, `println`, `debugger`, `///`, or commented-out block?
@@ -18,6 +20,9 @@ citing the reference file, never a person. Style nits go in one grouped line at 
 - A switch, ordinal chain, or colour table over an enum the value could own?
 - Logic in the layer its trigger belongs to? (hook / decorator / rule / service / FSM)
 - A subclass detail read by its parent? A feature-specific field on an abstract base?
+- The diff of any shared class (`Flow`, `Console`, `Block`, a base view or model): does it now name one feature, its keyword, its view, or its CSS class? That is a finding even when the code works. The fix is an extension point the host gives out, filled from the feature's own class (spine: "Extend without being specific").
+- A new view or tag hard-wired to one keyword, route, or label where an attribute with that value as default would serve every caller?
+- A CSS rule in one class that styles another class's element? It belongs to the component that needs it, keyed to its own `<<` class.
 - A core class extended where a downstream refinement would do?
 - A flag the caller maintains that the structure could derive?
 
@@ -47,9 +52,11 @@ citing the reference file, never a person. Style nits go in one grouped line at 
 ## 6. Java server
 - An allocation (`new`, `Builder`, `substring`, `SimpleDateFormat`, collection copy) on a per-row path?
 - A shared collection or counter without synchronization? `notify()`?
+- A `compute`, CAS loop, or lock that closes a race whose only cost is an extra equal copy, with no number for that cost?
 - `+` inside a log call? "error" in an error log? A payload at debug?
 - A catch that neither logs nor rethrows? A rethrow without the cause?
 - A setter on a DAO result without `fclone()`? `setX(null)` without `clearX()`?
+- A `foam.nanos.` import, or a fully qualified class inside `javaCode` instead of `javaImports`?
 - Array-form `args:`? Boxed primitives? `else` after `return`?
 
 ## 7. u2 views
@@ -80,6 +87,7 @@ citing the reference file, never a person. Style nits go in one grouped line at 
 - An early return that skips work silently? An interface default that fails open?
 - A hand-rolled timer where PM exists? A codegen hook beside one that already receives the value?
 - A perf claim without a like-for-like measurement?
+- A bounded, lock-free, or special-cased structure with no measurement against the plain version it replaces? A special case with no test that fails without it?
 
 ## 10. Tests
 - Test files under `test/` with `flags: 'test'` on the pom entry?
@@ -89,6 +97,7 @@ citing the reference file, never a person. Style nits go in one grouped line at 
 - A connection, credential, or timer opened outside `COREService.start()`? A live handle on a non-transient property?
 - A `COREService` CSpec without `lazy: false`? A durable flush that lives only in `stop()`?
 - A `reload()` expected from a CSpec edit that touched none of `service`, `serviceClass`, `serviceScript`?
+- A `reload()` that reads its new config off `this` instead of re-reading the config DAO?
 - A hand-rolled sleep or counter where a `Throttle` CSpec fits? `throttle()` under a lock, or unguarded against a null lookup?
 - A hand-written `Client<Name>Service` where `client: true` would generate it? A DAO passed across the wire?
 - A "can read" check ahead of a `find`? A `dao.find(id)` without `inX(x)` on a user path?

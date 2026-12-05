@@ -160,10 +160,6 @@ foam.CLASS({
 
         foam.dao.DAO delegate = getInnerDAO();
 
-        if ( getPostgres() ) {
-          delegate = getPostgresDAO(getX());
-        }
-
         if ( delegate == null ) {
           if ( getNullify() ) {
             delegate = new foam.dao.NullDAO(getX(), getOf());
@@ -408,10 +404,6 @@ foam.CLASS({
 
         return delegate_;
       `
-    },
-    {
-      class: 'Boolean',
-      name: 'postgres'
     },
     {
       class: 'Object',
@@ -807,6 +799,13 @@ dao loading, which improves overall startup time.`,
       units: 'ms'
     },
     {
+      class: 'Boolean',
+      name: 'refreshSessionTimer',
+      generateJava: false,
+      documentation: 'When false, requests from this client DAO are treated as background activity: they do not reset the client-side inactivity timer nor touch the server session TTL. Defaults to false when pollingInterval is set, so a polling DAO does not keep an idle user logged in.',
+      expression: function(pollingInterval) { return ! pollingInterval; }
+    },
+    {
       documentation: 'Destination address for server',
       name: 'serverBox',
       generateJava: false,
@@ -830,7 +829,7 @@ dao loading, which improves overall startup time.`,
           });
         }
 
-        return this.SessionClientBox.create({delegate: box});
+        return this.SessionClientBox.create({delegate: box, refreshSessionTimer: this.refreshSessionTimer});
       }
     },
     {
@@ -1018,31 +1017,6 @@ dao loading, which improves overall startup time.`,
            logger = foam.core.logger.StdoutLogger.instance();
          }
          logger.error("Failed to create DAO. Invalid DAO specification", getName(), new Exception("stacktrace"));
-      `
-    },
-    {
-      name: 'getPostgresDAO',
-      args: 'X x',
-      type: 'DAO',
-      javaCode: `
-        try {
-          var jdbcSpec = x.get("JDBCConnectionSpec");
-          if ( jdbcSpec == null ) {
-            Loggers.logger(x, this).error("Error creating PostgresDAO", getName(), "No JDBCConnectionSpec");
-            throw new RuntimeException("No JDBCConnectionSpec");
-          }
-
-          foam.dao.jdbc.JDBCPooledDataSource source = new foam.dao.jdbc.JDBCPooledDataSource(x, "PoolA");
-          X xcopy = x.put("JDBCDataSource", source);
-          var dao = new foam.dao.jdbc.PostgresDAO(xcopy, getOf());
-          return dao;
-        } catch (java.sql.SQLException e) {
-          Loggers.logger(x, this).error("Error creating PostgresDAO", getName(), e);
-          throw new RuntimeException("Error creating PostgresDAO: " + getName() + ", " + e.getMessage());
-        } catch (ClassNotFoundException e) {
-          Loggers.logger(x, this).error("Error creating PostgresDAO", getName(), e);
-          throw new RuntimeException("Error creating PostgresDAO: " + getName() + ", " + e.getMessage());
-        }
       `
     },
     {
@@ -1426,17 +1400,12 @@ dao loading, which improves overall startup time.`,
 
       return this.getOuterDAO(dao);
     },
-
-    /** Only relevant if using postgresdao */
     {
+      documentation: `Supports providing the 'name' property of an index which can be used to select the 'table' in traditional databases.`,
       name: 'addTableIndex',
       type: 'foam.dao.EasyDAO',
       args: 'String name, foam.lang.Indexer... indexers',
       javaCode: `
-        if ( ! getPostgres() ) {
-          ((Logger) getX().get("logger")).warning(getName(), "addTableIndex only works for postgres DAOs");
-          return this;
-        }
         AddIndexCommand cmd = new AddIndexCommand();
         cmd.setName(name);
         cmd.setIndexers(indexers);

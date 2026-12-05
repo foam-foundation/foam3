@@ -39,6 +39,9 @@ function writeFileChunked(source, targetFd) {
 //   <flow name="someName" category="optional" label="optional" description="optional"
 //         keywords="keyword1,keyword2,..." notes="optional" spid="optional"
 //         accessLevel="optional"/>
+// A list property, such as an access list, goes in the tag as single-quoted JSON:
+//   <flow name="someName" accessLevel="SHARED"
+//         specifiedUserAccess='[{"userId":1348,"accessLevel":1}]'/>
 const FLOW_TAG  = /<flow\b([^>]*?)\/?>[ \t]*\r?\n?/i;
 const FLOW_ATTR = /([a-zA-Z][-a-zA-Z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
@@ -53,16 +56,14 @@ function parseFlowTag(txt) {
   var m = FLOW_TAG.exec(txt);
   if ( ! m ) return null;
 
-  // First version removes the <foam> tag
-  //  var attrs = { markdown_: txt.substring(0, m.index) + txt.substring(m.index + m[0].length) };
-
-  // Keep the <foam> tag. In the future this should be removed and regenerated in REFLOW on save/export.
-  var attrs = { markdown_: txt };
+  // First version removes the <flow> tag (and the newline(s) added during saving)
+  var markdown = txt.substring(0, m.index) + txt.substring(m.index + m[0].length);
+  var attrs    = { markdown_: markdown.replace(/^(?:[ \t]*\r?\n)+/, '') };
 
   // Attribute names are the Flow property names, so keep their case.
   FLOW_ATTR.lastIndex = 0;
   for ( var a ; ( a = FLOW_ATTR.exec(m[1]) ) ; )
-    attrs[a[1]] = a[2] !== undefined ? a[2] : a[3];
+    attrs[a[1]] = unescapeAttr(a[2] !== undefined ? a[2] : a[3]);
 
   return attrs;
 }
@@ -80,8 +81,8 @@ function escapeMultiline(str) {
     replace(/"+$/,    m => m.replace(/"/g, '\\"'));
 
   // The journal reader is line based: it opens a record on a line that is
-  // exactly p({ or r({ and closes it on a line that is exactly })
-  // (foam/dao/AbstractFileJournal.js:399-404). Markdown holding such a line --
+  // exactly p({, c({ or r({ and closes it on a line that is exactly })
+  // (foam/dao/AbstractF3FileJournal.js getEntry). Markdown holding such a line --
   // any JS code sample ending in }) -- would otherwise split its own record,
   // losing that document and turning the rest of its text into junk entries.
   // The reader compares the raw line, the parser unescapes it, so escaping a
@@ -90,9 +91,18 @@ function escapeMultiline(str) {
   // return (ASCIIEscapeParser.java:44), whereas ( and ) are not escape letters
   // and fall through to the literal-next-character rule.
   return str.split('\n').
-    map(l => ( l === '})' || l === 'p({' || l === 'r({' ) ?
+    map(l => ( l === '})' || l === 'p({' || l === 'c({' || l === 'r({' ) ?
       l.charAt(0) + '\\' + l.substring(1) : l).
     join('\n');
+}
+
+function unescapeAttr(s) {
+  // Since including any of these characters (", ', <, >, &) in property
+  // like description or notes would break the reader, SaveFlowToFileRuleAction
+  // escapes them when they're saved. That needs to be un-done here
+  return s.replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&amp;/g, '&');   // last, so "&amp;lt;" stays "&lt;"
 }
 
 // Build the flows.jrl entry for one .fmd file: a Flow whose script is a single
@@ -114,6 +124,30 @@ function flowJournalEntry(attrs, name, source) {
     var kws = attrs.keywords.split(',').map(k => k.trim()).filter(k => k);
     if ( kws.length ) props.push(`"keywords": ${JSON.stringify(kws)}`);
   }
+
+  if ( attrs.childLock ) props.push(`"childLock": ${attrs.childLock === 'true'}`);
+
+  // Any other attribute holding an array is a list property, copied as is.
+  // A save from the browser writes it with unquoted keys, as FOAM's JSON does,
+  // e.g. [{userId:42,accessLevel:"2"}], which JSON.parse refuses; a hand-written
+  // tag usually quotes them. Reading it as a JavaScript literal accepts both.
+  // A list that does not read stops the build: dropping an access list would
+  // publish the document to everyone.
+  Object.keys(attrs).forEach(k => {
+    if ( k === 'name' || k === 'keywords' || k === 'childLock' || k === 'markdown_' ) return;
+    if ( FLOW_STRING_ATTRS.includes(k) ) return;
+    var v = attrs[k].trim();
+    if ( ! v.startsWith('[') ) return;
+    var list;
+    try {
+      list = new Function(`return (${v});`)();
+    } catch (e) {
+      list = e;
+    }
+    if ( ! Array.isArray(list) )
+      throw new Error(`${source}: <flow> attribute ${k} is not a valid list: ${list instanceof Error ? list.message : v}`);
+    props.push(`"${k}": ${JSON.stringify(list)}`);
+  });
 
   props.push(`"script": [
 	{
@@ -188,6 +222,17 @@ exports.visitFile = function(pom, f, fn) {
     addJournalOutput('flows',
       `// The following FLOW was generated from "${source}"\n` +
       flowJournalEntry(attrs, flowName, source));
+  }
+  else if ( f.name.endsWith('.flow') ) {
+    if ( this.isExcluded(pom, fn) ) return;
+
+    this.verbose('\t\tflow source:', fn);
+    journalFiles.push(fn);
+
+    addJournalOutput('flows', {
+      fn:  fn,
+      msg: `// The following FLOW was copied from "${path_.relative(process.cwd(), fn)}"\n`
+    });
   }
 }
 

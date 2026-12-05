@@ -3,7 +3,7 @@
 # Query Syntax Guide
 
 ## Basic AQL Syntax
-The AQL query language supports property-based queries with various operators and logical combinations. This parser is meant to work together with the 
+The AQL query language supports property-based queries with various operators and logical combinations. This parser is meant to work together with the
 `foam.parse.auto.SmartView` component, providing suggestions to the user as they type and it is referred to as `AQL`.
 
 ## Logical Operators
@@ -49,7 +49,7 @@ Supported property values are:
     * simple_string_with_no_spaces
     * "quoted string with spaces"
 * StringArray
-    * [  value1, value2, ...    ]  
+    * [  value1, value2, ...    ]
 * Numbers in US notation
     * Int
     * Float
@@ -58,7 +58,7 @@ Supported property values are:
     * FALSE
 * Date and DateTime in ISO UTC
     * YYYY-MM-DDTHH:MM:SS.mmmZ (or YY)
-    * YYYY-MM-DDTHH:MM:SS.mmm (or YY) 
+    * YYYY-MM-DDTHH:MM:SS.mmm (or YY)
     * YYYY-MM-DDTHH:MM:SS (or YY)
     * YYYY-MM-DDTHH:MM (or YY)
     * YYYY-MM-DDTHH (or YY)
@@ -73,7 +73,7 @@ Supported property values are:
 
 ## Expressions
 
-Supported expressions are property type dependant, not all operations pertain to all types. 
+Supported expressions are property type dependant, not all operations pertain to all types.
 
 ### Strings
 
@@ -101,9 +101,9 @@ The expressions that are supported for strings are:
 ```
 
 stringField = email@somedomain.com
-stringField = "Quoted String"            
-stringField = "Quoted \\" String"          
-stringField = "Quoted , String"           
+stringField = "Quoted String"
+stringField = "Quoted \\" String"
+stringField = "Quoted , String"
 stringField = SomeName
 stringField != SomeName
 stringField CONTAINS SomeName
@@ -134,7 +134,7 @@ Additional expressions that are supported for floating point numbers only:
 
 Additional expressions that are supported for integers only:
 
-  
+
 | Integer Expression | Description |
 |------------|-------------|
 | _property_ IN (_value1_,_value2_,...) | _property_ equals any of the listed values |
@@ -226,7 +226,7 @@ lifecycleState IN (ACTIVE, REJECTED)
 lifecycleState NOT IN (ACTIVE, REJECTED)
 ```
 
-### StringArray Expressions 
+### StringArray Expressions
 
 The expressions that are supported for StringArray properties are:
 
@@ -247,4 +247,3 @@ disabledTopics NOT IN (topicName1,topicName2,topicName3)
 disabledTopics = topicName
 disabledTopics != topicName
 ```
-

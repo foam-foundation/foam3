@@ -59,9 +59,13 @@ to a DAO that persists.
 
 **Reads are scoped to the submitter.** A Job carries its own results, so `Job` implements
 `Authorizable`: a user reads, updates and deletes only what they submitted, unless they hold
-`job.<operation>.*`. `authorizeOnCreate` is deliberately open — `CreatedByAwareDAO` sits
-*inside* `AuthorizationDAO` in the EasyDAO chain, so `createdBy` is still unset at create time,
-and access to the service itself governs who may submit.
+`job.<operation>.*`.
+
+**Submitting needs a per-class permission.** A Job runs code on the server, and `ShellJob` and
+`ScriptJob` run whatever code the submitter supplies, so `authorizeOnCreate` requires
+`job.create.<full class id>`, e.g. `job.create.foam.core.job.ShellJob`. The full id keeps a
+grant for one package's Job from covering a same-named Job in another package, and a wildcard
+such as `job.create.foam.core.job.*` grants a whole package.
 
 ## Usage
 
@@ -97,9 +101,10 @@ foam.CLASS({
 ```
 
 `reportProgress(x, statusMsg, progress)` sets both fields and publishes them to the `jobDAO`,
-so a poller sees them. A Job with no id was run directly rather than submitted, so `save()`
-skips the put and `reportProgress()` only sets the fields. Call it at whatever granularity is
-useful — it is one `put` against an in-memory DAO, but it is not free in a tight loop.
+so a poller sees them. A Job that is not in the `jobDAO` was run directly rather than
+submitted, so `save()` skips the put and `reportProgress()` only sets the fields. Call it at
+whatever granularity is useful — it is a `find` and a `put` against an in-memory DAO, but it
+is not free in a tight loop.
 
 `statusMsg` says what the Job is doing now, and each report replaces the last. For what should
 stay, such as a warning or a summary of the result, call `out(msg)`: it appends a line to
@@ -160,11 +165,12 @@ can grow large, such as a result sink, `javaCloneProperty: 'set(dest, get(source
 clone shares it instead of copying it.
 
 Reaching `jobDAO` from a browser needs the `service.jobDAO` permission granted to the user's
-group; that grant is an application concern, not declared here.
+group, plus `job.create.<full class id>` for each Job class the user may submit; those grants
+are an application concern, not declared here.
 
-`com.paytic.flow.matcher.MatchAgent` is the worked example in this codebase: it extends `Job`,
-and names both of its DAOs by key so that it can run detached from the request that submitted
-it.
+`foam.core.job.ShellJob` is the worked example in this codebase: it extends `Job`, writes each
+line of its subprocess's output with `out()`, sets `progress` when a line reports it, and calls
+`save(x)` after each line so a polling client sees it.
 
 ### Concurrency
 

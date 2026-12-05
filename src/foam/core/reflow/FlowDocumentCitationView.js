@@ -17,7 +17,7 @@ foam.CLASS({
     collapsedCount.
   `,
 
-  imports: [ 'routeTo' ],
+  imports: [ 'eval_?', 'routeTo' ],
 
   css: `
     << {
@@ -46,6 +46,14 @@ foam.CLASS({
       font-weight: bold;
       padding: 4px;
       border-bottom: 2px solid $borderDefault;
+      flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    <<status {
+      font-size: 12px;
+      padding: 2px 4px 0;
       flex-shrink: 0;
       white-space: nowrap;
       overflow: hidden;
@@ -145,6 +153,18 @@ foam.CLASS({
       name: 'collapsedCount',
       value: 5,
       documentation: 'Number of keyword chips shown before the "+N more" toggle appears'
+    },
+    {
+      class: 'Boolean',
+      name: 'hideKnowledgeKeyword',
+      value: true,
+      documentation: `
+        Leaves out the "knowledge" keyword chip. Every Knowledge Base document
+        carries that keyword, since it is what the Knowledge Base menu selects
+        on, so there the chip says nothing. The Flows command lists every flow
+        and turns this off, so the chip shows which flows are in the
+        Knowledge Base.
+      `
     }
   ],
 
@@ -156,7 +176,7 @@ foam.CLASS({
         .enableClass(this.myClass('expanded'), this.expanded$)
         .attrs({ role: 'button', tabindex: 0 })
         .style({ // Change top of the cards based on the flow's category
-          'border-top-color': 'hsl(' + this.stringToHue(this.data.category || '') + ', 80%, 45%)'
+          'border-top-color': this.cls_.categoryColor(this.data.category)
         })
         .on('click', this.routeToReflow) // Open flow in Reflow on click
         .on('keydown', function(e) {  // Also do it when you tab + enter
@@ -167,6 +187,14 @@ foam.CLASS({
             .attrs({ title: this.data.name })
             .add(this.data.name)
           .end()
+          .callIf(this.data.status, function() { // Test status, e.g. PASSED in green
+            var flow = self.data;
+            this.start()
+              .addClass(self.myClass('status'))
+              .attrs({ title: flow.status })
+              .call(function() { flow.STATUS.tableCellFormatter.f.call(this, flow.status); })
+            .end();
+          })
           .start() // Description
             .attrs({ title: this.data.name })
             .addClass(this.myClass('description')).add(this.data.description ? this.data.description : this.NO_DESC_MSG)
@@ -176,8 +204,8 @@ foam.CLASS({
             .addClass(this.myClass('keywords'))
             .enableClass(this.myClass('keywords-expanded'), this.expanded$)
             .addClass(self.myClass('keyword-list'))
-            .add(this.dynamic(function(expanded, data$keywords) {
-              var kw    = (data$keywords || []).filter(k => k !== 'knowledge'); // Filter out the knowledge keyword
+            .add(this.dynamic(function(expanded, data$keywords, hideKnowledgeKeyword) {
+              var kw    = (data$keywords || []).filter(k => ! hideKnowledgeKeyword || k !== 'knowledge');
               var shown = expanded ? kw : kw.slice(0, self.collapsedCount);
               this
                 .forEach(shown, function(keyword) {
@@ -198,36 +226,32 @@ foam.CLASS({
                 });
             }))
           .end();
+    }
+  ],
+
+  static: [
+    function categoryColor(category) {
+      // Each category keeps one colour wherever it shows, on its cards and on
+      // its Knowledge Base jump button: "Guides" gets the same hue every time.
+      return 'hsl(' + this.stringToHue(category || '') + ', 80%, 45%)';
     },
 
     function stringToHue(str) {
       let hash = 0;
-      
+
       // Hash the string using a simple djb2-like numeric accumulator
       for ( let i = 0; i < str.length; i++ ) {
           hash = str.charCodeAt(i) + ((hash << 5) - hash);
       }
-      
+
       // Ensure the hash is positive and map it to a 0-360 degree angle
       return Math.abs(hash) % 360;
-    }
-  ],
-
-  listeners: [
-    function toggleKeywords(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      this.expanded = ! this.expanded;
     },
 
-    function routeToReflow(e) {
-      e.preventDefault();
-      this.reflow();
-    },
-
-    function addKeywordOnClick(e, word) {
-      e.preventDefault();
-      e.stopPropagation();
+    function searchKeyword(routeTo, word) {
+      // Adds a keyword to the Knowledge Base search in the page address, e.g.
+      // clicking "dao" with no search gives ?search=keywords IN (dao). Both
+      // the cards and FlowRowView rows call it, so their chips behave alike.
 
       // Get the current search query
       var hash = window.location.hash;
@@ -270,7 +294,30 @@ foam.CLASS({
       var qIdx  = route.indexOf('?');
       var menu  = qIdx === -1 ? route : route.slice(0, qIdx);
 
-      this.routeTo(menu + '?search=' + encodeURIComponent(newQuery));
+      routeTo(menu + '?search=' + encodeURIComponent(newQuery));
+    }
+  ],
+
+  listeners: [
+    function toggleKeywords(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.expanded = ! this.expanded;
+    },
+
+    function routeToReflow(e) {
+      e.preventDefault();
+      this.reflow();
+    },
+
+    function addKeywordOnClick(e, word) {
+      // Inside a Reflow console, e.g. the Flows command, there is no
+      // Knowledge Base search to add to, so the click goes on to the card
+      // and loads the flow.
+      if ( this.eval_ ) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.cls_.searchKeyword(this.routeTo, word);
     }
   ],
 
@@ -278,12 +325,20 @@ foam.CLASS({
     {
       name: 'reflow', // Taken from Flow.js
       code: function(X) {
+        // Inside a Reflow console, e.g. the Flows command, load the flow into
+        // that console, the way FlowRowView does. Elsewhere, e.g. the
+        // Knowledge Base page, route to flow_/<name>.
+        if ( this.eval_ ) {
+          this.eval_('load("' + this.data.name + '")');
+          return;
+        }
         var mode = X.flowMode || X.config?.flowMode || 'PRESENTATION';
         X.routeTo('flow_/' + encodeURIComponent(this.data.name) + '?flowMode=' + mode);
       },
       isAvailable: function() {
-        // Disable in Reflow, but enable in DAOController (because already in reflow)
-        return ! this.__context__.flow;
+        // Without a console to load into, routing away is disabled in Reflow
+        // but enabled in DAOController, which is already in Reflow.
+        return !! this.eval_ || ! this.__context__.flow;
       }
     }
   ]

@@ -16,7 +16,7 @@ foam.CLASS({
     'foam.u2.LoadingSpinner'
   ],
 
-  imports: [ 'showPrompts','toolbarControlDAO', 'data as importedData' ],
+  imports: [ 'showPrompts','toolbarControlDAO', 'data as importedData', 'isChildLocked?', 'promptMode? as pinnedPromptMode' ],
 
   css: `
     << {
@@ -71,8 +71,21 @@ foam.CLASS({
       }
     },
     {
+      class: 'String',
+      name: 'mode_',
+      documentation: 'The toolbar shown: the one the Console pins (Console.promptMode), else the user\'s own choice.',
+      expression: function(pinnedPromptMode, promptMode) { return pinnedPromptMode || promptMode; }
+    },
+    {
       class: 'Boolean',
       name: 'hasControls'
+    },
+    {
+      class: 'Boolean',
+      name: 'childLocked_',
+      expression: function(isChildLocked) {
+        return !! isChildLocked;
+      }
     }
   ],
 
@@ -82,15 +95,18 @@ foam.CLASS({
       this.updatePromptModes();
       this.updateHasControls();
       this.onDetach(this.showPrompts$.sub(this.updateHasControls));
+      this.onDetach(this.mode_$.sub(this.updateHasControls));
 
       this.
         addClass().
-        show(this.hasControls$).
+        show(this.slot(function(hasControls, childLocked_) {
+          return hasControls && ! childLocked_;
+        })).
         start().
           addClass(this.myClass('input-field-container')).
-          add(this.dynamic(function(promptMode) {
+          add(this.dynamic(function(mode_) {
             self.toolbarControlDAO
-              .where(self.EQ(self.ToolbarControl.TOOLBAR, self.promptMode))
+              .where(self.EQ(self.ToolbarControl.TOOLBAR, mode_))
               .select().then(result => {
                 result.array
                   .sort((a, b) => (a.order || 0) - (b.order || 0))
@@ -109,7 +125,9 @@ foam.CLASS({
         end().
         startContext({ data: this }).
           start().
-            show(this.promptModes$.map(modes => modes && modes.length > 1)).
+            show(this.slot(function(promptModes, pinnedPromptMode) {
+              return promptModes && promptModes.length > 1 && ! pinnedPromptMode;
+            })).
             add(this.PROMPT_MODE).
           end().
         endContext();
@@ -126,7 +144,7 @@ foam.CLASS({
           return;
         }
         this.toolbarControlDAO
-          .where(this.EQ(this.ToolbarControl.TOOLBAR, this.promptMode))
+          .where(this.EQ(this.ToolbarControl.TOOLBAR, this.mode_))
           .select(this.Count.create())
           .then(count => { this.hasControls = count.value > 0; });
       }

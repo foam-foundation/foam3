@@ -55,8 +55,12 @@ console.log(item.id);
 
 // String representation of the ID
 console.log(item.id.toString());
-// Output: {"orderId"=1001,"productId"=5}
+// Output: {"orderId"="1001","productId"="5"}
 ```
+
+## A single-property key
+
+`ids` with one entry does not generate an ID class. `IDSupport` adds an `IDAlias` axiom named `id` that reads and writes the listed property (`src/foam/lang/IDSupport.js:202-203`, name at `:29`). So `ids: ['code']` makes `obj.id` return `obj.code`, but `ids: ['id']` beside a property named `id` declares two axioms named `id`, and the debug build rejects the class with `Axiom name conflict in <class> : id` (`src/foam/lang/debug.js:185-188`). A model whose key is a property called `id` needs no `ids` at all.
 
 ## Generated ID Class
 
@@ -76,7 +80,7 @@ console.log(id.equals(idFromString));
 // Output: true
 ```
 
-Note: The string format uses `=` instead of `:` (e.g., `{"field"=value}` not `{"field":value}`).
+Note: The string format uses `=` instead of `:` (e.g., `{"field"="value"}` not `{"field":"value"}`). `toString()` writes every value as a string and leaves out falsy values such as `0`. `FROM_STRING` also accepts unquoted numbers.
 
 ## Checking for MultiPart Keys
 

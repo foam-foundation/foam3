@@ -23,18 +23,21 @@ The FOAM Pom-O-Matic build system: POM file types (Tooling vs Build), the three 
 **[POM](POM.md)**
 Reference for POM (Project Object Model) file attributes: name/vendorId/version/licenses, multi-stage JS loading for startup performance, flags expressions for conditional inclusion (js/java/web/node/debug), JSLibs, and how the build processes sub-projects.
 
+**[Flags](Flags.md)**
+How build flags work: flag expressions on POM entries, `setFlags:`, setting flags with `./build.sh --flags:` and `pmake -flags=`, URL and script-tag flags, precedence, default values, and gotchas such as `dev` being off in built bundles.
+
 **[Context](Context.md)**
 Explains the immutable hierarchical key-value Context (X) — its get/put/putFactory API — and the three-level hierarchy: system context (boot), session context (per-user), and request context (per HTTP request). Read this before learning about imports and exports.
 
 **[DesignPatterns](DesignPatterns.md)**
-Catalogs the design patterns FOAM uses throughout: Strategy, Proxy, Decorator, Bridge, Facade, Template Method, Command, Observer/Reactive, and Composite. Useful for understanding why the framework is structured the way it is.
+Catalogs the design patterns FOAM uses throughout: Strategy, Proxy, Decorator, Bridge, Observer, Composite, Interpreter, Command, Factory, NullObject, Flyweight, Facade, Builder and Prototype. Useful for understanding why the framework is structured the way it is.
 
 ---
 
 ## Object Model
 
 **[models](models.md)**
-Reference for FOAM model types: `foam.CLASS` (data models), `foam.ENUM` (fixed value sets), `foam.INTERFACE` (contracts), `foam.SCRIPT` (business logic), `foam.RELATIONSHIP` (model connections), `foam.LIB` (namespace extensions), and XSD-generated types.
+Reference for FOAM model types: `foam.CLASS` (data models), `foam.ENUM` (fixed value sets), `foam.INTERFACE` (contracts), `foam.SCRIPT` (code run once at load time), `foam.RELATIONSHIP` (model connections), and `foam.LIB` (namespace extensions).
 
 **[Axioms](Axioms.md)**
 Explains Axioms as the core extension mechanism — the pseudo-interface with `installInClass`/`installInProto` that all higher-level constructs (Properties, Methods, Listeners, Actions, Topics, etc.) implement. Covers two-phase installation and priority ordering.
@@ -116,6 +119,9 @@ Explains `foam.u2.memento.Memento`, FOAM's hierarchical URL-hash state sync (`me
 **[U3](U3.md)**
 Documents U3 (`foam.u2`), FOAM's wrapped-DOM reactive GUI library: history (U1 templates → U2 virtual DOM → U3 direct DOM), the Node class hierarchy (Text/SlotNode/FunctionNode/Element), DOM building via `start`/`end`/`add`/`tag`, `add()` polymorphism, CSS scoping with `^`, reactive slots, ControllerMode/DisplayMode/visibility pipeline, `onDetach` cleanup, and the `render()` method contract.
 
+**[CSSTokens](CSSTokens.md)**
+How to think about CSS tokens: where a `$token`'s value comes from (class, shared list, theme row), a `value` is the fallback and a mode entry wins, the `color` and `density` axes in `activeVariants`, what `useVariants` gates, which class to declare (a colour is a `ColorToken`; a non-colour that flips with mode is `CSSToken` + `variantKey`; the rest plain), how to add a token and the spacing/radius/shadow/z-index/motion scales, and theme override rows.
+
 **[ReactiveUI](ReactiveUI.md)**
 Explains FOAM's four reactive UI patterns from lightest to heaviest: slot binding (`prop$`), `slot.dot()` for nested properties, `slot.map()` for value transforms, and `dynamic()` for DOM-structure rebuilds. Includes a decision framework for choosing the right pattern.
 
@@ -136,6 +142,9 @@ Describes the modal component hierarchy: `Popup` (base, full-screen overlay), `S
 
 **[CSSLayout](CSSLayout.md)**
 What a `css:` block goes through before the browser sees it (installed on first create, the `^` and `$token` text rewrites), which box scrolls and how to pin a header, hiding with `shown`, and how popups, modals and the z-index layers stack.
+
+**[Themes](Themes.md)**
+How an app gets its look: which Theme a user gets (domain, then spid), `cssTokens` and `ColorToken` with their `$hover`/`$foreground` forms and dark variants, recolouring a theme with `CSSTokenOverride` rows, reading a token from JS, and the legacy `%PRIMARY1%` macros to avoid.
 
 **[Notifications](Notifications.md)**
 Overview of the notification system: creating `Notification` objects via `notificationDAO`, extending the base class for custom types, display via the bell icon and `NotificationCitationView`, and how to write custom citation views.
@@ -163,10 +172,13 @@ Argues that LLM-generated code repeats the code-generator liability trap at larg
 Drawing on Bill Joy's 2000 essay, argues that shipping executable agents rather than wire-protocol specifications eliminates interoperability problems. Explains how FOAM/CORE realises this: the CSpec registry delivers client agents on demand instead of requiring REST API negotiation.
 
 **[Reflow](Reflow.md)**
-Overview of Reflow, FOAM's Jupyter-style interactive console: the Console controller, Flow documents, Block execution units, the command system (dao/upload/save/load/flows), reactive properties via `reactions_`, data visualisation via DAO agents and Chart.js, and hierarchical scope management.
+Overview of Reflow, FOAM's Jupyter-style interactive console: the Console controller, Flow documents, Block execution units, the command system (dao/upload/save/load/flows), reactive properties via `reactions_`, data visualisation via DAO agents and SVG charts (`foam.u2.chart`), and hierarchical scope management.
 
 **[ExportingFlows](ExportingFlows.md)**
 Step-by-step instructions for exporting a Reflow flow from the running app: open the flow DAO in Console, filter by name, open the Download link (JSON or journal format), copy it, and replace the entry in the `.jrl` source file.
+
+**[KnowledgeBaseDocs](KnowledgeBaseDocs.md)**
+How to add a `.md` file to the Knowledge Base with a `<flow>` tag, edit an existing doc from the file or from the app in development mode, write hints and images the viewer renders, and fix a doc that is missing or lost its formatting.
 
 **[Dashboard](Dashboard.md)**
 Quick-start guide for building FOAM3 dashboards: creating a `DashboardView` with widget menus in `menu.jrl`, configuring `CardWrapper`/`DAOTable`/count widgets, and optional `CitationView`s.
@@ -177,6 +189,9 @@ A comprehensive LLM-oriented FOAM3 reference covering all major concepts: class 
 ---
 
 ## Backend & Services
+
+**[CORE](CORE.md)**
+FOAM's Java application server and its service registry. Explains how Boot builds the whole server from the `cSpecDAO` (only that DAO is built in), how `services.jrl` files become `services.0`, how the ClientBuilder builds the client from the same CSpecs, and gives a full reference for every CSpec option: `serviceScript`/`serviceClass`/`service`, `lazy`, `serve`, `boxClass`, `authenticate`, `client` and more.
 
 **[NanoServices](NanoServices.md)**
 Comprehensive guide to FOAM's nano-service architecture: location-agnostic service access via context DI, the Box messaging layer (Box/Envelope/RPCMessage), Stub/Skeleton RPC generation, CSpec registration, and a complete `NotificationService` example.
@@ -225,7 +240,7 @@ Comprehensive reference for FOAM's grammar-based parser library: all simple pars
 Deep-dive on FOAM's parser callback system: the `apply` intercept mechanism on `StringPStream`, the two callback types (apply for low-level interception vs. semantic actions for symbol-level transformation), error detection, and `grammar.getLastError()`.
 
 **[AutoQueryParser](AutoQueryParser.md)**
-Syntax reference for AQL (AutoQueryParser Query Language): AND/OR/NOT/grouping operators and value types (strings, numbers, booleans, dates, enums, StringArrays). Designed to work with the SmartView autocomplete component.
+Syntax reference for AQL (Automatic Query Language): AND/OR/NOT/grouping operators and value types (strings, numbers, booleans, dates, enums, StringArrays). Designed to work with the SmartView autocomplete component.
 
 ---
 
@@ -263,6 +278,9 @@ Covers the FOAM test harness: running all/server/client tests from the build, ru
 
 **[APITesting](APITesting.md)**
 Covers FOAM's built-in API testing support via the DIG (Data Interchange Gateway) client, which lets tests act as external users with scoped sessions while retaining full server-side DAO access. Extends `foam.core.test.AbstractDIGTest`.
+
+**[Benchmarks](Benchmarks.md)**
+Timing FOAM code with `foam.core.bench`: the `Benchmark` and `BenchmarkRunner` journal rows, `./build.sh java-benchmarks[:ids]` and which ids it matches, reading `operationsS` from the INFO log or the `benchmarkResults` journal, the runner defaults, the PRODUCTION skip, and how to take a fair before-and-after sample.
 
 **[Porting](Porting.md)**
 Migration guide from FOAM1 to FOAM2/FOAM3: key API renames (`CLASS` → `foam.CLASS`, `lazyFactory` → `factory`, `defaultValueFn` → `expression`, `traits` → `implements`, `addListener` → `sub`) and behavioral differences (Promise-based DAO, CSS axiom, U2/U3 only, no built-in prototype extension).

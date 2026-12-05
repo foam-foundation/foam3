@@ -12,9 +12,10 @@ foam.CLASS({
   documentation: 'REFLOW command: prompt the LLMService and display results as markdown.',
 
   requires: [
-    'foam.core.ai.CompletionRequest',
-    'foam.core.ai.LLMOptions',
-    'foam.core.reflow.Markdown'
+    'foam.ai.llm.CompletionRequest',
+    'foam.ai.llm.LLMOptions',
+    'foam.core.reflow.Markdown',
+    'foam.log.LogLevel'
   ],
 
   imports: [
@@ -52,6 +53,8 @@ foam.CLASS({
 
   methods: [
     async function execute(q) {
+      this.addValue(foam.core.reflow.ai.ChatBubbleView.create({data: q}, this));
+
       var options = this.LLMOptions.create({
         systemPrompt: this.systemPrompt,
         model:        this.model
@@ -64,7 +67,7 @@ foam.CLASS({
 
       var result = await this.llmService.complete(null, request);
 
-      this.out.tag(this.Markdown, {markdown: result.content});
+      this.addValue(foam.core.reflow.ai.ChatBubbleView.create({data: result.content, align: 'left'}, this));
     }
   ]
 });

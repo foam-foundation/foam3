@@ -125,16 +125,16 @@ expression: function(block$flowParent$value$currency) {
 **Source**: `FObject.js:748-761` → creates `DynamicFunction` (`Slot.js:636-733`)
 
 ```javascript
-// In a view's render method:
+// In a view's render method (items is a property of the view):
 var self = this;
-this.data.dynamic(function(items, isLoading) {
-  // 'this' is the Element being built
+this.add(this.dynamic(function(items) {
+  // 'this' is the FunctionNode that add() wraps the function in
   this.start('div').addClass(self.myClass('list'));
   for ( var i = 0 ; i < items.length ; i++ ) {
     this.start('span').add(items[i]).end();
   }
   this.end();
-});
+}));
 ```
 
 **How it differs from `expression`**:
@@ -149,6 +149,16 @@ this.data.dynamic(function(items, isLoading) {
 | **`this` context** | The object owning the property | Configurable via `self` parameter |
 
 **Use case**: UI rendering in views. The dynamic function rebuilds DOM whenever dependencies change. Not for computed values — for side effects.
+
+**Trailing slots replace the parameter names.** `dynamic(fn, slotA, slotB)` passes the trailing arguments as the `args` of the `DynamicFunction` (`FObject.js:750-751`), so the default `args` factory, the one that turns each parameter name into `obj.slot(name)`, never runs (`Slot.js:562-574`). Each trailing argument must be a Slot: it is subscribed with `.sub()` and read with `.get()` (`Slot.js:676`, `:707`), and its value goes to the parameter in the same position, whatever that parameter is named. Use this for a dependency a property path cannot name, such as a `Map` changed in place, which only its own property slot reports:
+
+```javascript
+this.add(this.dynamic(function(variants) {
+  // re-runs on every theme.activeVariants$set(...), which theme$.dot('activeVariants') misses
+}, this.theme.activeVariants$));
+```
+
+**Wrap it in `this.add(...)` when it builds DOM.** Only `add()` puts the `DynamicFunction` in a `FunctionNode`, whose `pre`/`post` hooks remove the previous run's children before the new ones appear (`Element2.js:1363-1365`, `:303-317`). A bare `this.dynamic(function() { this.start('div')... })` in `render()` appends a fresh copy of the content on every change and never removes the old one.
 
 ---
 
@@ -251,7 +261,7 @@ Need to react to property changes?
 │   └── Use `expression: function(a, b$c) {...}`              (#4)
 │
 ├── In a VIEW (need to rebuild DOM)?
-│   └── Use `this.data.dynamic(function(prop1, prop2) {...})`  (#5)
+│   └── Use `this.add(this.dynamic(function(prop1, prop2) {...}))` (#5)
 │
 ├── Need a SLOT REFERENCE to pass around?
 │   ├── Single property?

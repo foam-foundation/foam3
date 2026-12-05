@@ -2,26 +2,16 @@ foam.POM({
   name: 'ai',
 
   projects: [
-    { name: 'vector/pom' }
+    { name: '../../ai/llm/pom' },
+    { name: 'llm/pom' },
+    { name: 'vector/pom' },
+    // ML training (datasets, training and eval runs) is opt-in: an app that
+    // wants it sets the ml flag, e.g. setFlags: { ml: true } in its POM.
+    { name: 'dataset/pom',  flags: 'ml' },
+    { name: 'training/pom', flags: 'ml' }
   ],
 
   javaFiles: [
     { name: 'mcp/MCPWebAgent' }
-  ],
-
-  files: [
-    // Interface (generates Skeleton, Client, Proxy)
-    { name: 'LLMService',               flags: 'js|java' },
-
-    // Implementations
-    { name: 'OllamaLLMService',         flags: 'js|java' },
-    { name: 'ClaudeLLMService',         flags: 'js|java' },
-    { name: 'DeepSeekLLMService',       flags: 'js|java' },
-    { name: 'OpenAILLMService',         flags: 'js|java' },
-
-    // Decorators
-    { name: 'ConversationalLLMService', flags: 'js' },
-    { name: 'LoggingLLMService',        flags: 'js|java' },
-    { name: 'PMLLMService',             flags: 'js|java' }
   ]
 });

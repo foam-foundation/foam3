@@ -7,6 +7,9 @@
 foam.POM({
   name: 'vector',
   files: [
+    { name: 'EmbeddingAware',    flags: 'js|java' },
+    { name: 'EmbeddingAwareDAO', flags: 'js|java' },
+    { name: 'EmbeddingSync',     flags: 'js|java' },
     { name: 'Float32Quantizer', flags: 'js|java' },
     { name: 'Fp16Quantizer',    flags: 'js|java' },
     { name: 'Int8Quantizer',    flags: 'js|java' },

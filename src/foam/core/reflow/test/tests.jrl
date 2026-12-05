@@ -24,6 +24,11 @@ p({
   "language": 0
 })
 p({
+  "class": "foam.core.reflow.test.MarkdownTermTagTest",
+  "id": "MarkdownTermTagTest",
+  "language": 0
+})
+p({
   "class": "foam.core.reflow.test.DAOPromptRunningTest",
   "id": "DAOPromptRunningTest",
   "language": 0
@@ -31,6 +36,11 @@ p({
 p({
   "class": "foam.core.reflow.test.CommandToolTest",
   "id": "CommandToolTest",
+  "language": 0
+})
+p({
+  "class": "foam.core.reflow.test.CommandCloneTest",
+  "id": "CommandCloneTest",
   "language": 0
 })
 p({

@@ -44,7 +44,9 @@ foam.CLASS({
         if ( ! this.parserClass ) return null;
         var cls = foam.maybeLookup(this.parserClass);
         return cls ? cls.create(null, this) : null;
-      }
+      },
+      // Clones share the parser: a deep copy cost about 1 s per flow block, and a parse keeps no state between calls.
+      cloneProperty: function(value, cloneMap) { cloneMap[this.name] = value; }
     }
   ],
 
@@ -55,7 +57,7 @@ foam.CLASS({
 
     async function execute(...args) {
       with ( this ) {
-        with ( { args: args, addValue: this.addValue.bind(this) } ) {
+        with ( { args: args, addValue: this.addValue.bind(this), start: this.block.out.start.bind(this.block.out), tag: this.block.out.tag.bind(this.block.out) } ) {
           try {
             // Use arrow function to preserve this binding and with context
             var result = await eval('(async () => { ' + this.script + ' })()');

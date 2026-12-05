@@ -15,6 +15,7 @@ foam.CLASS({
   documentation: 'A Password Policy for a Group.',
 
   javaImports: [
+    'foam.comics.v2.userfeedback.UserFeedbackException',
     'foam.util.Password',
     'foam.util.SafetyUtil',
     'foam.dao.DAO',
@@ -105,23 +106,23 @@ foam.CLASS({
         int minLength = (int) Math.max(this.getMinLength(), MIN_PASSWORD_LENGTH);
         String minLengthRegex = "^.{" + minLength + ",}$";
         if ( SafetyUtil.isEmpty(potentialPassword) || potentialPassword.length() < minLength ) {
-          throw new RuntimeException("Password must be at least " + minLength + " characters long.");
+          throw new UserFeedbackException("Password must be at least \${minLength} characters long.", "minLength", String.valueOf(minLength));
         }
 
         // check minimum digits
         if ( potentialPassword.chars().filter(Character::isDigit).count() < this.getMinDigits() ) {
-          throw new RuntimeException("Password must contain at least " + this.getMinDigits() + " digit(s).");
+          throw new UserFeedbackException("Password must contain at least \${minDigits} digit(s).", "minDigits", String.valueOf(this.getMinDigits()));
         }
 
         // check minimum letters
         if ( potentialPassword.chars().filter(Character::isLetter).count() < this.getMinLetters() ) {
-          throw new RuntimeException("Password must contain at least " + this.getMinLetters() + " letter(s).");
+          throw new UserFeedbackException("Password must contain at least \${minLetters} letter(s).", "minLetters", String.valueOf(this.getMinLetters()));
         }
 
         // check weak password
         DAO commonPasswordDAO = (DAO) x.get("commonPasswordDAO");
         if ( commonPasswordDAO.find(potentialPassword.toLowerCase()) != null ) {
-          throw new RuntimeException("Password is weak.");
+          throw new UserFeedbackException("Password is weak.");
         }
 
         // check password history
@@ -130,7 +131,7 @@ foam.CLASS({
           int maxCount = Math.min((int) this.getPriorPasswordsToCheckCount(), priorPasswords.length);
           for ( int i = 0; i < maxCount; i++ ) {
             if ( Password.verify(potentialPassword, priorPasswords[priorPasswords.length - (1 + i) ].getPassword()) ) {
-              throw new RuntimeException("Password must be different from previous " + this.getPriorPasswordsToCheckCount() + " passwords");
+              throw new UserFeedbackException("Password must be different from previous \${count} passwords.", "count", String.valueOf(this.getPriorPasswordsToCheckCount()));
             }
           }
         }

@@ -658,7 +658,17 @@ foam.ENUM({
     {
       class: 'Boolean',
       name: 'showsPrompts',
-      documentation: 'Whether to show UI prompts, sidebars, and editing UI'
+      documentation: 'Whether to show UI prompts and editing UI'
+    },
+    {
+      class: 'Boolean',
+      name: 'showTree',
+      documentation: 'Whether to show Block Tree'
+    },
+    {
+      class: 'Boolean',
+      name: 'showDetail',
+      documentation: "Whether to show the current Block's DetailView"
     },
     {
       class: 'Boolean',
@@ -722,6 +732,8 @@ foam.ENUM({
       name: 'CONSOLE',
       label: 'Console',
       showsPrompts: true,
+      showTree: true,
+      showDetail: true,
       showsHeader: true,
       autoscrollEnabled: true,
       autosaveEnabled: true,
@@ -734,9 +746,28 @@ foam.ENUM({
       getToggleTarget: function() { return foam.core.reflow.FlowMode.PRESENTATION; }
     },
     {
+      name: 'CHAT',
+      label: 'CHAT',
+      showsPrompts: true,
+      showTree: false,
+      showDetail: false,
+      showsHeader: true,
+      autoscrollEnabled: true,
+      autosaveEnabled: true,
+      allowsEscapeToggle: true,
+      showsFullscreenButton: true,
+      fullscreenIcon: 'fullScreen',
+      isLimitedEditMode: false,
+      checksAutosave: true,
+      showsHelpKey: true,
+      getToggleTarget: function() { return foam.core.reflow.FlowMode.CONSOLE; }
+    },
+    {
       name: 'PRESENTATION',
       label: 'Presentation',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: true,
       autoscrollEnabled: false,
       autosaveEnabled: true,
@@ -747,12 +778,14 @@ foam.ENUM({
       checksAutosave: true,
       showsHelpKey: false,
       forceNavHide: true,
-      getToggleTarget: function() { return foam.core.reflow.FlowMode.CONSOLE; }
+      getToggleTarget: function() { return foam.core.reflow.FlowMode.CHAT; }
     },
     {
       name: 'PRESENTATION_ONLY',
       label: 'Presentation Only',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: false,
       autoscrollEnabled: false,
       autosaveEnabled: false,
@@ -768,6 +801,8 @@ foam.ENUM({
       name: 'LIMIT_EDIT',
       label: 'Limited Edit',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: true,
       autoscrollEnabled: false,
       autosaveEnabled: false,
@@ -783,6 +818,8 @@ foam.ENUM({
       name: 'LIMIT_EDIT_CONSOLE',
       label: 'Limited Edit Console',
       showsPrompts: true,
+      showTree: true,
+      showDetail: true,
       showsHeader: true,
       autoscrollEnabled: true,
       autosaveEnabled: true,
@@ -794,12 +831,30 @@ foam.ENUM({
       showsHelpKey: false,
       forceNavHide: true,
       getToggleTarget: function() { return foam.core.reflow.FlowMode.LIMIT_EDIT; }
+    },
+    {
+      // a page built on a flow, such as an agent's chat: the prompt line without the editor
+      name: 'CHAT_ONLY',
+      label: 'Chat Only',
+      showsPrompts: true,
+      showTree: false,
+      showDetail: false,
+      showsHeader: false,
+      autoscrollEnabled: true,
+      autosaveEnabled: false,
+      allowsEscapeToggle: false,
+      showsFullscreenButton: false,
+      fullscreenIcon: 'minimize',
+      isLimitedEditMode: false,
+      checksAutosave: false,
+      showsHelpKey: false,
+      getToggleTarget: function() { return null; }
     }
   ]
 });
 
 
-// Create an Abstract base class for Console because so
+// Create an Abstract base class for Consovle because so
 // we can override the 'route' property in the concrete
 // sub-class. You can't override a mixin property because
 // both properties are technically in the same class.
@@ -829,6 +884,7 @@ foam.CLASS({
 
   requires: [
     'foam.ai.llm.ConversationalLLMService',
+    'foam.ai.llm.NullLLMService',
     'foam.core.reflow.BadBlock',
     'foam.core.reflow.Block',
     'foam.core.reflow.DependencyScanner',
@@ -853,7 +909,7 @@ foam.CLASS({
     'commandDAO',
     'flowDAO',
     'isMenuOpen',
-    'llmService as parentLLMService',
+    'llmService? as parentLLMService',
     'notify',
     'params',
     'setTimeout',
@@ -889,6 +945,7 @@ foam.CLASS({
     'moveFlowChildAfter',
     'out',
     'perfCapture_',
+    'promptMode',
     'refreshFlowScope',
     'save',
     'scope',
@@ -979,7 +1036,9 @@ foam.CLASS({
         // that could be used when combined with a UUID so that the whole conversation isn't sent with each
         // request. If the session id isn't found then an exeception would be thrown and then the whole
         // conversation would be sent on the next request.
-        return this.ConversationalLLMService.create({delegate: this.parentLLMService});
+        return this.parentLLMService ?
+          this.ConversationalLLMService.create({delegate: this.parentLLMService}) :
+          this.NullLLMService.create() ;
       }
     },
     {
@@ -1042,7 +1101,6 @@ foam.CLASS({
       name: 'out'
     },
     {
-      // class: 'Boolean',
       name: 'showPrompts',
       value: true,
       expression: function(flowMode) {
@@ -1050,6 +1108,20 @@ foam.CLASS({
       },
       preSet: function(_, n) { return n === 'false' ? '' : n; },
 //      memorable: true // use flowMode
+    },
+    {
+      name: 'showTree',
+      value: true,
+      expression: function(flowMode) {
+        return flowMode.showTree;
+      }
+    },
+    {
+      name: 'showDetail',
+      value: true,
+      expression: function(flowMode) {
+        return flowMode.showDetail;
+      }
     },
     {
       class: 'StringArray',
@@ -1061,6 +1133,13 @@ foam.CLASS({
         }
         return [];
       }
+    },
+    {
+      class: 'String',
+      name: 'promptMode',
+      documentation: `A ToolbarControl toolbar a command pins for this flow. Set, the
+        prompt line shows that toolbar without the mode picker, and the user's own choice
+        is kept for other flows. Cleared with the flow.`
     },
     {
       class: 'Int',
@@ -1414,6 +1493,9 @@ foam.CLASS({
 
       // Select the top-level FLOW object after clearing
       this.selected = this.value;
+
+      // a replay of the flow's commands pins it again
+      this.clearProperty('promptMode');
     },
 
     function historyKey() {
@@ -1477,8 +1559,8 @@ foam.CLASS({
         return layout.myClass(m.toString().toLowerCase());
       }));
 
-      layout.showLeft$   = this.showPrompts$;
-      layout.showRight$  = this.showPrompts$;
+      layout.showLeft$   = this.showTree$;
+      layout.showRight$  = this.showDetail$;
       layout.showHeader$ = this.flowMode$.map(m => m.showsHeader);
       layout.middle.call(this.renderSelf, [this]);
 
@@ -1637,6 +1719,7 @@ foam.CLASS({
 
 //      this.out.tag('br').start().show(self.showPrompts$).start('b').add('> ').end().add(cmd);
       var block = this.currentBlock = blockType.create({cmd: cmd, flowParent: flowParent}, flowParent);
+      flowParent.addFlowChild(block);
 
       var innerScope = {
         // shell: this,
@@ -1700,8 +1783,6 @@ foam.CLASS({
           }
         }
       }}}
-
-      flowParent.addFlowChild(block);
 
       if ( ! opt_ignoreSelect ) this.selected = block;
 
@@ -2145,10 +2226,13 @@ foam.CLASS({
         // keyboard shortcut won't work. Set focus to something so if you user presses escape again
         // they can toggle back.
         setTimeout(() => {
-          var focusable = this.el_().querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+          var focusable      = this.el_().querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
           var firstFocusable = focusable[1];
           firstFocusable.focus();
-        }, 16);
+
+          // The above is a backup plan in case the primary input isn't available, but prefer the main input if available:
+          try { this.input_.focus(); } catch (x) {}
+        }, 100);
       },
       keyboardShortcuts: [ 'escape' ]
     },

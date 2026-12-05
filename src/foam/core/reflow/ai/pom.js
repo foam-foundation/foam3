@@ -18,6 +18,9 @@ foam.POM({
     { name: 'CommandTool', flags: 'js' },
 
     // One request in which the model may run scripts through CommandTool before it answers
-    { name: 'CommandChat', flags: 'js' }
+    { name: 'CommandChat', flags: 'js' },
+
+    // Read-only chat bubble for a prompt or reply, aligned left or right
+    { name: 'ChatBubbleView', flags: 'js' }
   ]
 });

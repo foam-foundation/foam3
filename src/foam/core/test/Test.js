@@ -132,7 +132,7 @@ foam.CLASS({
     {
       class: 'Boolean',
       name: 'onlyReportFailed',
-      documentation: 'when true, only output results for failures.  When a suite has hundreds of tests, the max output is reached before, potentially, displaying all the failed tests.',
+      documentation: 'When true, output only failures. A server-side test case with hundreds of tests can otherwise fill the output cap before its failures; a client-side one moves its failures to the front.',
       value: false
     },
     {
@@ -149,6 +149,11 @@ foam.CLASS({
       type: 'Void',
       javaThrows: ['Throwable'],
       code: function(x) {
+        // A test written as a 'code' string calls test(), expect(), log() and
+        // print() by bare name, but they only live on x. Without these names
+        // each such test throws "ReferenceError: test is not defined" before
+        // its first check.
+        var test = x.test, expect = x.expect, log = x.log, print = x.print;
         return eval('(async () => {' + this.code + '})()');
       },
       args: 'Context x',
@@ -308,27 +313,35 @@ foam.CLASS({
             this.passed = 0;
             this.failed = 0;
             this.output = '';
+            // output is capped at MAX_OUTPUT_CHARS: once a run is longer, its
+            // failures go first, so the cap cuts SUCCESS lines and never a failure.
+            var all      = '';
+            var failures = '';
+            var rest     = '';
+            var write = (line, failed) => {
+              all += line + '\n';
+              if ( failed ) failures += line + '\n'; else rest += line + '\n';
+              this.output = all.length > this.MAX_OUTPUT_CHARS ? failures + rest : all;
+            };
             var log = function() {
-              this.output += Array.from(arguments).join('') + '\n';
-            }.bind(this);
+              write(Array.from(arguments).join(''), false);
+            };
             var test = (condition, message) => {
               if ( condition ) {
                 this.passed += 1;
+                if ( ! this.onlyReportFailed ) write('SUCCESS: ' + message, false);
               } else {
                 this.failed += 1;
-              }
-              if ( ! this.onlyReportFailed || ! condition ) {
-                this.output += ( condition ? 'SUCCESS: ' : 'FAILURE: ' ) +
-                  message + '\n';
+                write('FAILURE: ' + message, true);
               }
             };
             var expect = (value, expectedValue, message) => {
               if ( foam.util.equals(value, expectedValue) ) {
                 this.passed += 1;
-                this.output += 'SUCCESS: '+message+'\n';
+                if ( ! this.onlyReportFailed ) write('SUCCESS: '+message, false);
               } else {
                 this.failed += 1;
-                this.output += 'FAILURE: '+message+' (expected "'+expectedValue+'", actual result: "'+value+'")\n';
+                write('FAILURE: '+message+' (expected "'+expectedValue+'", actual result: "'+value+'")', true);
               }
             };
 
@@ -337,9 +350,11 @@ foam.CLASS({
               var duration = endTime - startTime; // Unit: milliseconds
               this.lastRun = new Date();
               this.lastDuration = duration;
-              if ( err ) {
-                this.output += err + '\n';
-              }
+              // A test that throws is counted as failed, so give its error the
+              // FAILURE prefix: the test report prints only SUCCESS and FAILURE
+              // lines, and without it the test shows as a bare name with no reason.
+              // The stack goes on the lines below, so Script.run() does not add it again.
+              if ( err ) write('FAILURE: ' + ( err.stack || err ), true);
               this.testEventDAO.put(this.ScriptEvent.create({
                 scriptType: this.cls_.id,
                 scriptId: this.id,

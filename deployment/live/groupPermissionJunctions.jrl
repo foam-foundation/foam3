@@ -1,0 +1,5 @@
+// Source runs only (./build.sh -l): every signed-in user's page gets the two dev feeds, so live reload and the
+// watch loop's notices work for any test user, not only admin. The stores' own GlobalReadAuthorizer already lets
+// any signed-in user read them; without service.<name> the client is never told the store exists.
+p({class:"foam.core.auth.GroupPermissionJunction",sourceId:"basicUser",targetId:"service.sourceChangeDAO"})
+p({class:"foam.core.auth.GroupPermissionJunction",sourceId:"basicUser",targetId:"service.devNoticeDAO"})

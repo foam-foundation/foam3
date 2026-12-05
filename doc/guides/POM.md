@@ -139,7 +139,7 @@ defaultFlags: {
 }
 ```
 
-**`dev` is only set when running from source.** `foam.js` defaults `dev: true` for the browser (`src/foam.js:18`), but the build's own flag set (`src/foam_node.js:9-21`) has no `dev`, and a test run only adds `test` to it (`tools/JavaTooling.js:631`). So, unless you pass `dev` in the build flags yourself, an entry flagged `dev&web` is left out of every built `foam-bin.js`, **including the one a client test runs against**, and the test cannot find the class. For a dev-only browser class that has a client test, use `dev&web|web&test`: source runs and test builds include it, a production build does not (live example: `ViewReloader` in `src/foam/u2/pom.js:117`).
+**`dev` is only set when running from source.** `foam.js` defaults `dev: true` for the browser (`src/foam.js:18`), but the build's own flag set (`src/foam_node.js:9-21`) has no `dev`, and a test run only adds `test` to it (`tools/JavaTooling.js:631`). So, unless you pass `dev` in the build flags yourself, an entry flagged `dev&web` is left out of every built `foam-bin.js`, **including the one a client test runs against**, and the test cannot find the class. For a dev-only browser class that has a client test, use `dev&web|web&test`: source runs and test builds include it, a production build does not (live example: `ViewReloader` in `src/foam/u2/pom.js:126`).
 
 When running from source rather than a packaged foam-bin, you can specify flags on either the command-line or in the `script` tag that loads foam.js.
 
@@ -185,7 +185,7 @@ Warning: May be removed in famour of just using JSLib axioms in your models.
 Ex.:
 ```
 axioms: [
-  foam.u2.JsLib.create({src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js'})
+  foam.u2.JsLib.create({src: 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.9.6/ace.js'})
 ]
 ```
 The advantage of using the JsLib axiom is that it defers the loading of the library until

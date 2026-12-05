@@ -13,7 +13,7 @@ foam.CLASS({
 
   documentation: `
     Ask the user for a value. The second argument can be:
-      a type name:      input('Age?', 'Long')
+      a type name:       input('Age?', 'Long')
       a list of options: input('Are you sure?', [ 'Yes', 'No' ])
       a Prompt config:   input('Colour?', { blocking: true, options: [ 'Red', 'Blue' ], defaultValue: 'Red' })
                          input('Due?', { view: { class: 'foam.u2.DateView' } })
@@ -25,9 +25,9 @@ foam.CLASS({
 
   methods: [
     function execute(prompt, config) {
-      if ( typeof config === 'string' )
+      if ( foam.String.isInstance(config) )
         config = { type: config };
-      else if ( Array.isArray(config) )
+      else if ( foam.Array.isInstance(config) )
         config = { options: config };
 
       var { options, ...props } = config || {};

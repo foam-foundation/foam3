@@ -759,7 +759,9 @@ p({class:"foam.core.auth.GroupPermissionJunction",sourceId:"example-group",targe
               notification.transient = true;
               this.__subContext__.myNotificationDAO.put(notification);
 
-              this.output += '\n' + e.stack;
+              // A Test already wrote this stack under its FAILURE line; only add
+              // it when the script has not.
+              if ( ! this.output.includes(e.stack) ) this.output += '\n' + e.stack;
               console.log(e);
               this.status = this.ScriptStatus.ERROR;
               return this.__context__[this.daoKey].put(this);

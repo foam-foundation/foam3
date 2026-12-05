@@ -41,10 +41,21 @@ foam.CLASS({
       min-width: 0;
     }
 
+    <<title {
+      font-weight: $font-medium;
+      margin-bottom: 4px;
+    }
+
     <<hint {
       color: $hintText;
       background-color: $hintBackground;
       border-color: $hintBorder;
+    }
+
+    <<important {
+      color: $hintImportantText;
+      background-color: $hintImportantBackground;
+      border-color: $hintImportantBorder;
     }
 
     <<warning {
@@ -84,6 +95,16 @@ foam.CLASS({
     },
     {
       class: 'String',
+      name: 'title',
+      attribute: true,
+      documentation: `
+        Optional bold first line above the hint's text, as in
+        <hint category="warning" title="Warning">. A GitHub alert such as
+        "> [!TIP]" sets it to "Tip". Without it the hint shows only its text.
+      `
+    },
+    {
+      class: 'String',
       name: 'iconName',
       expression: function(category) {
         return category && category.glyphName || 'hintInfo';
@@ -110,6 +131,15 @@ foam.CLASS({
               embedSVG: true
             }, self);
           }))
+        .end()
+        // The hint's own text goes in this wrapper, below the title, so its
+        // paragraphs stack instead of sitting side by side in the flex row.
+        .start('div', null, this.content$)
+          .start()
+            .addClass(this.myClass('title'))
+            .show(this.title$.map(t => !! t))
+            .add(this.title$)
+          .end()
         .end();
     }
   ]

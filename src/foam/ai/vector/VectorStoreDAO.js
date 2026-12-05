@@ -243,7 +243,7 @@ foam.CLASS({
         List<VectorEmbedding> visible = new ArrayList<>();
         for ( long depth = want ; ; depth = Math.min(depth * 2, rows) ) {
           List<VectorIndex.Hit> hits = index.search(
-            cc.getQueryVector(), cc.getEmbeddingModel(), partitions, predicate, (int) depth);
+            cc.getQueryVector(), cc.getEmbeddingModel(), partitions, predicate, cc.getMinScore(), (int) depth);
           visible.clear();
           for ( VectorIndex.Hit hit : hits ) {
             String id = hit.row.getId();

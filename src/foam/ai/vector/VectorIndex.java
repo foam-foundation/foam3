@@ -449,9 +449,16 @@ public class VectorIndex {
    * the read lock that writes wait on: keep it cheap and dependent on the row alone. A check
    * that reads other records belongs before the search (the ids it allows) or in the
    * delegate, which VectorStoreDAO asks for each hit.
+   *
+   * minScore is the lowest score a row needs. A finite minScore scores each row first and
+   * leaves out a row below it before the predicate sees it; negative infinity keeps every row.
    */
+  public List<Hit> search(float[] query, String model, String[] partitions, Predicate predicate, int k) {
+    return search(query, model, partitions, predicate, Float.NEGATIVE_INFINITY, k);
+  }
+
   public List<Hit> search(
-    float[] query, String model, String[] partitions, Predicate predicate, int k) {
+    float[] query, String model, String[] partitions, Predicate predicate, float minScore, int k) {
     List<Hit> result = new ArrayList<>();
     if ( query == null || query.length == 0 || k <= 0 ) return result;
     if ( ! isFinite(query) )
@@ -464,10 +471,10 @@ public class VectorIndex {
       PriorityQueue<Hit> best =
         new PriorityQueue<>(Math.min(k, Math.min(slots_.size(), 1024)) + 1, BY_SCORE);
       if ( ! SafetyUtil.isEmpty(model) ) {
-        scanBucket(buckets_.get(key(model, q.length)), q, partitions, predicate, k, best);
+        scanBucket(buckets_.get(key(model, q.length)), q, partitions, predicate, minScore, k, best);
       } else {
         for ( Bucket bucket : buckets_.values() )
-          if ( bucket.dims == q.length ) scanBucket(bucket, q, partitions, predicate, k, best);
+          if ( bucket.dims == q.length ) scanBucket(bucket, q, partitions, predicate, minScore, k, best);
       }
       result.addAll(best);
     } finally {
@@ -479,29 +486,34 @@ public class VectorIndex {
   }
 
   protected void scanBucket(
-    Bucket bucket, float[] q, String[] partitions, Predicate predicate, int k,
+    Bucket bucket, float[] q, String[] partitions, Predicate predicate, float minScore, int k,
     PriorityQueue<Hit> best) {
     if ( bucket == null ) return;
     if ( partitions == null ) {
-      for ( Group group : bucket.byPartition.values() ) scan(group, q, predicate, k, best);
+      for ( Group group : bucket.byPartition.values() ) scan(group, q, predicate, minScore, k, best);
       return;
     }
     for ( String partition : partitions ) {
       Group group = bucket.byPartition.get(partition);
-      if ( group != null ) scan(group, q, predicate, k, best);
+      if ( group != null ) scan(group, q, predicate, minScore, k, best);
     }
   }
 
-  protected void scan(Group group, float[] q, Predicate predicate, int k, PriorityQueue<Hit> best) {
+  protected void scan(
+    Group group, float[] q, Predicate predicate, float minScore, int k, PriorityQueue<Hit> best) {
+    boolean floor = minScore != Float.NEGATIVE_INFINITY;
     int remaining = group.size;
     for ( Block block : group.blocks ) {
       int n = Math.min(remaining, group.blockRows);
       remaining -= n;
       for ( int i = 0 ; i < n ; i++ ) {
         VectorEmbedding row = block.rows[i];
+        // With a floor, score first: a row below it never reaches the predicate. A NaN score
+        // is not below anything, so it is kept.
+        float s = floor ? group.quantizer.dot(q, block.data, i * group.rowBytes) : 0f;
+        if ( floor && s < minScore ) continue;
         if ( predicate != null && ! predicate.f(row) ) continue;
-
-        float s = group.quantizer.dot(q, block.data, i * group.rowBytes);
+        if ( ! floor ) s = group.quantizer.dot(q, block.data, i * group.rowBytes);
 
         // A Hit is only allocated for rows that make the current top k.
         if ( best.size() < k ) {

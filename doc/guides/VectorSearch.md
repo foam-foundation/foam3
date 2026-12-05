@@ -168,6 +168,15 @@ DAO store = new VectorStoreDAO.Builder(x)
 store.where(EQ(VectorEmbedding.KIND, "flow")).orderBy(cc).limit(10).select(sink);   // scans "flow" only
 ```
 
+On the server, set `minScore` on the comparator instead: the scan drops every row below it before the `where()` predicate sees any row, so rows below `minScore` make no predicate call. A row scoring exactly `minScore` is kept. The default, negative infinity, keeps every row, and then the predicate is checked before each score.
+
+```java
+dao.where(predicate)
+  .orderBy(new CosineComparator.Builder(x).setQueryVector(q).setMinScore(0.25f).build())
+  .limit(10)
+  .select(new ArraySink());
+```
+
 ## Try It Live
 
 Open the **SimilaritySearch** flow in REFLOW to index FOAM's knowledge flows and run live queries against them. The demo uses `TransformersEmbeddingService` entirely in the browser — no server required. A RAG chat view is also included that feeds the retrieved chunks to a local LLM for grounded answers.

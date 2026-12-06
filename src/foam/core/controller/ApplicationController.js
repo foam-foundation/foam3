@@ -33,6 +33,7 @@ foam.CLASS({
 
   requires: [
     'foam.log.LogLevel',
+    'foam.core.auth.resetPassword.ResetPasswordByToken',
     'foam.core.client.ClientBuilder',
     'foam.core.controller.AppStyles',
     'foam.core.controller.Fonts',
@@ -474,13 +475,11 @@ foam.CLASS({
         self.subject = self.client.initSubject;
         self.initSubject = true;
 
-        // Source runs only: pick up .js edits without a page reload. The
+        // Source runs only: live reload and the watch loop's notices. The
         // class is built under dev&web, so a foam-bin build has no such
         // class and maybeLookup, not requires:, is the right question.
-        var ViewReloader = foam.maybeLookup('foam.u2.ViewReloader');
-        if ( ViewReloader && client.sourceChangeDAO ) {
-          self.onDetach(ViewReloader.create({ root: self }, self.__subContext__));
-        }
+        var LiveReload = foam.maybeLookup('foam.u2.LiveReload');
+        if ( LiveReload ) self.onDetach(LiveReload.create({ root: self }, self.__subContext__));
         // For testing purposes only. Do not use in code.
         globalThis.x     = self.__subContext__;
         globalThis.MLang = foam.mlang.Expressions.create();
@@ -863,7 +862,8 @@ foam.CLASS({
       };
 
       // don't go to log in screen if going to reset password screen
-      if ( location.hash && location.hash === '#reset' ) {
+      // A login page in front of the app can drop the #reset fragment on its way back, so ?resetPasswordToken= also opens the form.
+      if ( location.hash === '#reset' || new URLSearchParams(location.search).has(this.ResetPasswordByToken.TOKEN_PARAM) ) {
         view = {
           class: 'foam.core.auth.ChangePasswordView',
           modelOf: 'foam.core.auth.resetPassword.ResetPasswordByToken',
@@ -897,7 +897,9 @@ foam.CLASS({
         // From __subContext__, where a theme's registrations are: a requires looks in __context__ and misses them.
         this.add(this.__subContext__.lookup('foam.u2.dialog.NotificationMessage').create({
           err: toastMessage.exception,
-          message: toastMessage.exception ? '' : toastMessage,
+          // A plain Java exception arrives as a RemoteException with no exception set: show its text.
+          message: toastMessage.exception ? '' :
+            foam.box.RemoteException.isInstance(toastMessage) ? toastMessage.message : toastMessage,
           description: toastSubMessage,
           type: severity,
           icon: icon

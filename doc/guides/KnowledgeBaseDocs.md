@@ -77,13 +77,22 @@ from the file.
 The viewer is `foam.u2.view.MarkdownView`, not GitHub or GitBook markdown. Most standard markdown
 works: headings, lists, tables, code blocks, links, bold and italic.
 
-Hints, a coloured box, use a `<hint>` tag. The category is `hint`, `warning`, `success` or
-`danger`:
+Hints, a coloured box, use a `<hint>` tag. The category is `hint`, `important`, `warning`,
+`success` or `danger`. An optional `title` adds a bold first line:
 
 ```
-<hint category="warning">
+<hint category="warning" title="Warning">
 Read **this** first.
 </hint>
+```
+
+GitHub alerts work too, so a page reads the same on GitHub and in the app. Each becomes a hint
+titled with its type: `[!NOTE]` is a `hint`, `[!TIP]` a `success`, `[!IMPORTANT]` an `important`,
+`[!WARNING]` a `warning` and `[!CAUTION]` a `danger`:
+
+```
+> [!WARNING]
+> Read **this** first.
 ```
 
 GitBook `hint` blocks (the ones opened with a curly brace and a percent sign) are not supported

@@ -135,7 +135,9 @@ foam.CLASS({
                 overflow: 'hidden',
                 'text-overflow': 'ellipsis'
               })
-              .add(colHeader)
+              .callIfElse(isFirstLevelProperty && prop.hasOwnProperty('tableHeaderFormatter'),
+                function() { prop.tableHeaderFormatter.call(this, prop); },
+                function() { this.add(colHeader); })
             .end()
             .callIf(isFirstLevelProperty && prop.sortable, this.addSortAffordance_, [self, prop, colHeader])
         .end()

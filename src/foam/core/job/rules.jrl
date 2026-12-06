@@ -3,11 +3,16 @@ p({
   "id": "foam_core_job_SubmitJob",
   "name": "Submit job for execution",
   "priority": 100,
-  "documentation": "Hand a newly submitted Job to the threadPool, wrapped in a JobRunner. Create only, so the JobRunner's own status writes come back as updates and do not re-submit the Job.",
+  "documentation": "Hand a newly submitted Job to the threadPool, wrapped in a JobRunner. Create only, so the JobRunner's own status writes come back as updates and do not re-submit the Job. Only a SCHEDULED Job: a runner that saves a Job someone removed while it ran writes a create, and must not start it again. No requiresLock: on an after rule it would hold the jobDAO's lock for good. SubmitJobRuleAction skips an id it is already running instead.",
   "ruleGroup": "default",
   "daoKey": "jobDAO",
   "operation": 0,
   "after": true,
+  "predicate": {
+    "class": "foam.mlang.predicate.Eq",
+    "arg1": { "class": "__Property__", "forClass_": "foam.core.job.Job", "name": "status" },
+    "arg2": { "class": "foam.mlang.Constant", "value": { "class": "foam.core.job.JobStatus", "ordinal": 0 } }
+  },
   "action": {
     "class": "foam.core.job.SubmitJobRuleAction"
   },
@@ -21,11 +26,12 @@ p({
   "id": "foam_core_job_KeepFinishedJob",
   "name": "Keep a finished job finished",
   "priority": 100,
-  "documentation": "A put that arrives after the Job has COMPLETED or FAILED (a resent submit) must not write SCHEDULED over the result, or a poller never sees the end.",
+  "documentation": "A resent submit (status SCHEDULED) of a Job that has already started, or any status change on a Job that has ended, must change nothing, or a poller never sees the end. requiresLock makes the read of the stored Job and the write one step. Create too: two puts of one new id can both be creates, since create or update is decided before any rule's lock, and the second must not write SCHEDULED over the Job the first one started.",
   "ruleGroup": "default",
   "daoKey": "jobDAO",
-  "operation": 1,
+  "operation": 3,
   "after": false,
+  "requiresLock": true,
   "action": {
     "class": "foam.core.job.KeepFinishedJobRuleAction"
   },

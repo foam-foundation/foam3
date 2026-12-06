@@ -23,6 +23,15 @@
     'foam.core.auth.User'
   ],
 
+  constants: [
+    {
+      name: 'TOKEN_PARAM',
+      documentation: 'Query parameter that carries the token in the reset password link.',
+      type: 'String',
+      value: 'resetPasswordToken'
+    }
+  ],
+
   messages: [
     {
       name: 'INVALID_TOKEN',
@@ -53,7 +62,7 @@
       name: 'token',
       factory: function() {
         const searchParams = new URLSearchParams(location.search);
-        return searchParams.get('token');
+        return searchParams.get(this.TOKEN_PARAM);
       },
       hidden: true
     }

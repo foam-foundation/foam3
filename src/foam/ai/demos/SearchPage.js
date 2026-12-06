@@ -185,7 +185,7 @@ foam.CLASS({
 
         self.statusMsg = 'Embedding query…';
         var qv   = await self.embedder.embed(x, q);
-        var cc   = self.CosineComparator.create({ queryVector: qv.vector });
+        var cc   = self.CosineComparator.create({ queryVector: qv.vector, embeddingModel: qv.embeddingModel });
         var sink = await self.vectorStoreDAO
           .where(self.EQ(self.VectorEmbedding.EMBEDDING_MODEL, qv.embeddingModel))
           .orderBy(cc).limit(10).select(self.ArraySink.create());
@@ -244,7 +244,7 @@ foam.CLASS({
               var r       = results[i];
               var preview = r.text ? r.text.slice(0, 200) + (r.text.length > 200 ? '…' : '') : '';
               table.start('tr')
-                .start('td').add((r.score * 100).toFixed(1) + '%').end()
+                .start('td').add((r.searchScore * 100).toFixed(1) + '%').end()
                 .start('td').add(r.sourceId).end()
                 .start('td').add(preview).end()
               .end();

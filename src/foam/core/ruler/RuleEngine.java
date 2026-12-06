@@ -78,14 +78,22 @@ public class RuleEngine extends ContextAwareSupport {
         if ( stops_.get()                  ) break;
         if ( ! isRuleActive(rule)          ) continue;
         if ( ! checkPermission(rule, obj)  ) continue;
-        if ( ! rule.ruleF(userX_, oldObj, obj) ) continue;
 
-        if ( ! locked && lock_ != null && rule.getRequiresLock() ) {
+        // Only a before rule takes the lock: RulerDAO releases it after the write, and after
+        // and async rules run once the write is done, so their lock would never be released.
+        if ( ! locked && lock_ != null && rule.getRequiresLock() && ! rule.getAfter() && ! rule.getAsync() ) {
           locked = true;
-          try {
-            lock_.acquire();
-          } catch (InterruptedException e) {}
+          // Ignores interrupts: an interrupted acquire used to count as taken, and RulerDAO's
+          // release then left the lock with a second permit.
+          lock_.acquireUninterruptibly();
+          // RulerDAO read oldObj before this lock, so another write may have landed since:
+          // a resend can read RUNNING while the runner saves COMPLETED. Read it again before
+          // the predicate, so this rule and the ones after it decide on the object as it is
+          // stored now.
+          oldObj = getDelegate().find_(userX_, obj);
         }
+
+        if ( ! rule.ruleF(userX_, oldObj, obj) ) continue;
 
         applyRule(rule, obj, oldObj, agency);
       } catch (Exception e) {

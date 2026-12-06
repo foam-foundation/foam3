@@ -12,7 +12,8 @@
   documentation: 'view to enter email verification code',
 
   imports: [
-    'pushMenu'
+    'requestLogin',
+    'window'
   ],
 
   requires: [
@@ -112,7 +113,9 @@
       buttonStyle: 'LINK',
       code: function(X) {
         X.data.cancel();
-        X.pushMenu('sign-in', true);
+        // Clear #sign-up first, or requestLogin reopens the sign-up form.
+        X.window.history.replaceState(null, null, X.window.location.origin);
+        X.requestLogin();
       }
     }
   ]

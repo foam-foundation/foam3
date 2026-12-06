@@ -310,7 +310,7 @@ foam.CLASS({
     << { margin: 20px 0; }
     <<title { font-size: 1.25em; font-weight: $font-medium; margin-bottom: 12px; }
     <<list { list-style: none; padding: 0; margin: 0; }
-    <<item { margin: 4px 0; }
+    <<item { margin: 0; }
     <<item a { color: $textBrand; text-decoration: none; }
     <<item a:hover { text-decoration: underline; }
     <<level-1 { margin-left: 0; font-weight: $font-regular; }

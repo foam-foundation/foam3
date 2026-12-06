@@ -41,6 +41,11 @@ polled tree is watched in place: postCleanup deletes nothing.`,
 
   properties: [
     {
+      documentation: 'Raise a request for each file already there when the loop starts, not only for later ones. For a folder used as a queue, where nothing old is ever left.',
+      name: 'reportExisting',
+      class: 'Boolean'
+    },
+    {
       documentation: 'Walk subdirectories of watchDir.',
       name: 'recursive',
       class: 'Boolean'
@@ -65,12 +70,13 @@ polled tree is watched in place: postCleanup deletes nothing.`,
 
   methods: [
     {
-      documentation: 'The loop: scan once for the baseline, then every pollInterval stat the known files, and every rescanInterval walk the tree again. Runs until stop().',
+      documentation: 'The loop: scan once for the baseline (each file in it is a request when reportExisting), then every pollInterval stat the known files, and every rescanInterval walk the tree again. Runs until stop().',
       name: 'watch',
       args: 'X x, Path root',
       javaCode: `
       Map<String, Long> known    = scan(x, root);
       long              lastScan = System.currentTimeMillis();
+      if ( getReportExisting() ) for ( String request : known.keySet() ) request(x, request);
 
       while ( getRunning().get() ) {
         try {

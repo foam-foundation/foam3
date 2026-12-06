@@ -171,13 +171,13 @@ foam.CLASS({
         let el = this.E().addClass(this.myClass('label' + '-' + prop.name));
         return prop$label ?
           el.call(prop.labelFormatter, [data, prop]) :
-          ( prop$reserveLabelSpace ? el : this.E().style({ display: 'contents' }) )
+          ( prop$reserveLabelSpace ? el : this.E().hide() )
       });
       var supportingLabelSlot = this.slot(function(prop$supportingLabel) {
         let el = this.E().addClass(this.myClass('supportingLabel' + '-' + prop.name));
         return prop$supportingLabel ?
           el.call(prop.supportingLabel, [data, prop]) :
-          this.E().style({ display: 'contents' })
+          this.E().hide()
       });
 
       var viewSlot = prop.view$.map(v => {
@@ -315,6 +315,11 @@ foam.CLASS({
       <<copy-button { opacity: 0.4; }
       <<propHolder:hover <<copy-button, <<copy-button:hover, <<copy-button:focus-visible { opacity: 1; }
     }
+
+    <<help {
+      flex-basis: 100%;
+      width: 100%;
+    }
   `,
 
   methods: [
@@ -410,7 +415,7 @@ foam.CLASS({
         callIf(prop.help, function() {
           this
             .start(self.ExpandableBorder, { expanded$: self.helpEnabled$, title: self.HELP })
-              .style({ 'flex-basis': '100%', width: '100%' })
+              .addClass(self.myClass('help'))
               .start().addClass('p').add(prop.help).end()
             .end();
         });

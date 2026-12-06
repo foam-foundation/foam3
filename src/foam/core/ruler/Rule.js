@@ -160,7 +160,7 @@ foam.CLASS({
       name: 'requiresLock',
       readPermissionRequired: true,
       writePermissionRequired: true,
-      documentation: `Defines if the rule needs to be executed under lock to prevent concurrent operations. Only works with the CREATE operation on before actions.`
+      documentation: `Set on a before rule whose decision must still hold when the object is written. When the rule matches, the DAO's lock is taken and held until the write, and the stored object is read again, so this rule and the rules after it see oldObj as stored at the write. Only puts this rule matches wait. Ignored on after and async rules.`
     },
     {
       class: 'Boolean',

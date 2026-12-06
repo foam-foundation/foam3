@@ -36,7 +36,13 @@ public abstract class AbstractMapPropertyInfo
       if ( v1 == null && v2 == null ) continue;
       if ( v2 == null ) return 1;
       if ( v1 == null ) return -1;
-      if ( v1 instanceof Comparable )
+      // A map read back from JSON holds every whole number as a Long, while the code that
+      // built it may have put an Integer: 120 as an Integer and 120 read back as a Long are
+      // the same value. Integer.compareTo(Long) throws ClassCastException, so compare numbers
+      // by value, as SafetyUtil.compare does for any two Numbers.
+      if ( v1 instanceof Number && v2 instanceof Number )
+        result = SafetyUtil.compare(v1, v2);
+      else if ( v1 instanceof Comparable )
         result = ((Comparable) v1).compareTo(v2);
       else if ( v1.getClass().isArray() )
         result = SafetyUtil.compare((Object[]) v1, (Object[]) v2);

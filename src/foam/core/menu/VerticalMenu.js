@@ -11,7 +11,6 @@ foam.CLASS({
   extends: 'foam.u2.View',
 
   implements: [
-    'foam.core.menu.MenuSearch',
     'foam.mlang.Expressions'
   ],
 
@@ -153,8 +152,8 @@ foam.CLASS({
           class: 'foam.u2.view.TreeView',
           data: self.dao_,
           relationship: foam.core.menu.MenuMenuChildrenRelationship,
-          startExpanded: false,
-          searchPredicate$: self.menuSearchPredicate_$,
+          startExpanded: true,
+          query: self.menuSearch$,
           onClickAddOn: function(data, hasChildren) { self.openMenu(data, hasChildren); },
           selection$: self.currentMenu$.map(m => m),
           formatter: function(data) {

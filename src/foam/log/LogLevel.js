@@ -35,8 +35,9 @@ foam.ENUM({
       name: 'DEBUG',
       shortName: 'DEBG',
       label: 'Debug',
-      color: '$statusInfoText',
-      background: '$statusInfoBackground',
+      color: '$blue600',
+      background: '$blue100',
+      borderColor: '$blue600',
       consoleMethodName: 'debug'
     },
     {

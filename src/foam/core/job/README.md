@@ -101,9 +101,10 @@ foam.CLASS({
 ```
 
 `reportProgress(x, statusMsg, progress)` sets both fields and publishes them to the `jobDAO`,
-so a poller sees them. A Job with no id was run directly rather than submitted, so `save()`
-skips the put and `reportProgress()` only sets the fields. Call it at whatever granularity is
-useful — it is one `put` against an in-memory DAO, but it is not free in a tight loop.
+so a poller sees them. A Job that is not in the `jobDAO` was run directly rather than
+submitted, so `save()` skips the put and `reportProgress()` only sets the fields. Call it at
+whatever granularity is useful — it is a `find` and a `put` against an in-memory DAO, but it
+is not free in a tight loop.
 
 `statusMsg` says what the Job is doing now, and each report replaces the last. For what should
 stay, such as a warning or a summary of the result, call `out(msg)`: it appends a line to

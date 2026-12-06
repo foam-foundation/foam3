@@ -11,7 +11,7 @@ foam.CLASS({
   documentation: 'Reset Password Base Model',
 
   imports: [
-    'pushMenu',
+    'requestLogin',
     'window'
   ],
 
@@ -81,7 +81,7 @@ foam.CLASS({
         passwordIcon: true,
         autocomplete: 'new-password'
       },
-      minLength: 10
+      minLength: foam.core.auth.PasswordPolicy.MIN_PASSWORD_LENGTH
     },
     {
       class: 'Password',
@@ -138,7 +138,7 @@ foam.CLASS({
       name: 'finalRedirectionCall',
       code: function() {
         this.window.history.replaceState(null, null, this.window.location.origin);
-        this.pushMenu("sign-in");
+        this.requestLogin();
       }
     }
   ]

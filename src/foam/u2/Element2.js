@@ -1067,10 +1067,13 @@ foam.CLASS({
             this.element_.setAttribute(name, value === true ? '' : value);
           }
         }
-      }
 
-      if ( name === 'title' && ! this.tooltip && value ) {
-        this.Tooltip.create({target: this, text$: this.attrSlot('title')});
+        // Only a DOM title becomes a tooltip. An element with its own title
+        // property, such as <hint title="Note">, shows that text itself, and
+        // a tooltip here would read the empty DOM attribute and pop up blank.
+        if ( name === 'title' && ! this.tooltip && value ) {
+          this.Tooltip.create({target: this, text$: this.attrSlot('title')});
+        }
       }
 
       return this;

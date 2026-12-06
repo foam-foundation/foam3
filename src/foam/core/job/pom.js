@@ -18,6 +18,7 @@ foam.POM({
     { name: "ScriptJob",           flags: "js|java" },
     { name: "test/SleepJob",       flags: "js&test|java&test" },
     { name: "test/CountingJob",    flags: "js&test|java&test" },
-    { name: "test/JobTest",        flags: "js&test|java&test" }
+    { name: "test/JobTest",        flags: "js&test|java&test" },
+    { name: "test/JobClientTest",  flags: "js&test|java&test" }
   ]
 });

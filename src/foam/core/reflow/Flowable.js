@@ -14,7 +14,10 @@ foam.CLASS({
 
   implements: [ 'foam.core.reflow.TreeCellFormatter' ],
 
-  requires: [ 'foam.core.reflow.TreeCellFormatter' ],
+  requires: [
+    'foam.core.reflow.TreeCellFormatter',
+    'foam.u2.ReadWriteView'
+  ],
 
   css: `
     <<dependent {
@@ -22,6 +25,10 @@ foam.CLASS({
     }
     <<error {
       color: $textDestructive;
+    }
+    <<blockHidden {
+      opacity: 0.5;
+      font-style: italic;
     }
   `,
 
@@ -66,9 +73,10 @@ foam.CLASS({
         let dependent$ = this.softSelected$.map(s => s && s.dependencies.indexOf(this.flowName) != -1);
 
         e.enableClass(this.myClass('error'), this.error$);
+        e.enableClass(this.myClass('blockHidden'), this.shown$.map(s => ! s));
         e.parentNode.enableClass(this.myClass('dependent'), dependent$);
         e.tooltip$ = this.error$;
-        e.add(this.flowName$);
+        e.tag(this.ReadWriteView, { data$: this.flowName$ });
       }
     },
     {

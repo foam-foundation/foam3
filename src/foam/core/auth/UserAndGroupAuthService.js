@@ -34,6 +34,7 @@ foam.CLASS({
   ],
 
   javaImports: [
+    'foam.comics.v2.userfeedback.UserFeedbackException',
     'foam.lang.X',
     'foam.dao.DAO',
     'foam.core.auth.AuthService',
@@ -240,7 +241,7 @@ foam.CLASS({
         updated and return a context with the updated user information.`,
       javaCode: `
         if ( x == null || SafetyUtil.isEmpty(oldPassword) || SafetyUtil.isEmpty(newPassword) ) {
-          throw new RuntimeException("Password fields cannot be blank");
+          throw new UserFeedbackException("Password fields cannot be blank");
         }
         Session session = x.get(Session.class);
         if ( session == null || session.getUserId() == 0 ) {
@@ -269,11 +270,11 @@ foam.CLASS({
         validatePassword(x, user, newPassword);
         // old password does not match
         if ( ! Password.verify(oldPassword, user.getPassword()) ) {
-          throw new RuntimeException("Old password is incorrect");
+          throw new UserFeedbackException("Old password is incorrect");
         }
         // new password is the same
         if ( Password.verify(newPassword, user.getPassword()) ) {
-          throw new RuntimeException("New password must be different");
+          throw new UserFeedbackException("New password must be different");
         }
         // store new password in DAO and put in context
         user = (User) user.fclone();

@@ -26,7 +26,6 @@ foam.CLASS({
     { name: 'INSTRUCTION', message: 'Create a new password for your account' },
     { name: 'SUCCESS_MSG', message: 'Your password was successfully updated' },
     { name: 'ORIGINAL_PASSWORD_MISSING', message: 'Please enter the original password' },
-    { name: 'PASSWORD_LENGTH_10_ERROR', message: 'Password must be at least 10 characters' },
     { name: 'PASSWORD_NOT_MATCH', message: 'Passwords do not match' },
     { name: 'WEAK_PASSWORD_ERR', message: 'Password is weak.' }
   ],
@@ -74,9 +73,8 @@ foam.CLASS({
           autocomplete: 'new-password'
         }
       },
-      minLength: 10,
-      validateObj: function(newPassword, passwordAvailable) {
-        if ( newPassword.length < 10 ) return this.PASSWORD_LENGTH_10_ERROR;
+      minLength: foam.core.auth.PasswordPolicy.MIN_PASSWORD_LENGTH,
+      validateObj: function(passwordAvailable) {
         if ( passwordAvailable != true ) return this.WEAK_PASSWORD_ERR;
        }
     },
@@ -148,7 +146,7 @@ foam.CLASS({
           this.notify(this.SUCCESS_MSG, '', this.LogLevel.INFO, true);
         })
         .catch((err) => {
-          this.notify(err.message, '', this.LogLevel.ERROR, true);
+          this.notify(err.data || err.message, '', this.LogLevel.ERROR, true);
         });
       }
     }

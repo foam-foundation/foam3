@@ -62,7 +62,7 @@ foam.CLASS({
       if ( request.options && request.options.stateless ) return this.delegate.chat(x, request);
 
       var i;
-      for ( i = 0; i < request.messages.length; i++ ) this.history.push(request.messages[i]);
+      for ( i = 0 ; i < request.messages.length ; i++ ) this.history.push(request.messages[i]);
 
       var response = await this.delegate.chat(x, this.ChatRequest.create({
         messages: this.history,

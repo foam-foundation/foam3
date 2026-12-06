@@ -140,7 +140,12 @@ p({
   "icon": "script",
   "script": """
     var code = args.join(' ');
-    addValue(foam.core.reflow.Script.create({code: code, autoRun: !! code}, this), true);
+    var s = foam.core.reflow.Script.create({code: code, autoRun: !! code}, this);
+    addValue(s, true);
+    if ( code ) {
+      start('blockquote').style({whiteSpace: 'pre-line'}).add('Output:').br().add(s.output$);
+      return s.run();
+    }
   """
 })
 p({
@@ -150,7 +155,12 @@ p({
   "icon": "script",
   "script": """
     var code = args.join(' ');
-    addValue(foam.core.reflow.ShellScript.create({code: code, autoRun: !! code}, this), true);
+    var s = foam.core.reflow.ShellScript.create({code: code, autoRun: !! code}, this);
+    addValue(s, true);
+    if ( code ) {
+      start('blockquote').style({whiteSpace: 'pre-line'}).add('Output:').br().add(s.output$);
+      return s.run();
+    }
   """,
   permissionRequired: true
 })
@@ -161,7 +171,12 @@ p({
   "icon": "script",
   "script": """
     var code = args.join(' ');
-    addValue(foam.core.reflow.BeanShellScript.create({code: code, autoRun: !! code}, this), true);
+    var s = foam.core.reflow.BeanShellScript.create({code: code, autoRun: !! code}, this);
+    addValue(s, true);
+    if ( code ) {
+      start('blockquote').style({whiteSpace: 'pre-line'}).add('Output:').br().add(s.output$);
+      return s.run();
+    }
   """,
   permissionRequired: true
 })
@@ -172,7 +187,12 @@ p({
   "icon": "script",
   "script": """
     var code = args.join(' ');
-    addValue(foam.core.reflow.JShellScript.create({code: code, autoRun: !! code}, this), true);
+    var s = foam.core.reflow.JShellScript.create({code: code, autoRun: !! code}, this);
+    addValue(s, true);
+    if ( code ) {
+      start('blockquote').style({whiteSpace: 'pre-line'}).add('Output:').br().add(s.output$);
+      return s.run();
+    }
   """,
   permissionRequired: true
 })
@@ -183,7 +203,12 @@ p({
 //   "icon": "script",
 //   "script": """
 //     var code = args.join(' ');
-//     addValue(foam.core.reflow.PythonScript.create({code: code, autoRun: !! code}, this), true);
+//     var s = foam.core.reflow.PythonScript.create({code: code, autoRun: !! code}, this);
+//     addValue(s, true);
+//     if ( code ) {
+//       start('blockquote').style({whiteSpace: 'pre-line'}).add('Output:').br().add(s.output$);
+//       return s.run();
+//     }
 //   """,
 //   permissionRequired: true
 // })

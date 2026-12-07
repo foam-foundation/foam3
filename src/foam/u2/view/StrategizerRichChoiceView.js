@@ -9,7 +9,7 @@ foam.CLASS({
   name: 'StrategizerRichChoiceView',
   extends: 'foam.u2.view.RichChoiceView',
 
-  documentations: 'A rich choice view that gets its choices array from Strategizer.',
+  documentation: 'A rich choice view that gets its choices array from Strategizer.',
 
   imports: [
     'strategizer'

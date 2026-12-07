@@ -108,7 +108,7 @@ foam.CLASS({
       `
     },
     {
-      // Reserved for future use: set by ask() but not read yet; read-only behaviour comes from mode.
+      // Reserved for future use: set by answer() but not read yet; read-only behaviour comes from mode.
       class: 'Boolean',
       name: 'oneTime',
       value: false,

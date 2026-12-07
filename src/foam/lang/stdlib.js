@@ -243,25 +243,30 @@ foam.LIB({
 
     /** Finds the function(...) declaration arguments part. Strips newlines. */
     function argsStr(f) {
-      var str = f.
-        toString().
-        replace(/(\r\n|\n|\r)/gm, '');
-      var isArrowFunction = !/(async )?function/.test(str);
+      var str = f.toString().replace(/[\r\n]+/g, ' ').trim();
 
-      var match = isArrowFunction ?
-        // (...args...) => ...
-        // or
-        // arg => ...
-        match = str.match(/^(\(([^)]*)\)[^=]*|([^=]+))=>/) :
-        // function (...args...) { ...body... }
-        match = str.match(/^(async )?function(\s+[_$\w]+|\s*)\s*\((.*?)\)/);
+      // Single-arg arrow: `x => ...` (checked first so `async => ...` and `function$ => ...` stay intact)
+      var m = str.match(/^([_$\w]+)\s*=>/);
+      if ( m ) return m[1];
 
-      if ( ! match ) {
-        /* istanbul ignore next */
-        throw new TypeError("foam.Function.argsStr could not parse input function:\n" + ( f ? f.toString() : 'undefined' ) );
+      // Optional leading `async` keyword: `async function...`, `async (a) =>`, `async x =>`
+      if ( /^async[\s(]/.test(str) ) str = str.slice(5).trim();
+
+      // Arrow with parens `(a, b) => ...` or async single-arg arrow `async x => ...`
+      m = str.match(/^\(([^)]*)\)\s*=>/) || str.match(/^([_$\w]+)\s*=>/);
+      if ( m ) return m[1];
+
+      // Regular or generator function: `function [*] [name](a, b)`
+      if ( /^function[\s*(]/.test(str) ) {
+        var rest = str.slice(8).trim();
+        if ( rest.startsWith('*') ) rest = rest.slice(1).trim();
+        rest = rest.replace(/^[_$\w]+\s*/, '');
+        m = rest.match(/^\(([^)]*)\)/);
+        if ( m ) return m[1];
       }
 
-      return isArrowFunction ? (match[2] || match[1] || '') : (match[3] || '');
+      /* istanbul ignore next */
+      throw new TypeError("foam.Function.argsStr could not parse input function:\n" + ( f ? f.toString() : 'undefined' ) );
     },
 
     function argNames(f) {
@@ -1372,19 +1377,14 @@ foam.LIB({
       return tokenFinder(foam.CSS.returnTokenAndClass(token, cls, ctx), ctx);
     },
     function replaceTokens(text, cls, ctx, opt_tokenPattern) {
-      let foundTokens = [];
-      //TODO: This reg exp breaks when tokens have function values like rgb()/hsl()
-      // Need the ) for media queries. Fix before using tokens for media queries
-      const tokenPattern = opt_tokenPattern || new RegExp(/\$[^;!]*/, 'g');
-      let tokensToFind = text.match(tokenPattern);
-      if ( ! tokensToFind?.length ) return text;
-      for ( var i = 0 ; i < tokensToFind.length ; i++ ) {
-        let sanitizedToken = tokensToFind[i].match(/\$[^\*\s]*/)[0] //"$token !important" matches with the space; keep just "$token" so the lookup works
-        let replacement = foam.CSS.returnTokenValue(sanitizedToken, cls, ctx);
-        foundTokens[tokensToFind[i]] = { sanitizedToken: sanitizedToken, value: replacement}
-      }
+      // One match per $token. A name is letters, digits, '_' and '-', may contain
+      // '$' (ColorToken derived forms such as $primary400$hover) and '.' between
+      // segments for class-scoped tokens ($foam.u2.Tabs.tabDividerColor).
+      // Whatever follows the name stays in place, so a second token in a
+      // shorthand ("padding: $a $b"), " !important" and calc()'s " * 2)" survive.
+      const tokenPattern = opt_tokenPattern || /\$[\w$-]+(?:\.[\w$-]+)*/g;
       return text.replace(tokenPattern, function(match) {
-        return foundTokens[match] ? `/*${foundTokens[match].sanitizedToken}*/ ${foundTokens[match].value}` : '/* Token not found */';
+        return `/*${match}*/ ${foam.CSS.returnTokenValue(match, cls, ctx)}`;
       });
     }
   ]

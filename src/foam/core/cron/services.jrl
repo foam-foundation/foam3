@@ -70,13 +70,14 @@ p({
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.ScriptEvent.OWNER })
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.ScriptEvent.LAST_RUN });
   """,
-  "client":"{\"of\":\"foam.core.script.ScriptEvent\"}"
+  "client":"""{"of":"foam.core.script.ScriptEvent"}"""
 })
 
 p({
   "class":"foam.core.boot.CSpec",
   "name":"cronScheduler",
   "lazy":false,
+  "lazyOrder":-1,
   "serviceScript":"""
     return new foam.core.cron.CronScheduler();
   """
@@ -107,7 +108,7 @@ p({
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.Script.LAST_RUN })
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.Script.ENABLED });
   """,
-  "client":"{\"of\":\"foam.core.cron.Schedulable\"}"
+  "client":"""{"of":"foam.core.cron.Schedulable"}"""
 })
 
 p({
@@ -136,7 +137,7 @@ p({
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.ScriptEvent.OWNER })
       .addPropertyIndex(new foam.lang.PropertyInfo[] { foam.core.script.ScriptEvent.LAST_RUN });
   """,
-  "client":"{\"of\":\"foam.core.script.ScriptEvent\"}"
+  "client":"""{"of":"foam.core.script.ScriptEvent"}"""
 })
 
 p({

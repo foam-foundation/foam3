@@ -6,6 +6,34 @@
 
 foam.CLASS({
   package: 'foam.u2.view',
+  name: 'ClosedTagName',
+  extends: 'foam.parse.ParserDecorator',
+
+  documentation: `
+    Parses a tag name with its delegate and succeeds only when a closing tag
+    of that name, "</name>", occurs later in the input. Its value is the name.
+
+    This is a speed guard for MarkdownView, not a rule of the language.
+    Without it a "<name>" that is never closed would have the whole rest of
+    the enclosing content parsed as its body before failing at the end, and
+    each "<other>" met on the way would do the same inside it: a page that
+    writes List<String> forty times took minutes to parse.
+  `,
+
+  methods: [
+    function parse(ps, obj) {
+      ps = ps.apply(this.p, obj);
+      if ( ! ps ) return undefined;
+      return ps.str[0].indexOf('</' + ps.value + '>', ps.pos) == -1 ? undefined : ps;
+    },
+
+    function toString() { return 'closedTagName(' + this.SUPER() + ')'; }
+  ]
+});
+
+
+foam.CLASS({
+  package: 'foam.u2.view',
   name: 'MarkdownView',
   extends: 'foam.u2.View',
 
@@ -13,31 +41,74 @@ foam.CLASS({
 
   exports: [ 'markdownContext' ],
 
+  requires: [
+    'foam.u2.markdown.Hint',
+    'foam.u2.markdown.HintCategory'
+  ],
+
   imports: [
     'document',
     'window'
   ],
 
   css: `
-    ^ {
+    << a {
+      color: $link;
+    }
+    << {
       display: flex;
       flex-direction: column;
       gap: 1rem;
     }
-    ^codeBlock {
+    <<codeBlock {
       background: $backgroundTertiary;
       border-radius: 6px;
       padding: 16px;
       margin: 0;
       text-wrap: auto;
     }
-    ^ .mdHeader:not(:first-child) {
-      margin-top: 2rem;
+    /* An unstyled code span in a sentence, such as "set flags to web", showed
+       larger than the words around it and with nothing to mark it as code.
+       A smaller size on the code-block grey sets it apart without crowding
+       the line. The class keeps this off the code inside a code block. */
+    <<inlineCode {
+      background: $backgroundTertiary;
+      border-radius: 6px;
+      font-size: 85%;
+      padding: 0.2em 0.4em;
     }
-    ^ hr {
+    /* A quote holds blocks just as the page does. Without the page's gap,
+       two paragraphs in one quote run together and read as one. */
+    << blockquote {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    << hr {
       color: $borderDefault;
       margin: 1rem 0 0 0;
       border: 1px solid;
+    }
+    /* The app-wide reset makes every img a block, which pushed a button icon
+       in "Click the [icon] button" onto a line of its own. */
+    << .mdParagraph img {
+      display: inline;
+      vertical-align: middle;
+    }
+    /* Screenshots are taken on high-density screens, often 1600px or wider;
+       at full size one fills the page and the text around it is lost. */
+    << img {
+      max-width: min(100%, 800px);
+    }
+    /* A tab set in a document reads as one card, so its content is not
+       mistaken for the text that follows it. */
+    << .foam-u2-Tabs {
+      border: 1px solid $borderLight;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    << .foam-u2-Tabs-content {
+      padding: 16px;
     }
   `,
 
@@ -54,6 +125,7 @@ foam.CLASS({
             sym('codeBlock'),
             sym('heading'),
             sym('horizontalRule'),
+            sym('alert'),
             sym('blockquote'),
             sym('table'),
             sym('unorderedList'),
@@ -69,7 +141,7 @@ foam.CLASS({
             '-->'
           ),
 
-          htmlBlock: alt(sym('autoCloseHtmlBlock'), sym('fullHtmlBlock')),
+          htmlBlock: alt(sym('autoCloseHtmlBlock'), sym('selfClosedTag'), sym('pairedTag')),
 
           autoCloseHtmlBlock: seq(
             '<',
@@ -78,17 +150,28 @@ foam.CLASS({
             '>'
           ),
 
-          fullHtmlBlock: seq(
+          selfClosedTag: seq(
             '<',
             str(sym('htmlTagName')),
             sym('htmlAttributes'),
-            alt(
-              seq('>', sym('htmlContent'), '</', sym('htmlTagName'), '>'),
-              '/>'
-            )
+            '/>'
           ),
 
-          htmlTagName: repeat(alt(range('0','9'), range('a', 'z')), null, 1),
+          pairedTag: seq(
+            '<',
+            sym('closedTagName'),
+            sym('htmlAttributes'),
+            '>',
+            sym('htmlContent'),
+            '</',
+            str(sym('htmlTagName')),
+            '>'
+          ),
+
+          closedTagName: foam.u2.view.ClosedTagName.create({ p: str(sym('htmlTagName')) }),
+
+          // SVG tag names are camel case, e.g. <linearGradient>.
+          htmlTagName: repeat(alt(range('0','9'), range('a', 'z'), range('A', 'Z')), null, 1),
 
           htmlAttributes: repeat(seq(
             repeat(chars(' \t')),
@@ -114,7 +197,13 @@ foam.CLASS({
             )
           ),
 
-          htmlText: str(repeat(not(alt('</', sym('htmlBlock')), any()), null, 1)),
+          // Code is taken whole, so a tag written inside it is not read as one.
+          htmlText: str(repeat(alt(sym('codeSpan'), not(alt('</', sym('htmlBlock')), any())), null, 1)),
+
+          codeSpan: substring(alt(
+            seq('```', repeat(not('```', anyChar())), '```'),
+            seq('`', repeat(notChars('`\n'), null, 1), '`')
+          )),
 
           // Block-level elements
           heading: seq(
@@ -137,23 +226,56 @@ foam.CLASS({
             repeat('_', null, 3)
           ),
 
-          blockquote: repeat(seq1(1,
-            '> ',
+          // A GitHub alert is a quote whose first line is only a marker such as
+          // "> [!WARNING]". It renders as a <hint> of the matching category,
+          // titled as GitHub titles it ("Warning"), so a .md file shows the
+          // same callout on GitHub and in the app. NOTE and TIP have no
+          // category of their own and borrow HINT and SUCCESS; CAUTION is
+          // DANGER. Any other first line leaves a plain quote.
+          alert: seq(
+            '>',
+            optional(' '),
+            alt(
+              litIC('[!NOTE]',      [ 'HINT',      'Note' ]),
+              litIC('[!TIP]',       [ 'SUCCESS',   'Tip' ]),
+              litIC('[!IMPORTANT]', [ 'IMPORTANT', 'Important' ]),
+              litIC('[!WARNING]',   [ 'WARNING',   'Warning' ]),
+              litIC('[!CAUTION]',   [ 'DANGER',    'Caution' ])
+            ),
+            repeat(' '),
+            '\n',
+            sym('quoteLines')
+          ),
+
+          blockquote: sym('quoteLines'),
+
+          // A bare ">" line is the blank line between two paragraphs of one quote.
+          quoteLines: repeat(seq1(2,
+            '>',
+            optional(' '),
             str(repeat(notChars('\n'))),
           ), '\n', 1),
 
           unorderedList: repeat(seq(
             alt('- ', '* ', '+ '),
-            sym('inlineContent'),
+            sym('listItemText'),
             optional(sym('nestedContent'))
           ), '\n', 1),
 
           orderedList: repeat(seq(
             str(repeat(range('0', '9'), null, 1)),
             '. ',
-            sym('inlineContent'),
+            sym('listItemText'),
             optional(sym('nestedContent'))
           ), '\n', 1),
+
+          // A bullet wrapped at 80 columns is one bullet: its next line belongs
+          // to it whether indented ("  generating samples") or not, unless that
+          // line opens another block. A nested "    - item" opens a list, so it
+          // still goes to nestedContent.
+          listItemText: repeat(sym('inlineContent'), sym('listSoftBreak'), 1),
+
+          listSoftBreak: seq0('\n', repeat(' '), not(sym('blockLineStart'))),
 
           nestedContent: repeat(seq1(1, '\n    ', str(repeat(notChars('\n')))), null, 1),
 
@@ -194,7 +316,7 @@ foam.CLASS({
           // the next line opens a different block.
           paragraph: repeat(sym('inlineContent'), sym('softBreak'), 1),
 
-          softBreak: seq0('\n', not(sym('blockLineStart'))),
+          softBreak: seq1(0, '\n', not(sym('blockLineStart'))),
 
           blockLineStart: alt(
             '\n', '#', '```', '> ', '- ', '* ', '+ ', '|', '---', '***', '___',
@@ -215,8 +337,15 @@ foam.CLASS({
             sym('bold'),
             sym('italic'),
             sym('inlineCode'),
-            sym('text')
+            sym('text'),
+            sym('literalChar')
           ),
+
+          // A character that opens no markup, such as the "<" of "<= 10" or
+          // of a "<name>" that is no tag, is text. Without this the parse
+          // stopped there and the rest of the document was not rendered. It is
+          // the last alternative so that every kind of markup is tried first.
+          literalChar: notChars('\n'),
 
           htmlInline: seq(
             '<',
@@ -243,11 +372,16 @@ foam.CLASS({
             ')'
           ),
 
+          // The target may hold one pair of parentheses, so a link can name a
+          // flow such as [see here](Client Programs (DOC)).
           link: seq(
             '[',
               str(repeat(notChars(']'))),
             '](',
-              str(repeat(notChars(')'))),
+              str(repeat(alt(
+                str(seq('(', str(repeat(notChars('()\n'))), ')')),
+                notChars('()\n')
+              ))),
             ')'
           ),
 
@@ -257,15 +391,18 @@ foam.CLASS({
             '~~'
           ),
 
+          // Emphasis may wrap onto the next line of its paragraph, but never
+          // past it, so the "*" of "5 * 3" with no partner leaves the list
+          // below as a list.
           bold: seq1(1,
             alt('**', '__'),
-              str(repeat(not(alt('**', '__'), anyChar()), null, 1)),
+              str(repeat(alt(sym('softBreak'), not(alt('**', '__', '\n'), anyChar())), null, 1)),
             alt('**', '__')
           ),
 
           italic: seq1(1,
             alt('*', '_'),
-              str(repeat(not(alt('*', '_'), anyChar()), null, 1)),
+              str(repeat(alt(sym('softBreak'), sym('word'), not(alt('*', '_', '\n'), anyChar())), null, 1)),
             alt('*', '_')
           ),
 
@@ -275,7 +412,23 @@ foam.CLASS({
             '`'
           ),
 
-          text: str(repeat(not(alt(chars('*_`~[\n<'), '!['), anyChar()), null, 1))
+          // A name such as my_report_2026, first_name or snake_case_ is one
+          // word: an underscore inside a word or at its end starts no italics,
+          // as CommonMark reads it.
+          text: str(repeat(alt(
+            str(seq(sym('word'), str(repeat('_')))),
+            not(alt(chars('*_`~[\n<'), '!['), anyChar())
+          ), null, 1)),
+
+          // Letters and digits with single underscores between them, matched
+          // as one run so a long word is read once
+          word: str(seq(
+            str(repeat(sym('wordChar'), null, 1)),
+            str(repeat(str(seq('_', str(repeat(sym('wordChar'), null, 1))))))
+          )),
+
+          // Accented Latin letters count, so date_échéance is one word too
+          wordChar: alt(range('a', 'z'), range('A', 'Z'), range('0', '9'), range('À', 'ɏ'))
         };
       },
 
@@ -300,27 +453,45 @@ foam.CLASS({
           return attrs;
         },
 
-        function htmlBlock(v) {
-          let tagName    = v[1];
-          let attributes = v[2];
-          let closing    = v[3];
+        function autoCloseHtmlBlock(v) {
+          return { tagName: v[1], attributes: v[2] };
+        },
+
+        function selfClosedTag(v) {
+          return { tagName: v[1], attributes: v[2] };
+        },
+
+        function pairedTag(v) {
+          let tagName = v[1], closingName = v[6];
+
+          // A closing tag closes only the tag of its own name. In
+          // "<b>one <i>two</b> three</i>", "</b>" does not close "<i>", so
+          // "<i>" is no tag there and shows as text.
+          if ( closingName !== tagName ) return foam.parse.ParserWithAction.NO_PARSE;
+
+          return { tagName: tagName, attributes: v[2], content: v[4] };
+        },
+
+        function htmlBlock(tag) {
+          let tagName    = tag.tagName;
+          let attributes = tag.attributes;
+          let content    = tag.content;
 
           return function() {
             let e = this.start(tagName).attrs(attributes);
 
             if ( attributes.style ) {
               let style = {};
+              // Split each declaration at its first colon only, so a value
+              // such as url(http://x/a.png) keeps the colons inside it.
               attributes.style.split(';').forEach(s => {
-                let p = s.split(':');
-                style[p[0]] = p[1];
+                let i = s.indexOf(':');
+                if ( i != -1 ) style[s.substring(0, i).trim()] = s.substring(i + 1).trim();
               });
               e.style(style);
             }
 
-            if ( closing !== '/>' ) {
-              let content = closing[1];
-              e.call(content);
-            }
+            e.call(content);
           };
         },
 
@@ -356,7 +527,7 @@ foam.CLASS({
 
         function heading(v) {
           let level = v[0].length, text = v[2];
-          return function() { this.start().addClass('h' + level + '00', 'mdHeader').add(text).callIf(level <= 2, function() { this.tag('hr'); }).end(); }
+          return function() { this.start('H' + level).add(text).callIf(level <= 2, function() { this.tag('hr'); }).end(); }
         },
 
         function codeBlock(v) {
@@ -375,8 +546,21 @@ foam.CLASS({
           return function() { this.tag('hr'); };
         },
 
+        function alert(v) {
+          let self     = this;
+          let category = this.HintCategory[v[2][0]], title = v[2][1];
+          let fs       = this.markdownGrammar.parseString(v[5].join('\n') + '\n') || [];
+          return function() {
+            this.start(self.Hint, { category: category, title: title }).call(function() { fs.forEach(f => this.call(f)); });
+          };
+        },
+
         function blockquote(v) {
-          return function() { this.start('blockquote').add(v.join('\n')); }
+          // A quote holds markdown like the page around it: **bold**, links, images.
+          let fs = this.markdownGrammar.parseString(v.join('\n') + '\n') || [];
+          return function() {
+            this.start('blockquote').call(function() { fs.forEach(f => this.call(f)); });
+          };
         },
 
         function unorderedList(v) {
@@ -405,7 +589,12 @@ foam.CLASS({
         },
 
         function table(v) {
-          let headers = v[0], rows = v[2];
+          // Header cells take inline markdown like body cells: | **Type** | shows bold, not asterisks.
+          let inline  = this.markdownGrammar.getSymParser('inlineContent');
+          let headers = v[0].map(h => inline.parseString(h.trim()) || function() {}), rows = v[2];
+          // A header row of empty cells means the table has no header, as in a
+          // two-column list of terms and definitions: | | |
+          let noHeader = v[0].every(h => ! h.trim());
 
           let alignments = v[1].map(s => {
             s = s.trim();
@@ -416,12 +605,16 @@ foam.CLASS({
           });
 
           return function render(el) {
-            this.start('table').attrs({border: '1px', cellspacing: 0, cellpadding: 8}).start('thead')
-              .start('tr')
-                .forEach(headers, function(h, i) {
-                  this.start('th').style(alignments[i]).add(h.trim()).end();
-                })
-              .end().end()
+            this.start('table').attrs({border: '1px', cellspacing: 0, cellpadding: 8})
+              .callIf(! noHeader, function() {
+                this.start('thead')
+                  .start('tr')
+                    .forEach(headers, function(h, i) {
+                      this.start('th').style(alignments[i]).call(h).end();
+                    })
+                  .end()
+                .end();
+              })
               .start('tbody')
                 .forEach(rows, function(row) {
                   this.start('tr').forEach(row, function (cell, i) {
@@ -441,6 +634,13 @@ foam.CLASS({
               // Wrapped lines rejoin with a space, not a line break.
               v.forEach((line, i) => { if ( i ) this.add(' '); line.call(this); });
             });
+          };
+        },
+
+        function listItemText(v) {
+          return function() {
+            // Wrapped lines rejoin with a space, not a line break.
+            v.forEach((line, i) => { if ( i ) this.add(' '); line.call(this); });
           };
         },
 
@@ -477,22 +677,31 @@ foam.CLASS({
         },
 
         function inlineCode(v) {
-          return function() { this.start('code').add(v); };
+          let self = this;
+          return function() { this.start('code').addClass(self.myClass('inlineCode')).add(v); };
         },
 
         function htmlText(v) {
           // Multi-line content inside a tag is block markdown -- the <details>
           // case -- so parse it. A single line stays plain text, or <b>x</b>
-          // would render its text as a paragraph.
-          if ( v.indexOf('\n') == -1 ) return function() { this.add(v); };
+          // would render its text as a paragraph. An element with an innerText
+          // property, like <example>, takes its content as source text.
+          // A newline with nothing after it is only the line break before the
+          // closing tag: in "<h1>The <x>R</x>eactive documents.\n</h1>" the
+          // last piece, " documents.\n", stays text in the heading's line.
+          let fs = /\n\s*\S/.test(v) && this.markdownGrammar.parseString(v);
 
-          let fs = this.markdownGrammar.parseString(v);
-          if ( ! fs ) return function() { this.add(v); };
-
-          return function() { fs.forEach(f => this.call(f)); };
+          return function() {
+            if ( ! fs || this.cls_.getAxiomByName('innerText') ) this.add(v);
+            else fs.forEach(f => this.call(f));
+          };
         },
 
         function text(v) {
+          return function() { this.add(v); };
+        },
+
+        function literalChar(v) {
           return function() { this.add(v); };
         },
 
@@ -513,6 +722,11 @@ foam.CLASS({
     {
       class: 'String',
       name: 'data'
+    },
+    'lastGoodTokens_',
+    {
+      class: 'String',
+      name: 'renderData_'
     }
   ],
 
@@ -521,19 +735,29 @@ foam.CLASS({
       this.SUPER();
       var self = this;
 
+      this.renderData_ = this.data;
+      this.onDetach(this.data$.sub(this.updateRender));
+
       this
         .addClass()
-        .add(this.dynamic(function(data) {
+        .add(this.dynamic(function(renderData_) {
           self.markdownContext = undefined;
-          var tokens = self.markdownGrammar.parseString(data + '\n');
-          if ( tokens ) {
-            tokens.forEach(t => t.call(this));
-          } else {
-            this.start().add('PARSE ERROR');
-          }
+          var tokens = self.markdownGrammar.parseString(renderData_ + '\n');
+          if ( tokens ) self.lastGoodTokens_ = tokens;
+          else          tokens = self.lastGoodTokens_;
+          if ( tokens ) tokens.forEach(t => t.call(this));
         }));
     }
-  ]
+  ],
+
+  listeners: [
+    {
+      name: 'updateRender',
+      isMerged: true,
+      mergeDelay: 150,
+      code: function() { this.renderData_ = this.data; }
+    }
+  ],
 });
 
 
@@ -550,34 +774,76 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       display: flex;
       flex-direction: column;
     }
-    ^ButtonToolbar {
+    <<ButtonToolbar {
       display: flex;
       gap: 8px;
       width: 100%;
       flex-wrap: wrap;
       margin-bottom: 8px;
     }
-    ^ButtonToolbar > button + button {
+    <<ButtonToolbar > button + button {
       margin-left: 0 !important;
     }
-    ^separator {
-      background: $backgroundSecondary0;
+    <<separator {
+      background: $backgroundSecondary;
       width: 1px;
       height: 2em;
       align-self: center;
     }
-    ^tool.foam-u2-ActionView {
+    <<tool.foam-u2-ActionView {
       padding: 6px 10px;
       max-height: unset;
+    }
+    <<hintTool {
+      position: relative;
+      display: inline-flex;
+    }
+    <<hintPopup {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      visibility: hidden;
+      z-index: 1000;
+      gap: 6px;
+      padding: 6px;
+      background: $white;
+      border: 1px solid $borderDefault;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    <<hintPopup:popover-open {
+      display: flex;
+    }
+    <<hintOption {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: 1px solid $white;
+      background: $white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    <<hintOption:hover {
+      background: $backgroundTertiary;
+    }
+    <<hintIcon <<hintIcon svg{
+      color: $textTertiary;
+      fill: currentColor;
+      flex: 0 0 6px;
+      height: 6px;
     }
   `,
 
   requires: [
-    'foam.u2.dialog.StyledModal'
+    'foam.u2.dialog.StyledModal',
+    'foam.u2.markdown.HintCategory'
   ],
 
   properties: [
@@ -586,6 +852,7 @@ foam.CLASS({
       name: 'data'
     },
     'editorElement_',
+    'hintButtonElement_',
     {
       class: 'String',
       name: 'lastTextColor',
@@ -595,6 +862,10 @@ foam.CLASS({
       class: 'String',
       name: 'lastBgColor',
       value: '#ffff00'
+    },
+    {
+      class: 'Boolean',
+      name: 'toggleHintPopup'
     }
   ],
 
@@ -649,12 +920,43 @@ foam.CLASS({
           .start(this.INSERT_EXAMPLE, { label: 'Example', size: 'SMALL' }).addClass(this.myClass('tool')).end()
           .start(this.INSERT_PERMISSIONED, { label: 'Perm', size: 'SMALL' }).addClass(this.myClass('tool')).end()
           .start(this.INSERT_INCLUDE, { label: 'Include', size: 'SMALL' }).addClass(this.myClass('tool')).end()
+          .start('div', null, this.hintButtonElement_$) // Hint button
+            .addClass(this.myClass('hintTool'))
+            .start(this.INSERT_HINT, { label: 'Hint', size: 'SMALL' }).addClass(this.myClass('tool')).end()
+            .add(this.toggleHintPopup$.map(function(show) {
+              if ( ! show ) return null;
+              var popup = self.E().
+                addClass(self.myClass('hintPopup')).
+                attrs({ popover: 'manual' }).
+                forEach(self.HintCategory.VALUES, function(c) {
+                  this.start('button')
+                    .addClass(self.myClass('hintOption'))
+                    .attrs({ title: c.label })
+                    .start().addClass(self.myClass('hintIcon'))
+                      .add(foam.u2.tag.Image.create({
+                        glyph: c.glyphName,
+                        embedSVG: true
+                      }))
+                    .end()
+                    .on('mousedown', function(e) {
+                      e.stopPropagation();
+                      self.insertHintTag(c);
+                      self.toggleHintPopup = false;
+                    })
+                  .end();
+                });
+              self.positionHintPopup(popup);
+              return popup;
+            }))
+          .end()
         .end()
         .endContext()
         .start(foam.u2.tag.TextArea, {
           rows: 20,
           cols: 80,
+          onKey: true,
           data$: this.data$,
+          escapeTextArea: false,
           placeholder: 'Enter markdown text...'
         }, this.editorElement_$)
         .end();
@@ -837,6 +1139,44 @@ foam.CLASS({
       }
 
       this.insertAtCursor('\n' + table + '\n');
+    },
+
+    function insertHintTag(category) {
+      this.insertTemplate(
+        '<hint category="' + category.name.toLowerCase() + '">\n$TEXT\n</hint>\n',
+        'Hint text here...',
+        'Hint text here...');
+    },
+
+    function positionHintPopup(popup) {
+      var self = this;
+
+      // Deferred so the popup is in the DOM and has dimensions.
+      setTimeout(function() {
+        var btn = self.hintButtonElement_ && self.hintButtonElement_.el_();
+        var el  = popup.el_();
+        if ( ! btn || ! el ) return;
+
+        if ( el.showPopover ) {
+          el.showPopover();
+        } else {
+          el.style.display = 'flex'; // No top layer; may clip in old browsers.
+        }
+
+        var b = btn.getBoundingClientRect();
+        var p = el.getBoundingClientRect();
+        var m = 8; // Min gap from the viewport edge.
+
+        var left = b.left + b.width / 2 - p.width / 2;
+        left = Math.max(m, Math.min(left, self.window.innerWidth - p.width - m));
+
+        var top = b.top - p.height;
+        if ( top < m ) top = b.bottom; // No room above, flip below.
+
+        el.style.left       = left + 'px';
+        el.style.top        = top + 'px';
+        el.style.visibility = 'visible';
+      }, 0);
     }
   ],
 
@@ -1136,6 +1476,32 @@ foam.CLASS({
       code: function() {
         this.insertTemplate('<include src="$TEXT"></include>\n', 'filename.md', 'filename.md');
       }
+    },
+    {
+      name: 'insertHint',
+      label: 'Hint',
+      buttonStyle: 'TERTIARY',
+      toolTip: 'Insert Hint',
+      code: function() {
+        var self = this;
+        this.toggleHintPopup = ! this.toggleHintPopup;
+        if ( this.toggleHintPopup ) {
+          // Defer so this same click doesn't immediately close it.
+          setTimeout(function() {
+            self.document.addEventListener('click', self.onDocumentClick);
+            self.onDetach(function() {
+              self.document.removeEventListener('click', self.onDocumentClick);
+            });
+          }, 0);
+        }
+      }
+    }
+  ],
+
+  listeners: [
+    function onDocumentClick() {
+      this.toggleHintPopup = false;
+      this.document.removeEventListener('click', this.onDocumentClick);
     }
   ]
 });

@@ -1,3 +1,5 @@
+<flow name="AutoQueryParser" category="DOC/GUIDE" spid="foam" description="Syntax reference for AQL (AutoQueryParser Query Language): AND/OR/NOT/grouping operators and value types." keywords="aql,query,parser,smartview,knowledge"/>
+
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 **Table of Contents**  *generated with [DocToc](https://github.com/thlorenz/doctoc)*
@@ -35,7 +37,7 @@ The AQL Query Language supports property-based queries with various operators an
 ## Logical Operators
 
 ### AND
-Combine expressions with spaces or explicit AND:
+Combine expressions with an explicit AND or `&`:
 ```
 expression1 AND expression2
 expression1 & expression2
@@ -88,7 +90,7 @@ Supported property values are:
     * defined enum values for the property
 
 > [!IMPORTANT]
-> Only properties marked as `searchable` in the model will be available for querying.
+> In the JavaScript parser, only properties marked as `searchable` in the model are available for querying. The Java parser accepts every property.
 
 ## Expressions
 

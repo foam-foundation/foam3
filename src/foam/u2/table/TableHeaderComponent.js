@@ -12,7 +12,8 @@ foam.CLASS({
   imports: [
     'colWidthUpdated?',
     'props',
-    'selectedColumnsWidth?'
+    'selectedColumnsWidth?',
+    'window'
   ],
 
   messages: [
@@ -58,8 +59,8 @@ foam.CLASS({
       name: 'colWidth',
       factory: function() {
         return this.selectedColumnsWidth && this.selectedColumnsWidth[this.propName] ?
-        this.selectedColumnsWidth[this.propName] :
-        this.columnHandler.returnPropertyForColumn(this.props, this.data.of, [this.col, this.overrides], 'tableWidth');
+          this.selectedColumnsWidth[this.propName] :
+          this.columnHandler.returnPropertyForColumn(this.props, this.data.of, [this.col, this.overrides], 'tableWidth');
       },
       postSet: function(o, n) {
         this.updateWidths(n);
@@ -102,7 +103,7 @@ foam.CLASS({
       var found = this.props.find(p => p.fullPropertyName === self.propName);
       var prop = found ? found.property : this.data.of.getAxiomByName(self.propName);
       var isFirstLevelProperty = this.columnHandler.canColumnBeTreatedAsAnAxiom(this.col) ? true : this.col.indexOf('.') === -1;
-      
+
       if ( ! prop ) return;
 
       var colData = this.columnConfigToPropertyConverter.returnColumnHeader(this.data.of, this.col);
@@ -219,13 +220,16 @@ foam.CLASS({
           this.start()
             .addClass(view.myClass('sortIcon'))
             .enableClass(view.myClass('sortIconActive'), sortState$.map(function(s) { return !! s; }))
-            .start('img')
-              .style({ 'max-width': 'initial' })
-              .attr('src', sortState$.map(function(s) {
-                if ( s === 'asc' )  return view.ascIcon;
-                if ( s === 'desc' ) return view.descIcon;
-                return view.restingIcon;
-              }))
+            // A theme glyph, not an image file: it takes the header's text
+            // colour (dark mode too) and a theme can redraw it.
+            .start(view.Image, {
+              glyph$: sortState$.map(function(s) {
+                if ( s === 'asc' )  return view.ascGlyph;
+                if ( s === 'desc' ) return view.descGlyph;
+                return view.restingGlyph;
+              }),
+              role: 'presentation'
+            })
             .end()
           .end();
         });
@@ -261,7 +265,7 @@ foam.CLASS({
     },
 
     function inEdgeZone_() {
-      var limit   = window.innerWidth;
+      var limit   = this.window.innerWidth;
       var wrapper = this.data.tableEl_ && this.data.tableEl_.el_();
       if ( wrapper ) limit = Math.min(limit, wrapper.getBoundingClientRect().right);
       return this.lastPointerX_ >= limit - this.EDGE_AUTO_GROW_ZONE;
@@ -320,7 +324,7 @@ foam.CLASS({
         if ( ! this.autoGrowing_ && dx > 0 && this.inEdgeZone_() ) {
           this.autoGrowing_ = true;
           this.lastTickTs_ = null;
-          window.requestAnimationFrame(this.autoGrowTick);
+          this.window.requestAnimationFrame(this.autoGrowTick);
         }
       }
     },
@@ -352,7 +356,7 @@ foam.CLASS({
           if ( wrapper ) wrapper.scrollBy({ left: grow, behavior: 'instant' });
         }
         this.lastTickTs_ = ts;
-        window.requestAnimationFrame(this.autoGrowTick);
+        this.window.requestAnimationFrame(this.autoGrowTick);
       }
     },
     {

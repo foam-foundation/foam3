@@ -14,7 +14,8 @@ foam.CLASS({
     'foam.core.auth.CreatedByAware',
     'foam.core.auth.LastModifiedAware',
     'foam.core.auth.LastModifiedByAware',
-    'foam.core.auth.ServiceProviderAware'
+    'foam.core.auth.ServiceProviderAware',
+    'foam.mlang.Expressions'
   ],
 
   javaImports: [
@@ -26,8 +27,9 @@ foam.CLASS({
     'java.util.Arrays'
   ],
 
+  requires: [ 'foam.core.reflow.FlowHistoryRecord' ],
 
-  imports: [ 'flowDAO' ],
+  imports: [ 'flowDAO', 'flowHistoryDAO?' ],
 
   ids: [ 'name' ],
 /*
@@ -60,8 +62,14 @@ foam.CLASS({
       name: 'scriptSection',
       title: 'Script',
       collapsable: true,
-      permissionRequired: true, // requires foam.core.reflow.flow.section.scriptSection to access
+      permissionRequired: true, // requires flow.section.scriptsection to access
       properties: [ 'preLoadScript', 'script' ]
+    },
+    {
+      name: 'historySection',
+      title: 'History',
+      collapsable: true,
+      properties: [ 'history' ]
     }
   ],
 
@@ -105,6 +113,8 @@ foam.CLASS({
           this.style({color: foam.CSS.returnTokenValue('$success500', this.cls_, this.__subContext__)});
         } else if ( value.startsWith('FAILED') ) {
           this.style({color: foam.CSS.returnTokenValue('$destructive500', this.cls_, this.__subContext__)});
+        } else if ( value.startsWith('WARNING') ) {
+          this.style({color: foam.CSS.returnTokenValue('$warning500', this.cls_, this.__subContext__)});
         }
         this.add(value);
       },
@@ -227,6 +237,35 @@ foam.CLASS({
         Object v = foam.core.reflow.ScriptParser.parseData(s);
         if ( v == null ) outputter.output(s); else outputter.output(v)
       `
+    },
+    {
+      class: 'foam.dao.DAOProperty',
+      name: 'history',
+      label: '',
+      section: 'historySection',
+      transient: true,
+      storageTransient: true,
+      networkTransient: true,
+      createVisibility: 'HIDDEN',
+      visibility: 'RO',
+      expression: function(name) {
+        var dao = this.flowHistoryDAO;
+        if ( ! dao || ! name ) return null;
+        return dao.
+          where(this.EQ(this.FlowHistoryRecord.OBJECT_ID, name)).
+          orderBy(this.DESC(this.FlowHistoryRecord.TIMESTAMP));
+      },
+      view: function(_, X) {
+        return { class: 'foam.core.reflow.FlowHistoryView', flowName: X.data.name };
+      }
+    },
+    {
+      class: 'Boolean',
+      name: 'childLock',
+      documentation: 'Toggles whether or not blocks can be added and removed from this Flow',
+      section: 'general',
+      readPermissionRequired: true,
+      writePermissionRequired: true
     }
   ],
 
@@ -313,28 +352,41 @@ foam.CLASS({
     {
       name: 'authorizeOnUpdate',
       javaCode: `
+        // The copy being saved comes from the caller, so it cannot vouch for itself: the
+        // write rules are read from the flow as stored. A save that also changes who can
+        // reach the flow (its access level, creator or access list) is for the stored
+        // creator or an admin only, so an editor of a PUBLIC_RW flow can change its blocks
+        // but cannot make it PRIVATE.
+        Flow stored = (Flow) oldObj;
+        stored.authorizeWrite(x);
+        if ( ! changesAccess(stored) ) return;
+
         User user = ((Subject) x.get("subject")).getUser();
-        if ( getCreatedBy() == user.getId() ) return;
-        if ( checkBypassAuthorization(x) ) return;
-
-        if ( getAccessLevel() == FlowAccess.PRIVATE || getAccessLevel() == FlowAccess.PUBLIC_RO ) throw new AuthorizationException();
-
-        if ( getAccessLevel() == FlowAccess.SHARED ) {
-          // check user accesss
-          if ( getSpecifiedUserAccess() != null ) {
-            var hasUserAccess = Arrays.stream(getSpecifiedUserAccess()).anyMatch(o ->
-              ((UserFlowAccess) o).getUserId() == user.getId() && ((UserFlowAccess) o).getAccessLevel() == foam.core.reflow.FlowAccess.PUBLIC_RW
-            );
-            if ( hasUserAccess ) return;
-          }
-
-          // check role access
-          throw new AuthorizationException();
-        }
+        if ( stored.getCreatedBy() == user.getId() || checkBypassAuthorization(x) ) return;
+        throw new AuthorizationException();
+      `
+    },
+    {
+      name: 'changesAccess',
+      type: 'Boolean',
+      args: 'Flow stored',
+      documentation: 'True when this copy changes who can reach the flow compared with stored.',
+      javaCode: `
+        return ACCESS_LEVEL.compare(this, stored) != 0
+          || CREATED_BY.compare(this, stored) != 0
+          || SPECIFIED_USER_ACCESS.compare(this, stored) != 0;
       `
     },
     {
       name: 'authorizeOnDelete',
+      javaCode: 'authorizeWrite(x);'
+    },
+    {
+      name: 'authorizeWrite',
+      args: 'X x',
+      documentation: `Throws unless the user in x may change this flow: its creator, an admin,
+        everyone on a PUBLIC_RW flow, or a user listed with PUBLIC_RW on a SHARED flow.
+        PRIVATE and PUBLIC_RO flows refuse everyone else.`,
       javaCode: `
         User user = ((Subject) x.get("subject")).getUser();
         if ( getCreatedBy() == user.getId() ) return;

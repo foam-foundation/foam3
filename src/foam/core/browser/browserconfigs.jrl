@@ -17,7 +17,7 @@ p({
     "--disable-web-security",
     "--headless",
     "--enable-logging=stderr",
-    "--remote-debugging-port=9222",
+    "--remote-debugging-port=0",
     "--run-all-compositor-stages-before-draw",
     "--no-sandbox"
   ],
@@ -51,9 +51,10 @@ p({
     "--no-first-run",
     "--no-default-browser-check",
     "--new-instance",
-    "--remote-debugging-port=9222",
+    "--remote-debugging-port=0",
     "--run-all-compositor-stages-before-draw",
-    "--no-sandbox"
+    "--no-sandbox",
+    "--ignore-certificate-errors"
   ],
   headedFlags: [
     "--disable-gpu",

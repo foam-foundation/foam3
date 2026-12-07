@@ -18,9 +18,9 @@ foam.CLASS({
       };
       let testToday = (inc) => {
         let d     = new Date();
-        let year  = d.getFullYear();
-        let month = d.getMonth();
-        let date  = d.getDate();
+        let year  = d.getUTCFullYear();
+        let month = d.getUTCMonth();
+        let date  = d.getUTCDate();
         date += inc;
         return testDate([year, month, date, 12]);
       };
@@ -57,6 +57,26 @@ foam.CLASS({
       x.test(this.isValid("disabledTopics = tag1", 'IN(foam.core.auth.User.disabledTopics, "tag1")'), "StringArray Test3: The disabledTopics exactly matches one value");
       x.test(this.isValid("disabledTopics HAS tag1", 'IN(foam.core.auth.User.disabledTopics, "tag1")'), "StringArray Test4: The disabledTopics exactly matches one value");
       x.test(this.isValid('disabledTopics != tag1', 'NOT(IN(foam.core.auth.User.disabledTopics, "tag1"))'), 'StringArray Test5: The disabledTopics does not exactly match one value');
+
+      // The assertions above check the shape of the predicate. These check that it answers,
+      // which is a separate question on a list-valued property: an array holding more than
+      // one value used to match none of its own values.
+      let taggedUser = foam.core.auth.User.create({ disabledTopics: [ 'tag1', 'tag2' ] }, x);
+      x.test(   this.evaluate('disabledTopics HAS tag1', taggedUser),       'StringArray Test6: HAS matches a value the array holds');
+      x.test(   this.evaluate('disabledTopics = tag2', taggedUser),         'StringArray Test7: = matches a value the array holds');
+      x.test( ! this.evaluate('disabledTopics HAS tag9', taggedUser),       'StringArray Test8: HAS does not match a value the array lacks');
+      x.test(   this.evaluate('disabledTopics IN (tag2,tag9)', taggedUser), 'StringArray Test9: IN matches when the array holds one of the candidates');
+      x.test( ! this.evaluate('disabledTopics IN (tag8,tag9)', taggedUser), 'StringArray Test10: IN does not match when the array holds none of them');
+      x.test( ! this.evaluate('disabledTopics != tag1', taggedUser),        'StringArray Test11: != is false for a value the array holds');
+      x.test(   this.evaluate('disabledTopics != tag9', taggedUser),        'StringArray Test12: != is true for a value the array lacks');
+
+      // One value inside IN (...) used to collapse to EQ, which compares the whole array.
+      x.test(this.isValid('disabledTopics IN (tag1)', 'IN(foam.core.auth.User.disabledTopics, ["tag1"])'), 'StringArray Test13: IN with one value stays IN on a list');
+      x.test(   this.evaluate('disabledTopics IN (tag1)', taggedUser),     'StringArray Test14: IN with one value matches a value the array holds');
+      x.test( ! this.evaluate('disabledTopics IN (tag9)', taggedUser),     'StringArray Test15: IN with one value does not match a value the array lacks');
+      x.test( ! this.evaluate('disabledTopics NOT IN (tag1)', taggedUser), 'StringArray Test16: NOT IN with one value is false for a value the array holds');
+      x.test(   this.evaluate('disabledTopics NOT IN (tag9)', taggedUser), 'StringArray Test17: NOT IN with one value is true for a value the array lacks');
+      x.test(this.isValid('firstName IN (SomeName)', 'EQ(foam.core.auth.User.firstName, "SomeName")'), 'String Test14: IN with one value collapses to EQ on a single value');
 
       // Float symbol tests
       // note: pick tricky float numbers to force floating point precision handling
@@ -95,6 +115,12 @@ foam.CLASS({
       x.test(this.isValidSymbol('date', 'TODAY', [testToday(0), testToday(1)].toString()), 'Date Test3: TODAY');
       x.test(this.isValidSymbol('date', 'TODAY+5', [testToday(5), testToday(6)].toString()), 'Date Test4: TODAY+5');
       x.test(this.isValidSymbol('date', 'TODAY-2', [testToday(-2), testToday(-1)].toString()), 'Date Test5: TODAY-2');
+
+      // A record created right now must match a DateTime search ending at
+      // TODAY, in any browser timezone and at any hour.
+      let now       = new Date();
+      let todayTime = this.SimpleQueryParser.create({of: foam.core.auth.User}).parseString('TODAY', 'datetime');
+      x.test(todayTime[0] <= now && now < todayTime[1], 'Date Test5b: DateTime TODAY contains the current time');
 
       // Date symbol tests with different time components
       // 1. Add hours
@@ -190,7 +216,9 @@ foam.CLASS({
       x.test(this.isValid('id NOT IN (6,7,8)', 'NOT(IN(foam.core.auth.User.id, [6, 7, 8]))'), 'Number Test14: The id does not exactly match any of the listed values');
 
       // Number combined properties tests
-      x.test(this.isValid("id=16 AND id<9", "False"), "Number Test15: The id equal to the value and less than a smaller value gets partialEvaled to False");
+      // EQ only reduces against another EQ, so EQ AND LT stays unreduced even
+      // when, as here, no id can satisfy both.
+      x.test(this.isValid("id=16 AND id<9", "AND(EQ(foam.core.auth.User.id, 16),LT(foam.core.auth.User.id, 9))"), "Number Test15: The id equal to the value and less than a smaller value");
       x.test(this.isValid("id>9 AND id<16", "AND(GT(foam.core.auth.User.id, 9),LT(foam.core.auth.User.id, 16))"), "Number Test16: The id greater than a value and less than another value");
       x.test(this.isValid("id=18 OR id<9", 'OR(EQ(foam.core.auth.User.id, 18),LT(foam.core.auth.User.id, 9))'), "Number Test17: The id equal to the value or less than another value");
 
@@ -206,7 +234,7 @@ foam.CLASS({
 
       // Parentheses tests
       x.test(this.isValid("( id = 6 )", "EQ(foam.core.auth.User.id, 6)"), "Parentheses Test1: The id equal to the value with parentheses");
-      x.test(this.isValid(" (id=17 AND id<9) ", "False"), "Parentheses Test2: The id equal to the value and less than a smaller value with parentheses and is partialEvaled to False");
+      x.test(this.isValid(" (id=17 AND id<9) ", "AND(EQ(foam.core.auth.User.id, 17),LT(foam.core.auth.User.id, 9))"), "Parentheses Test2: The id equal to the value and less than a smaller value with parentheses");
       x.test(this.isValid(" (id>9 AND id<17) ", "AND(GT(foam.core.auth.User.id, 9),LT(foam.core.auth.User.id, 17))"), "Parentheses Test3: The id greater than a value and less than another value with parentheses");
       x.test(this.isValid(" (id=18 OR id<10) ", 'OR(EQ(foam.core.auth.User.id, 18),LT(foam.core.auth.User.id, 10))'), "Parentheses Test4: The id equal to the value or less than another value with parentheses");
       x.test(this.isValid(" NOT id=17 AND loginEnabled IS TRUE", "AND(NEQ(foam.core.auth.User.id, 17),EQ(foam.core.auth.User.loginEnabled, true))"), "Parentheses Test5: Negate the id equal to the value and login enabled is true with parentheses");
@@ -215,6 +243,53 @@ foam.CLASS({
       x.test(this.isValid('spid = someProvider', 'EQ(foam.core.auth.User.spid, "someProvider")'), "Reference Test1: String-ID reference with = operator");
       x.test(this.isValid('spid != someProvider', 'NEQ(foam.core.auth.User.spid, "someProvider")'), "Reference Test2: String-ID reference with != operator");
       x.test(this.isValid('spid : provider', 'CONTAINS_IC(foam.core.auth.User.spid, "provider")'), "Reference Test3: String-ID reference with CONTAINS operator (fallthrough preserved)");
+
+      // Nested FObjectProperty (2 levels) tests — foam.parse.test.NestedQueryTestRoot
+      let Root = foam.parse.test.NestedQueryTestRoot;
+
+      // Predicate generation: full Dot chain Dot{Dot{mid,leaf},value}
+      x.test(this.isValidFor(Root, "mid.leaf.value = hello",
+        'EQ(foam.parse.test.NestedQueryTestRoot.mid.foam.parse.test.NestedQueryTestMid.leaf.foam.parse.test.NestedQueryTestLeaf.value, "hello")'),
+        "Nested Test1: 2-level FObjectProperty path produces full Dot chain");
+
+      // Evaluation end-to-end through .f()
+      let leaf = foam.parse.test.NestedQueryTestLeaf.create({value: 'hello'});
+      let mid  = foam.parse.test.NestedQueryTestMid.create({leaf: leaf});
+      let root = Root.create({mid: mid});
+      x.test(this.evaluateFor(Root, "mid.leaf.value = hello", root) === true,
+        "Nested Test2: 2-level path evaluates true for matching object");
+      x.test(this.evaluateFor(Root, "mid.leaf.value = other", root) === false,
+        "Nested Test3: 2-level path evaluates false for non-matching object");
+
+      // Suggestions: after typing "mid.leaf." the leaf fields are offered
+      let sugs = this.collectSuggestions(Root, "mid.leaf.");
+      x.test(sugs.indexOf('value') >= 0 && sugs.indexOf('code') >= 0,
+        "Nested Test4: suggestions after 'mid.leaf.' include leaf fields (got: " + sugs.join(',') + ")");
+
+      // Int leaf via the same chain — exercises the number compare path nested
+      x.test(this.isValidFor(Root, "mid.leaf.code = 7",
+        'EQ(foam.parse.test.NestedQueryTestRoot.mid.foam.parse.test.NestedQueryTestMid.leaf.foam.parse.test.NestedQueryTestLeaf.code, 7)'),
+        "Nested Test5: nested Int leaf produces EQ with full Dot chain");
+      let leaf2 = foam.parse.test.NestedQueryTestLeaf.create({value: 'x', code: 7});
+      let root2 = Root.create({mid: foam.parse.test.NestedQueryTestMid.create({leaf: leaf2})});
+      x.test(this.evaluateFor(Root, "mid.leaf.code = 7", root2) === true,
+        "Nested Test6: nested Int leaf evaluates true");
+
+      // Intermediate folder navigation: after 'mid.' the inner FObjectProperty folder 'leaf'
+      // must surface as a navigation step (so you can drill into it), not just leak at the root.
+      // Suggestion text is the current segment only (relative), so the suggestor appends it to
+      // what's typed instead of duplicating the prefix: at 'mid.' the folder shows as 'leaf.'.
+      let midSugs = this.collectSuggestions(Root, "mid.");
+      x.test(midSugs.indexOf('tag') >= 0,
+        "Nested Test7a: 'mid.' offers the scalar sibling 'tag' (got: " + midSugs.join(',') + ")");
+      x.test(midSugs.indexOf('leaf.') >= 0,
+        "Nested Test7b: 'mid.' offers the inner folder as the bare segment 'leaf.' (got: " + midSugs.join(',') + ")");
+
+      // A folder is navigation-only — never a valid standalone query (must drill to a scalar leaf).
+      x.test(this.buildPredicateFor(Root, "mid") == null,
+        "Nested Test8: a folder ('mid') alone is not a valid query");
+      x.test(this.buildPredicateFor(Root, "mid.leaf") == null,
+        "Nested Test9: a nested folder ('mid.leaf') alone is not a valid query");
 
     },
 
@@ -255,6 +330,48 @@ foam.CLASS({
       if ( predicate == null ) return false;
       // Assuming predicate.f(user) evaluates the predicate against the user
       return predicate.f ? predicate.f(user) : false;
+    }
+    ,
+    function buildPredicateFor(of, query) {
+      let parser    = this.SimpleQueryParser.create({of: of});
+      let predicate = parser.parseString(query);
+      return predicate || null;
+    },
+
+    function isValidFor(of, query, statement) {
+      let result = this.buildPredicateFor(of, query);
+      if ( result == null ) return false;
+      result = result.partialEval ? result.partialEval() : result;
+      console.log("Result: " + result.toString() + ", Expected: " + statement);
+      return statement.trim().toLowerCase() === result.toString().trim().toLowerCase();
+    },
+
+    function evaluateFor(of, query, obj) {
+      let predicate = this.buildPredicateFor(of, query);
+      if ( predicate == null ) return false;
+      return predicate.f ? predicate.f(obj) : false;
+    },
+
+    function collectSuggestions(of, query) {
+      // Mirror SmartView's apply callback: collect suggestion text at the
+      // furthest parse position reached for a partial query.
+      let parser      = this.SimpleQueryParser.create({of: of});
+      let suggestions = {};
+      let maxPos      = 0;
+      let apply = function(p, grammar) {
+        try {
+          if ( p.suggest && this.pos >= maxPos ) {
+            let s = p.suggest();
+            if ( s && s.text ) {
+              if ( this.pos > maxPos ) { suggestions = {}; maxPos = this.pos; }
+              suggestions[s.text] = s;
+            }
+          }
+        } catch (e) {}
+        return p.parse(this, grammar);
+      };
+      parser.parseString(query, undefined, apply);
+      return Object.keys(suggestions);
     }
   ]
 });

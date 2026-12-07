@@ -81,7 +81,11 @@ foam.CLASS({
       if ( predicate && predicate.partialEval ) predicate = predicate.partialEval();
 
       var self = this;
-      var key  = [sink, skip, limit, order, predicate].toString();
+      // A sink subclass that inherits its parent's toString() prints the
+      // same text as the parent: a chart sink extending GroupBy prints the
+      // same groupBy(...) as a plain GroupBy on the same fields. Without the
+      // class id in the key, the chart gets the plain GroupBy's cached result.
+      var key  = sink.cls_.id + ':' + [sink, skip, limit, order, predicate].toString();
 
       var entry = this.cache[key];
 
@@ -129,7 +133,7 @@ foam.CLASS({
     /** removeAll is executed on the cache and the source, ensuring both are up to date. */
     function removeAll_(x, skip, limit, order, predicate) {
       this.cache = {};
-      this.delegate.removeAll_(x, skip, limit, order, predicate);
+      return this.delegate.removeAll_(x, skip, limit, order, predicate);
     },
 
     function cmd_(x, obj) {

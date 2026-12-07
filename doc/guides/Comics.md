@@ -1,3 +1,5 @@
+<flow name="Comics" category="DOC/GUIDE" spid="foam" description="Explains foam.comics.v3: the DAOController state machine composing DAOView/CreateView/DetailView into a full CRUD UI." keywords="comics,crud,daocontroller,forms,knowledge"/>
+
 # foam.comics — Context-Oriented MIcro ControllerS
 
 ## What Is Comics?
@@ -71,7 +73,7 @@ foam.comics.v3.ComicsAction           ← extends foam.lang.Action; replaces def
 | `route` value | Micro-controller rendered |
 |---------------|--------------------------|
 | `''` (empty)  | `DAOView` — browse/list  |
-| `'create'`    | `CreateView` — new object form |
+| `'create'`    | `config.createController` (default `CreateView`) — pushed onto the stack as the new object form |
 | Any record ID | `DetailView` — view/edit of that record |
 
 ```javascript
@@ -105,7 +107,7 @@ daoController.route = obj.id;      // go to detail for this record
 
 ### CreateView — Create state
 
-`foam.comics.v3.CreateView` sets `controllerMode` to `CREATE`, renders the form specified by `config.createView`, and places a single **Save** button in the stack header.
+`foam.comics.v3.CreateView` sets `controllerMode` to `CREATE`, renders the form specified by `config.createView`, and places **Save** and **Cancel** buttons in the stack header. `DAOController` does not render it inline: on the `'create'` route it pushes `config.createController` (default `{ class: 'foam.comics.v3.CreateView' }`) onto the stack.
 
 On successful save:
 1. Notifies the user (`notify`).
@@ -128,6 +130,15 @@ It cycles between two `controllerMode` values:
 The view form rendered is `config.detailView` (defaults to `foam.u2.detail.TabbedDetailView`).
 
 `DetailView` exports itself as `stack`, routing sub-view pushes through its own `Stack` subclass so they stay inside the detail panel rather than replacing the whole controller.
+
+### Per-model replacements: `{Model}DetailView` and `{Model}CreateView`
+
+`DetailView` and `CreateView` both carry a `foam.pattern.Faceted` axiom (`src/foam/comics/v3/DetailView.js:16`, `CreateView.js:23`). When one is created with `of` (or with `data`, whose class is used), `create()` looks up the class `<package>.<Model><FacetName>` and, if it is loaded, creates that instead (`src/foam/pattern/Faceted.js:72-120`). So for `com.example.Invoice`, a class `com.example.InvoiceDetailView` that extends `foam.comics.v3.DetailView` replaces the view/edit state with no config.
+
+Two traps:
+
+- **The two states facet independently.** `InvoiceDetailView` does not change the Create button, which creates `CreateView` and therefore looks for `InvoiceCreateView`. Define both to customise both.
+- **A missing class falls back silently.** The lookup is `X.maybeLookup(id) || of[name] || this` (`Faceted.js:93`), so a class that is misnamed or not in the build renders the default view with no error. In the browser console, `com.example.InvoiceDetailView` must print a class, not `undefined`.
 
 ## DAOControllerConfig
 
@@ -207,8 +218,8 @@ foam.CLASS({
   axioms: [
     foam.comics.v2.CannedQuery.create({
       label: 'Active',
-      predicateFactory: function(e) {
-        return e.EQ(MyModel.ACTIVE, true);
+      predicateFactory: function(e, cls) {
+        return e.EQ(cls.ACTIVE, true);
       }
     })
   ]
@@ -222,7 +233,7 @@ config.cannedQueries = [
   foam.comics.v2.CannedQuery.create({
     label: 'Business',
     predicateFactory: function(e) {
-      return e.EQ(DC.CONTACT_TYPE, 'BUSINESS');
+      return e.EQ(com.example.Contact.CONTACT_TYPE, 'BUSINESS');
     }
   })
 ];
@@ -230,15 +241,14 @@ config.cannedQueries = [
 
 ### Permission-Gated CRUD (`CRUDEnabledActionsAuth`)
 
-When `CRUDEnabledActionsAuth` is set, each CRUD button checks a permission string before enabling:
+When `CRUDEnabledActionsAuth` is set, each CRUD button checks a permission string before enabling. `enabledActionsAuth` is typed as the interface `foam.comics.v2.EnabledActionsAuth`, so give it a class that implements it; `BasicEnabledActionsAuth` builds `mymodel.create`, `mymodel.update.<id>` and `mymodel.remove.<id>`:
 
 ```javascript
 config.CRUDEnabledActionsAuth = foam.comics.v2.CRUDEnabledActionsAuth.create({
   isEnabled: true,
   enabledActionsAuth: {
-    permissionFactory: function(operation, obj) {
-      return 'mymodel.' + operation.name.toLowerCase() + '.' + obj.id;
-    }
+    class: 'foam.comics.v2.BasicEnabledActionsAuth',
+    modelName: 'MyModel'
   }
 });
 ```
@@ -248,9 +258,15 @@ config.CRUDEnabledActionsAuth = foam.comics.v2.CRUDEnabledActionsAuth.create({
 | Property | Description |
 |----------|-------------|
 | `createMenu` | Menu ID to push instead of the built-in CreateView |
-| `createController` | ViewSpec to push onto the stack as the create view (alternative to `CreateView`) |
+| `createController` | ViewSpec pushed onto the stack for the `'create'` route; defaults to `foam.comics.v3.CreateView` |
 | `click` | Override the row-click handler; receives `(obj, id)` |
 | `disableSelection` | `true` to make rows non-clickable |
+
+### Comics pieces inside a custom view
+
+- **An embedded table takes the outer controller's columns.** A table imports `config` from its context and shows `config.tableColumns` (`src/foam/u2/table/UnstyledTableView.js:51`, `:171-174`), so a `TableView` placed inside a custom `DetailView` shows the parent model's columns. Clear both context values: `this.startContext({ config: null, columnStorage: null }).tag(foam.u2.table.TableView, { data: this.lineItemDAO }).endContext()`. `columnStorage: null` also stops saved column choices from another table overriding the model's (`:135`, `:150`).
+- **A custom browse view must set its own title.** Only `DAOController` calls `stack.setTitle` (`src/foam/comics/v3/DAOController.js:106`); a view that embeds `DAOView` directly gets no title or breadcrumb. Call `this.stack.setTitle(this.viewTitle$, this)` in `render()`; the stack clears a slot title when the view detaches (`src/foam/core/u2/navigation/Stack.js:254-271`).
+- **`config.DAOActions` run against the browser view.** The toolbar renders them with `data` set to the `DAOBrowserView` (`src/foam/comics/v2/DAOBrowserView.js:356-358`), so an action's `code` cannot reach your view through `this`. Build the action in `render()` with a closure: `DAOActions: [ this.Action.create({ name: 'reload', code: () => self.load() }) ]`.
 
 ---
 
@@ -265,6 +281,7 @@ config.CRUDEnabledActionsAuth = foam.comics.v2.CRUDEnabledActionsAuth.create({
 | `save` | `DetailView` — `config.dao.put(workingData)` |
 | `delete` | `DetailView` — opens `DeleteModal`, then routes back to browse |
 | `copy` | `DetailView` — clones record (clearing id), pushes `DAOCreateView` |
+| `cancelEdit` | `DetailView` — discards `workingData` and returns to `VIEW` mode |
 
 **Any property not explicitly set on the `ComicsAction` is copied from the default implementation.** You override only what you need.
 

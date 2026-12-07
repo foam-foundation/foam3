@@ -1230,6 +1230,14 @@ foam.CLASS({
         test(cal2.get(Calendar.YEAR) == 2025, "Fractional 6 digits: year 2025");
         test(cal2.get(Calendar.MILLISECOND) == 123, "Fractional 6 digits: ms 123 (truncated)");
 
+        // SQL Server datetime2 writes 7 digits, nanosecond timestamps write 9
+        Date date7 = parser.parseDateTimeUTC("2026-09-10 13:57:13.0000000");
+        test(date7 != null && date7.getTime() == 1789048633000L, "Fractional 7 digits: 2026-09-10 13:57:13.000Z");
+        Date date9 = parser.parseDateTimeUTC("2025-01-15T14:30:45.123456789Z");
+        Calendar cal9 = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        cal9.setTime(date9);
+        test(cal9.get(Calendar.MILLISECOND) == 123, "Fractional 9 digits: ms 123 (truncated)");
+
         // Test with 1 digit - padded to 3 digits (100)
         Date date3 = parser.parseDateTimeUTC("2025-01-15T14:30:45.1Z");
         Calendar cal3 = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
@@ -1613,6 +1621,25 @@ foam.CLASS({
         test(cal12.get(Calendar.YEAR) == expectedYear5, "juliandate 5216 (4-digit): year " + expectedYear5);
         test(cal12.get(Calendar.MONTH) == 7, "juliandate 5216 (4-digit): month 7 (Aug)");
         test(cal12.get(Calendar.DAY_OF_MONTH) == 4, "juliandate 5216 (4-digit): day 4");
+
+        // Test 7-digit with juliandate opt_name (4-digit year, not read as YYDDD "20252")
+        Date date13 = parser.parseDateString("2025216", "juliandate");
+        Calendar cal13 = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        cal13.setTime(date13);
+        test(cal13.get(Calendar.YEAR) == 2025, "juliandate 2025216 (7-digit): year 2025");
+        test(cal13.get(Calendar.MONTH) == 7, "juliandate 2025216 (7-digit): month 7 (Aug)");
+        test(cal13.get(Calendar.DAY_OF_MONTH) == 4, "juliandate 2025216 (7-digit): day 4");
+
+        // Test 7-digit leap day 366 and a 19xx year
+        Date date14 = parser.parseDateString("2024366", "yyyyddd");
+        Calendar cal14 = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        cal14.setTime(date14);
+        test(cal14.get(Calendar.YEAR) == 2024 && cal14.get(Calendar.MONTH) == 11 && cal14.get(Calendar.DAY_OF_MONTH) == 31, "YYYYDDD 2024366 leap year: Dec 31, 2024");
+
+        Date date15 = parser.parseDateString("1999001", "juliandate");
+        Calendar cal15 = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        cal15.setTime(date15);
+        test(cal15.get(Calendar.YEAR) == 1999 && cal15.get(Calendar.MONTH) == 0 && cal15.get(Calendar.DAY_OF_MONTH) == 1, "juliandate 1999001 (7-digit): Jan 1, 1999");
       `
     },
 

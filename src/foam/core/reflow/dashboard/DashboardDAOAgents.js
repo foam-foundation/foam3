@@ -6,18 +6,18 @@
 
 /**
  * Dashboard DAOAgents for FLOW Integration
- * 
+ *
  * These agents adapt FOAM dashboard components to work with FLOW and DAOPrompt2.
- * They bridge the gap between FOAM's widget-based dashboard system and FLOW's 
+ * They bridge the gap between FOAM's widget-based dashboard system and FLOW's
  * command-based interactive document system.
  */
 
 foam.CLASS({
   package: 'foam.core.reflow.dashboard',
   name: 'ColorMappingMixin',
-  
+
   documentation: 'Mixin providing centralized color management for charts with user control over color mappings',
-  
+
   properties: [
     {
       class: 'StringArray',
@@ -31,9 +31,9 @@ foam.CLASS({
       }
     }
   ],
-  
+
   methods: [
-    
+
     function addColorMappingToE(e) {
       // Helper method to add color controls to UI
       e.start('div').style({marginBottom: '10px'})
@@ -72,115 +72,11 @@ foam.CLASS({
   ],
 
   methods: [
-    // Note: Subclasses must implement getDatePropertyForFiltering() to return the appropriate date property
-    // Bar charts: return this.prop
-    // Stacked bar charts: return this.prop2 (X-axis)
-    // Line charts: return this.xProp
-
-    function getPeriodCalculators_() {
-      // Configuration map for period calculations by date expression type
-      // Note: This was originally a property with factory/value, but both approaches
-      // were returning empty strings instead of the array, so using a method instead
-      return [
-        {
-          // Weekly periods
-          exprClassNames: ['foam.mlang.expr.DateToWeekExpr'],
-          calculate: function(periodCount) {
-            var minDate = new Date();
-            var maxDate = new Date();
-            // Subtract (periodCount - 1) weeks, set to start of week (Monday)
-            minDate.setDate(minDate.getDate() - ((periodCount - 1) * 7));
-            var dayOfWeek = minDate.getDay();
-            var daysToMonday = (dayOfWeek === 0 ? 6 : dayOfWeek - 1);
-            minDate.setDate(minDate.getDate() - daysToMonday);
-            minDate.setHours(0, 0, 0, 0);
-            // maxDate: end of current week (Sunday)
-            var currentDayOfWeek = maxDate.getDay();
-            var daysToSunday = (currentDayOfWeek === 0 ? 0 : 7 - currentDayOfWeek);
-            maxDate.setDate(maxDate.getDate() + daysToSunday);
-            maxDate.setHours(23, 59, 59, 999);
-            return { minDate: minDate, maxDate: maxDate };
-          }
-        },
-        {
-          // Quarterly periods
-          exprClassNames: ['foam.mlang.expr.DateToQuarterExpr'],
-          calculate: function(periodCount) {
-            var minDate = new Date();
-            var maxDate = new Date();
-            // Subtract (periodCount - 1) quarters, set to start of quarter
-            minDate.setMonth(minDate.getMonth() - ((periodCount - 1) * 3));
-            var quarter = Math.floor(minDate.getMonth() / 3);
-            minDate.setMonth(quarter * 3, 1);
-            minDate.setHours(0, 0, 0, 0);
-            // maxDate: end of current quarter
-            var currentQuarter = Math.floor(maxDate.getMonth() / 3);
-            maxDate.setMonth((currentQuarter + 1) * 3, 0);
-            maxDate.setHours(23, 59, 59, 999);
-            return { minDate: minDate, maxDate: maxDate };
-          }
-        },
-        {
-          // Monthly periods
-          exprClassNames: ['foam.mlang.expr.DateToYYYYMMExpr'],
-          calculate: function(periodCount) {
-            var minDate = new Date();
-            var maxDate = new Date();
-            // Subtract (periodCount - 1) months, set to start of month
-            minDate.setMonth(minDate.getMonth() - (periodCount - 1), 1);
-            minDate.setHours(0, 0, 0, 0);
-            // maxDate: end of current month
-            maxDate.setMonth(maxDate.getMonth() + 1, 0);
-            maxDate.setHours(23, 59, 59, 999);
-            return { minDate: minDate, maxDate: maxDate };
-          }
-        },
-        {
-          // Yearly periods
-          exprClassNames: ['foam.mlang.expr.DateToYYYYExpr'],
-          calculate: function(periodCount) {
-            var minDate = new Date();
-            var maxDate = new Date();
-            // Subtract (periodCount - 1) years, set to start of year
-            minDate.setFullYear(minDate.getFullYear() - (periodCount - 1), 0, 1);
-            minDate.setHours(0, 0, 0, 0);
-            // maxDate: end of current year
-            maxDate.setFullYear(maxDate.getFullYear(), 11, 31);
-            maxDate.setHours(23, 59, 59, 999);
-            return { minDate: minDate, maxDate: maxDate };
-          }
-        },
-        {
-          // Daily periods (handles both YYYYMMDD and DayOfYear)
-          exprClassNames: ['foam.mlang.expr.DateToYYYYMMDDExpr', 'foam.mlang.expr.DateToDayOfYearExpr'],
-          calculate: function(periodCount) {
-            var minDate = new Date();
-            var maxDate = new Date();
-            // Subtract (periodCount - 1) days, set to start of day
-            minDate.setDate(minDate.getDate() - (periodCount - 1));
-            minDate.setHours(0, 0, 0, 0);
-            // maxDate: end of current day
-            maxDate.setHours(23, 59, 59, 999);
-            return { minDate: minDate, maxDate: maxDate };
-          }
-        }
-      ];
-    },
+    // Each chart agent implements getDatePropertyForFiltering() and returns its
+    // form's grouping field: arg1, xFunc or dateProp.
 
     function getPeriodCalculator_(dateProp) {
-      // Find matching calculator from configuration
-      var calculators = this.getPeriodCalculators_();
-      for ( var i = 0; i < calculators.length; i++ ) {
-        var config = calculators[i];
-
-        for ( var j = 0; j < config.exprClassNames.length; j++ ) {
-          var exprClass = foam.lookup(config.exprClassNames[j]);
-          if ( exprClass && exprClass.isInstance(dateProp) ) {
-            return config.calculate;
-          }
-        }
-      }
-      return null;
+      return foam.core.reflow.dashboard.DateKeys.calculatorFor(dateProp);
     },
 
     function applyDateRangeFilter() {
@@ -237,16 +133,76 @@ foam.CLASS({
 
 foam.CLASS({
   package: 'foam.core.reflow.dashboard',
+  name: 'BarLookMixin',
+
+  documentation: `
+    Bar Corner Radius and Gradient Fill for the sinks whose chart draws bars.
+    Each follows the Style until the user changes it, so a chart can take
+    Vivid and still turn its gradient off. A sink that draws no bars leaves
+    this mixin out, so its form never shows a field that changes nothing.
+    Needs the sink's chartStyle, from ChartDisplayMixin.
+  `,
+
+  properties: [
+    {
+      class: 'Int',
+      name: 'barRadiusPx',
+      label: 'Bar Corner Radius',
+      expression: function(chartStyle) { return chartStyle.look('barRadiusPx'); },
+      help: 'Rounds the tip of each bar, in pixels; 0 keeps square corners.'
+    },
+    {
+      class: 'Boolean',
+      name: 'gradient',
+      label: 'Gradient Fill',
+      expression: function(chartStyle) { return chartStyle.look('gradient'); },
+      help: 'Bars fade toward their base instead of one flat color.'
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
   name: 'ChartDisplayMixin',
 
   documentation: 'Mixin for common chart display options',
-  
+
   requires: [
-    'foam.core.reflow.dashboard.LegendPosition',
+    'foam.u2.chart.ChartView',
+    'foam.u2.chart.LegendPosition',
     'foam.core.reflow.dashboard.MetricAlignment'
   ],
-  
+
+  css: `
+    <<empty {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 14px;
+      color: $textTertiary;
+      background-color: $grey200;
+    }
+  `,
+
   properties: [
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartStyle',
+      name: 'chartStyle',
+      label: 'Style',
+      value: 'CLASSIC',
+      help: 'How the chart draws: bar corners, gradients, line curves, dots and area shading.'
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.chart.ChartPalette',
+      name: 'chartPalette',
+      label: 'Palette',
+      value: 'CLASSIC',
+      help: 'Default colors for the series. Colors added under Chart Colors win over the palette.'
+    },
     {
       class: 'Enum',
       of: 'foam.core.reflow.dashboard.MetricAlignment',
@@ -276,7 +232,7 @@ foam.CLASS({
             step: 10,
             onKey: true
           },
-          { class: 'foam.u2.view.IntView', onKey: true } 
+          { class: 'foam.u2.view.IntView', onKey: true }
         ]
       }
     },
@@ -288,7 +244,7 @@ foam.CLASS({
     },
     {
       class: 'Enum',
-      of: 'foam.core.reflow.dashboard.LegendPosition',
+      of: 'foam.u2.chart.LegendPosition',
       name: 'legendPosition',
       label: 'Legend Position',
       value: 'TOP',
@@ -332,8 +288,87 @@ foam.CLASS({
       }
     }
   ],
-  
+
   methods: [
+    // A DAO that caches selects (TTLSelectCachingDAO) keys them by the sink's
+    // toString(). Without this a chart sink keeps its parent's, so a Stacked
+    // Bar on the same two fields as a plain GridBy view got the GridBy's
+    // cached result back and drew a table. Naming the class keeps them apart.
+    // The display settings the form changed go in too: a pie with the legend
+    // on top and one with it on the left, on the same DAO and field, were
+    // one cache entry, so the second drew with the first's settings.
+    function toString() {
+      var self = this;
+      var set = this.cls_.getAxiomsByClass(foam.lang.Property).filter(function(p) {
+        return ! p.transient && self.hasOwnProperty(p.name);
+      }).map(function(p) {
+        var v = self[p.name];
+        return p.name + '=' + ( foam.lang.FObject.isInstance(v) || Array.isArray(v) ? foam.json.Compact.stringify(v) : String(v) );
+      });
+      return this.cls_.id + ':' + this.SUPER() + ( set.length ? ':' + set.join(',') : '' );
+    },
+
+    // Builds this run's total from the form's Sum or Count into the field the
+    // sink totals with (TOTAL_SLOT: arg2 by default, acc or valueSink). It is
+    // built per run because the form edits the Sum in place: its Property is
+    // picked after SUM, so a total built when SUM was chosen would sum nothing.
+    // With nothing picked the total is a Count, as the form shows; a Stacked
+    // Bar sent to the server with no total failed in GroupBy.put.
+    function buildTotal_() {
+      var agg = this.aggregation || foam.core.reflow.CountDAOAgent.create({}, this);
+      this[this.TOTAL_SLOT || 'arg2'] = agg.createSink();
+    },
+
+    function totalName_(sink) {
+      // The name a chart gives a total in the legend and the tooltip: the
+      // totalled field's label, "Load Time" for a sum of loadTime, or "Count"
+      // for a count, which has no field. A max, min or average says which,
+      // "Max of Load Time", so two totals of one field do not both read "Load Time".
+      var V    = this.ChartView;
+      var name = this.labelOf_(sink && sink.arg1) || V.COUNT_LABEL;
+      var kind = sink && sink.cls_ && {
+        'foam.mlang.sink.Max':     V.MAX_OF_LABEL,
+        'foam.mlang.sink.Min':     V.MIN_OF_LABEL,
+        'foam.mlang.sink.Average': V.AVERAGE_OF_LABEL
+      }[sink.cls_.id];
+      return kind ? kind + ' ' + name : name;
+    },
+
+    function isEmptyKey_(k) {
+      // A row with no value in a grouping field is grouped under the key
+      // "null", "undefined" or "": a chart leaves it out rather than draw a
+      // blank or "null" spoke, row or column.
+      return k === '' || k === 'null' || k === 'undefined';
+    },
+
+    function groupKeys_(g) {
+      // The keys of a grouping sink (a GroupBy, or the rows or cols of a
+      // GridBy) in the sink's order, without the empty ones.
+      return ( g && g.sortedKeys ? g.sortedKeys() : Object.keys(g && g.groups || {}) )
+        .filter(function(k) { return ! this.isEmptyKey_(k); }, this);
+    },
+
+    function labelOf_(p) {
+      // A chart field holds a property, or an expression over one such as
+      // "hour of created"; either way the axis takes the property's label.
+      return p ? ( p.label || ( p.delegate && p.delegate.label ) || '' ) : '';
+    },
+
+    function addChartOrEmpty_(e, hasData, message) {
+      // Fills the card with chart_ when hasData, else with message, or "No
+      // data available" when message is empty, in place of axes from 0 to 1.
+      var self = this;
+      e.start().style({ width: '100%', 'min-height': this.height$, height: this.height$ })
+        .callIfElse(hasData,
+          function() { this.add(self.chart_); },
+          function() {
+            this.start().addClass(self.cls_.id.replace(/\./g, '-') + '-empty')
+              .add(message || self.ChartView.NO_DATA)
+            .end();
+          })
+      .end();
+    },
+
     function addChartDisplayToE(e) {
       var self = this;
       // Add chart display configuration fields to the UI
@@ -372,9 +407,7 @@ foam.CLASS({
   name: 'DashboardBarChartDAOAgent',
   extends: 'foam.core.reflow.GroupByDAOAgent',
   mixins: [
-    'foam.core.reflow.dashboard.ColorMappingMixin',
-    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin',
-    'foam.core.reflow.dashboard.ChartDisplayMixin'
+    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin'
   ],
 
   requires: [
@@ -382,231 +415,102 @@ foam.CLASS({
     'foam.core.reflow.ReactiveSectionedDetailView'
   ],
 
-  sections: [
-    {
-      name: 'dataConfig',
-      title: 'Data Configuration',
-      order: 1,
-      collapsable: true,
-      properties: ['prop', 'sink', 'topN', 'periodCount', 'includeOthers', 'sortOrder', 'othersLabel']
-    },
-    {
-      name: 'barChart',
-      title: 'Bar Chart Settings',
-      order: 2,
-      collapsable: true,
-      properties: ['horizontal', 'barThickness', 'timeUnit', 'showGridLines']
-    },
-    {
-      name: 'axisLabels',
-      title: 'Axis Labels',
-      order: 3,
-      collapsable: true,
-      properties: ['xAxisLabel', 'yAxisLabel']
-    },
-    {
-      name: 'display',
-      title: 'Display Options',
-      order: 4,
-      collapsable: true,
-      properties: [ 'alignment', 'maintainAspectRatio', 'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration']
-    },
-    {
-      name: 'colors',
-      title: 'Color Configuration',
-      order: 5,
-      collapsable: true,
-      properties: ['colors']
-    }
-  ],
-
   properties: [
     {
-      name: 'sink',
-      view: {
-        class: 'foam.core.reflow.SinkView',
-        choice: 'foam.core.reflow.CountDAOAgent',
-        disabledTypes: [ 'structure', 'format', 'chart' ]
-      }
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardBarSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardBarSink.create({}, this); }
     },
-    // Inherited from GroupByDAOAgent: prop, sink, groupLimit, sortOrder, includeOthers, othersLabel
-    // Inherited from TimeSeriesGapFillingMixin: periodCount (visibility defined below)
-    // Override topN visibility to hide when prop is a date (mutually exclusive with periodCount)
-    {
-      name: 'topN',
-      visibility: function(prop) {
-        // Hide topN when property is a date/time (use periodCount instead)
-        var isDateProp = prop && prop.delegate &&
-          (foam.lang.Date.isInstance(prop.delegate) || foam.lang.DateTime.isInstance(prop.delegate));
-        return isDateProp ? foam.u2.DisplayMode.HIDDEN : foam.u2.DisplayMode.RW;
-      }
-    },
-    // Define visibility for periodCount (from mixin)
-    {
-      name: 'periodCount',
-      visibility: function(prop) {
-        // Only show for date/time properties
-        var isDateProp = prop && prop.delegate &&
-          (foam.lang.Date.isInstance(prop.delegate) || foam.lang.DateTime.isInstance(prop.delegate));
-        return isDateProp ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    // From mixins: colors, chart display options
-    {
-      class: 'Enum',
-      of: 'foam.core.reflow.dashboard.TimeUnit',
-      name: 'timeUnit',
-      label: 'Time Unit',
-      value: 'DAY',
-      section: 'barChart',
-
-      help: 'Time unit for X-axis when using date/time properties',
-      visibility: function(prop) {
-        /// hidden for now (its not working due to our new propertyexprview returning values as strings instead of dates)
-        return foam.u2.DisplayMode.HIDDEN;
-        // return prop && (foam.lang.Date.isInstance(prop) || foam.lang.DateTime.isInstance(prop)) ?
-        //   foam.u2.DisplayMode.RW :
-        //   foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    {
-      class: 'Boolean',
-      name: 'horizontal',
-      label: 'Horizontal Bars',
-      section: 'barChart',
-      value: false
-    },
-    {
-      class: 'Float',
-      name: 'barThickness',
-      label: 'Bar Thickness',
-      section: 'barChart',
-      help: 'Thickness of bars (0 = auto)'
-    },
-    {
-      class: 'String',
-      name: 'xAxisLabel',
-      label: 'X-Axis Label',
-      section: 'axisLabels'
-    },
-    {
-      class: 'String',
-      name: 'yAxisLabel',
-      label: 'Y-Axis Label',
-      section: 'axisLabels'
-    },
-    {
-      class: 'Boolean',
-      name: 'showGridLines',
-      label: 'Show Grid Lines',
-      section: 'barChart',
-      value: true
-    }
+    // Flows saved before the form moved to the sink keep these on the agent
+    // ({ prop2: month, prop1: status, sink: Sum }); they only forward into the form.
+    // validateObj: null drops the inherited Required; the form checks the field.
+    { name: 'prop', hidden: true, transient: true, validateObj: null,
+      setter: function(v) { this.displaySink.arg1 = v; } },
+    { name: 'sink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    { name: 'topN', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.topN = n; } },
+    { name: 'sortOrder', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.sortOrder = n; } },
+    { name: 'includeOthers', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.includeOthers = n; } },
+    { name: 'othersLabel', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.othersLabel = n; } },
+    { name: 'groupLimit', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.groupLimit = n; } },
+    // Legacy flat-format shims (hidden, setter-only) — forward to displaySink
+    { name: 'timeUnit', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.timeUnit = v; } },
+    { name: 'horizontal', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.horizontal = v; } },
+    { name: 'barThickness', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.barThickness = v; } },
+    { name: 'datasetLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.datasetLabel = v; } },
+    { name: 'xAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xAxisLabel = v; } },
+    { name: 'yAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yAxisLabel = v; } },
+    { name: 'showGridLines', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showGridLines = v; } },
+    { name: 'colors', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.colors = v; } },
+    { name: 'alignment', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.alignment = v; } },
+    { name: 'maintainAspectRatio', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.maintainAspectRatio = v; } },
+    { name: 'height', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.height = v; } },
+    { name: 'showLegend', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showLegend = v; } },
+    { name: 'legendPosition', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendPosition = v; } },
+    { name: 'showTooltips', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltips = v; } },
+    { name: 'showTooltipSum', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltipSum = v; } },
+    { name: 'animate', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animate = v; } },
+    { name: 'animationDuration', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animationDuration = v; } }
   ],
 
   methods: [
+    function init() {
+      this.SUPER();
+      var self = this;
+      // periodCount comes from TimeSeriesGapFillingMixin; forward to sink.
+      if ( this.periodCount ) self.displaySink.periodCount = self.periodCount;
+      this.onDetach(this.periodCount$.sub(function() {
+        self.displaySink.periodCount = self.periodCount;
+      }));
+    },
+
     function getDatePropertyForFiltering() {
-      // For bar charts, the date property is 'prop'
-      return this.prop;
+      return this.displaySink.arg1;
     },
 
     function createSink() {
-      // Apply date range filter if periodCount is enabled
       this.applyDateRangeFilter();
-
-      // Create sink with GroupBy configuration inherited from parent
-      // Use the sink from parent GroupByDAOAgent if provided, otherwise COUNT
-      var valueSink = this.sink ? this.sink.createSink() : this.COUNT();
-
-      var sink = this.DashboardBarSink.create({
-        arg1: this.prop,
-        arg2: valueSink,
-        groupLimit: this.groupLimit,
-        topN: this.topN,
-        sortOrder: this.sortOrder,
-        includeOthers: this.includeOthers,
-        othersLabel: this.othersLabel,
-        colors: this.colors,
-        timeUnit: this.timeUnit,
-        horizontal: this.horizontal,
-        barThickness: this.barThickness,
-        xAxisLabel: this.xAxisLabel,
-        yAxisLabel: this.yAxisLabel,
-        showGridLines: this.showGridLines,
-        periodCount: this.periodCount,
-        maintainAspectRatio: this.maintainAspectRatio,
-        height: this.height,
-        showLegend: this.showLegend,
-        legendPosition: this.legendPosition,
-        showTooltips: this.showTooltips,
-        showTooltipSum: this.showTooltipSum,
-        animate: this.animate,
-        animationDuration: this.animationDuration,
-        alignment: this.alignment
-      });
-
+      // A fresh copy for every run. DAOPrompt runs the same agent again when
+      // its filter changes, and the same sink would add the new rows to the
+      // old counts (4 rows counted as 8 on the second run). displaySink only
+      // holds the chart settings. The other chart agents below do the same.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
       return sink;
     },
-    
-    function addSinkToE(e, s) {
-      var self = this;
-      // Add the sink once
-      e.add(s);
 
-      // Then update its properties reactively
-      this.onDetach(this.dynamic(function(colors, horizontal, barThickness, xAxisLabel, yAxisLabel, showGridLines,
-                                  periodCount, maintainAspectRatio, height, showLegend, legendPosition,
-                                  showTooltips, showTooltipSum, animate, animationDuration, alignment) {
-        s.colors = colors;
-        s.horizontal = horizontal;
-        s.barThickness = barThickness;
-        s.xAxisLabel = xAxisLabel;
-        s.yAxisLabel = yAxisLabel;
-        s.showGridLines = showGridLines;
-        s.periodCount = periodCount;
-        s.maintainAspectRatio = maintainAspectRatio;
-        s.height = height;
-        s.showLegend = showLegend;
-        s.legendPosition = legendPosition;
-        s.showTooltips = showTooltips;
-        s.showTooltipSum = showTooltipSum;
-        s.animate = animate;
-        s.animationDuration = animationDuration;
-        s.alignment = alignment;
+    function addSinkToE(e, s) { e.add(s); },
 
-        // Force chart to update/redraw
-        if ( s.updateChart ) s.updateChart();
-       }));
-    },
-    
     function addToE(e) {
-      e.startContext({data: this})
-        .tag(this.ReactiveSectionedDetailView, {
-          data: this,
-          showTitle: true
-        })
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
       .endContext();
-    },
-    
-    function clone(subContext) {
-      var clone = this.SUPER(subContext);
-      clone.alignment$ = this.alignment$;
-      clone.colors$ = this.colors$;
-      clone.horizontal$ = this.horizontal$;
-      clone.barThickness$ = this.barThickness$;
-      clone.xAxisLabel$ = this.xAxisLabel$;
-      clone.yAxisLabel$ = this.yAxisLabel$;
-      clone.showGridLines$ = this.showGridLines$;
-      clone.periodCount$ = this.periodCount$;
-      clone.maintainAspectRatio$ = this.maintainAspectRatio$;
-      clone.height$ = this.height$;
-      clone.showLegend$ = this.showLegend$;
-      clone.legendPosition$ = this.legendPosition$;
-      clone.showTooltips$ = this.showTooltips$;
-      clone.showTooltipSum$ = this.showTooltipSum$;
-      clone.animate$ = this.animate$;
-      clone.animationDuration$ = this.animationDuration$;
-      return clone;
     }
   ]
 });
@@ -616,9 +520,7 @@ foam.CLASS({
   name: 'DashboardStackedBarChartDAOAgent',
   extends: 'foam.core.reflow.GridByDAOAgent',
   mixins: [
-    'foam.core.reflow.dashboard.ColorMappingMixin',
-    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin',
-    'foam.core.reflow.dashboard.ChartDisplayMixin'
+    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin'
   ],
 
   requires: [
@@ -626,222 +528,91 @@ foam.CLASS({
     'foam.core.reflow.ReactiveSectionedDetailView'
   ],
 
-  sections: [
-    {
-      name: 'dataConfig',
-      title: 'Data Configuration',
-      order: 1,
-      collapsable: true,
-      properties: ['prop2', 'prop1', 'sink', 'periodCount', 'timeUnit']
-    },
-    {
-      name: 'stackedBarChart',
-      title: 'Stacked Bar Settings',
-      order: 2,
-      collapsable: true,
-      properties: ['horizontal', 'showGridLines']
-    },
-    {
-      name: 'axisLabels',
-      title: 'Axis Labels',
-      order: 3,
-      collapsable: true,
-      properties: ['xAxisLabel', 'yAxisLabel']
-    },
-    {
-      name: 'display',
-      title: 'Display Options',
-      order: 4,
-      collapsable: true,
-      properties: [ 'alignment', 'maintainAspectRatio', 'height',  'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration']
-    },
-    {
-      name: 'interactivity',
-      title: 'Interactivity',
-      order: 5,
-      collapsable: true,
-      properties: ['onClickScript']
-    },
-    {
-      name: 'colors',
-      title: 'Color Configuration',
-      order: 6,
-      collapsable: true,
-      properties: ['colors']
-    }
-  ],
-
   properties: [
     {
-      name: 'prop2',
-      label: "X Axis"
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardStackedBarSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardStackedBarSink.create({}, this); }
     },
-    {
-      name: 'prop1',
-      label: "Stacked By"
-    },
-    {
-      name: 'sink',
-      view: {
-        class: 'foam.core.reflow.SinkView',
-        choice: 'foam.core.reflow.CountDAOAgent',
-        disabledTypes: [ 'structure', 'format', 'chart' ]
-      }
-    },
-    // Inherited from GridByDAOAgent: prop1 (yFunc), prop2 (xFunc), sink
-    // Inherited from TimeSeriesGapFillingMixin: periodCount
-    // Override periodCount visibility to check prop2 (X-axis) instead of prop
-    {
-      name: 'periodCount',
-      visibility: function(prop2) {
-        // For stacked charts, check prop2 (X-axis) for date properties
-        var isDateProp = prop2 && prop2.delegate &&
-          (foam.lang.Date.isInstance(prop2.delegate) || foam.lang.DateTime.isInstance(prop2.delegate));
-        return isDateProp ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    // From mixins: colors, chart display options
-    {
-      class: 'Enum',
-      of: 'foam.core.reflow.dashboard.TimeUnit',
-      name: 'timeUnit',
-      label: 'Time Unit',
-      value: 'DAY',
-      help: 'Time unit for X-axis when using date/time properties',
-      visibility: function(prop2) {
-        /// hidden for now (its not working due to our new propertyexprview returning values as strings instead of dates)
-        return foam.u2.DisplayMode.HIDDEN;
-        // return prop2 && (foam.lang.Date.isInstance(prop2) || foam.lang.DateTime.isInstance(prop2)) ?
-        //   foam.u2.DisplayMode.RW :
-        //   foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    {
-      class: 'Boolean',
-      name: 'horizontal',
-      label: 'Horizontal Stacks',
-      value: false
-    },
-    {
-      class: 'String',
-      name: 'xAxisLabel',
-      label: 'X-Axis Label'
-    },
-    {
-      class: 'String',
-      name: 'yAxisLabel',
-      label: 'Y-Axis Label'
-    },
-    {
-      class: 'Boolean',
-      name: 'showGridLines',
-      label: 'Show Grid Lines',
-      value: true
-    },
-    {
-      class: 'Code',
-      name: 'onClickScript',
-      label: 'On Click Script',
-      section: 'interactivity',
-      help: 'Function expression invoked when a stack segment is clicked. Signature: (yValue, xValue, stackValue, x, y, absX, absY) => void'
-    }
+    // Flows saved before the form moved to the sink keep these on the agent
+    // ({ xProp: date, groupBy: currency, aggregationSink: Sum }); they only forward into the form.
+    // validateObj: null drops the inherited Required; the form checks the field.
+    { name: 'prop2', hidden: true, transient: true, validateObj: null,
+      setter: function(v) { this.displaySink.xFunc = v; } },
+    { name: 'prop1', hidden: true, transient: true, validateObj: null,
+      setter: function(v) { this.displaySink.yFunc = v; } },
+    { name: 'sink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    // Legacy flat-format shims — setter-only, forward to displaySink
+    { name: 'timeUnit', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.timeUnit = v; } },
+    { name: 'horizontal', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.horizontal = v; } },
+    { name: 'xAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xAxisLabel = v; } },
+    { name: 'yAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yAxisLabel = v; } },
+    { name: 'showGridLines', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showGridLines = v; } },
+    { name: 'onClickScript', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.onClickScript = v; } },
+    { name: 'colors', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.colors = v; } },
+    { name: 'alignment', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.alignment = v; } },
+    { name: 'maintainAspectRatio', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.maintainAspectRatio = v; } },
+    { name: 'height', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.height = v; } },
+    { name: 'showLegend', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showLegend = v; } },
+    { name: 'legendPosition', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendPosition = v; } },
+    { name: 'showTooltips', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltips = v; } },
+    { name: 'showTooltipSum', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltipSum = v; } },
+    { name: 'animate', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animate = v; } },
+    { name: 'animationDuration', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animationDuration = v; } }
   ],
 
   methods: [
-    function getDatePropertyForFiltering() {
-      // For stacked bar charts, the date property is 'prop2' (X-axis)
-      return this.prop2;
+    function init() {
+      this.SUPER();
+      var self = this;
+      if ( this.periodCount ) self.displaySink.periodCount = self.periodCount;
+      this.onDetach(this.periodCount$.sub(function() {
+        self.displaySink.periodCount = self.periodCount;
+      }));
     },
+
+    function getDatePropertyForFiltering() { return this.displaySink.xFunc; },
 
     function createSink() {
-      // Apply date range filter if periodCount is enabled
       this.applyDateRangeFilter();
-
-      // Use the sink from parent GridByDAOAgent if provided, otherwise COUNT
-      var valueSink = this.sink ? this.sink.createSink() : this.COUNT();
-
-      return this.DashboardStackedBarSink.create({
-        yFunc: this.prop1,
-        xFunc: this.prop2,
-        acc: valueSink,
-        colors: this.colors,
-        timeUnit: this.timeUnit,
-        horizontal: this.horizontal,
-        xAxisLabel: this.xAxisLabel,
-        yAxisLabel: this.yAxisLabel,
-        showGridLines: this.showGridLines,
-        onClickScript: this.onClickScript,
-        periodCount: this.periodCount,
-        maintainAspectRatio: this.maintainAspectRatio,
-        height: this.height,
-        showLegend: this.showLegend,
-        legendPosition: this.legendPosition,
-        showTooltips: this.showTooltips,
-        showTooltipSum: this.showTooltipSum,
-        animate: this.animate,
-        animationDuration: this.animationDuration,
-        alignment: this.alignment
-      });
+      // A chart saved by an earlier version stored rows and cols grouped by
+      // nothing, because they were built before X Axis and Stacked By were
+      // picked. A stored value hides the sink's rows/cols expressions, so the
+      // run copy drops them and rebuilds both from the two fields.
+      var sink = this.displaySink.clone(this);
+      sink.clearProperty('rows');
+      sink.clearProperty('cols');
+      sink.buildTotal_();
+      return sink;
     },
-    
-    function addSinkToE(e, s) {
-      var self = this;
-      // Add the sink once
-      e.add(s);
-      
-      // Then update its properties reactively
-      this.onDetach(this.dynamic(function(colors, horizontal, xAxisLabel, yAxisLabel, showGridLines,
-                                  periodCount, maintainAspectRatio, height, showLegend, legendPosition,
-                                  showTooltips, showTooltipSum, animate, animationDuration, alignment, onClickScript) {
-        s.colors = colors;
-        s.horizontal = horizontal;
-        s.xAxisLabel = xAxisLabel;
-        s.yAxisLabel = yAxisLabel;
-        s.showGridLines = showGridLines;
-        s.periodCount = periodCount;
-        s.maintainAspectRatio = maintainAspectRatio;
-        s.height = height;
-        s.showLegend = showLegend;
-        s.legendPosition = legendPosition;
-        s.showTooltips = showTooltips;
-        s.showTooltipSum = showTooltipSum;
-        s.animate = animate;
-        s.animationDuration = animationDuration;
-        s.alignment = alignment;
-        s.onClickScript = onClickScript;
 
-        // Force chart to update/redraw
-        if ( s.updateChart ) s.updateChart();
-       }));
-    },
-    
+    function addSinkToE(e, s) { e.add(s); },
+
     function addToE(e) {
-      e.startContext({data: this})
-        .tag(this.ReactiveSectionedDetailView, {
-          data: this,
-          showTitle: true
-        })
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
       .endContext();
-    },
-    
-    function clone(subContext) {
-      var clone = this.SUPER(subContext);
-      clone.alignment$ = this.alignment$;
-      clone.colors$ = this.colors$;
-      clone.horizontal$ = this.horizontal$;
-      clone.xAxisLabel$ = this.xAxisLabel$;
-      clone.yAxisLabel$ = this.yAxisLabel$;
-      clone.showGridLines$ = this.showGridLines$;
-      clone.periodCount$ = this.periodCount$;
-      clone.maintainAspectRatio$ = this.maintainAspectRatio$;
-      clone.height$ = this.height$;
-      clone.showLegend$ = this.showLegend$;
-      clone.legendPosition$ = this.legendPosition$;
-      clone.showTooltips$ = this.showTooltips$;
-      clone.showTooltipSum$ = this.showTooltipSum$;
-      clone.animate$ = this.animate$;
-      clone.animationDuration$ = this.animationDuration$;
-      return clone;
     }
   ]
 });
@@ -850,223 +621,89 @@ foam.CLASS({
   package: 'foam.core.reflow.dashboard',
   name: 'DashboardPieChartDAOAgent',
   extends: 'foam.core.reflow.GroupByDAOAgent',
-  mixins: [
-    'foam.core.reflow.dashboard.ColorMappingMixin',
-    'foam.core.reflow.dashboard.ChartDisplayMixin'
-  ],
 
   requires: [
     'foam.core.reflow.dashboard.DashboardPieSink',
     'foam.core.reflow.ReactiveSectionedDetailView'
   ],
 
-  sections: [
-    {
-      name: 'dataConfig',
-      title: 'Data Configuration',
-      order: 1,
-      collapsable: true,
-      properties: ['prop', 'sink', 'topN', 'includeOthers', 'sortOrder', 'othersLabel']
-    },
-    {
-      name: 'pieChart',
-      title: 'Pie Chart Settings',
-      order: 2,
-      collapsable: true,
-      properties: ['showPercentages', 'cutoutPercentage', 'clockwise', 'rotation', 'disableLegendClick']
-    },
-    {
-      name: 'display',
-      title: 'Display Options',
-      order: 3,
-      collapsable: true,
-      properties: [ 'alignment', 'maintainAspectRatio', 'height',  'showLegend', 'legendPosition', 'legendMinWidthPercent', 'legendMaxWidthPercent', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'emptyValueMessage']
-    },
-    {
-      name: 'colors',
-      title: 'Color Configuration',
-      order: 4,
-      collapsable: true,
-      properties: ['colors']
-    }
-  ],
-
   properties: [
     {
-      name: 'sink',
-      view: {
-        class: 'foam.core.reflow.SinkView',
-        choice: 'foam.core.reflow.CountDAOAgent',
-        disabledTypes: [ 'structure', 'format', 'chart' ]
-      }
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardPieSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardPieSink.create({}, this); }
     },
-    // Inherited from GroupByDAOAgent: prop, sink, groupLimit, sortOrder, includeOthers, othersLabel
-    // From mixins: colors, chart display options
-    {
-      class: 'Boolean',
-      name: 'showPercentages',
-      label: 'Show Percentages',
-      value: false
-    },
-    {
-      class: 'Float',
-      name: 'cutoutPercentage',
-      label: 'Cutout %',
-      value: 0,
-      view: {
-        class: 'foam.u2.RangeView',
-        minValue: 0,
-        maxValue: 100,
-        step: 1,
-        onKey: true
-      },
-      help: 'For donut effect (0-100)'
-    },
-    {
-      class: 'Boolean',
-      name: 'clockwise',
-      label: 'Clockwise',
-      value: true
-    },
-    {
-      class: 'Float',
-      name: 'rotation',
-      label: 'Rotation Angle',
-      value: -90,
-      view: {
-        class: 'foam.u2.RangeView',
-        minValue: -180,
-        maxValue: 180,
-        step: 1,
-        onKey: true
-      },
-      help: 'Starting angle in degrees (-180 to 180)'
-    },
-    {
-      class: 'String',
-      name: 'emptyValueMessage',
-      help: 'Message to display when there is no data',
-      value: 'No data available'
-    },
-    {
-      class: 'Boolean',
-      name: 'disableLegendClick',
-      label: 'Disable Legend Click',
-      help: 'Prevent clicking legend items from toggling slice visibility'
-    },
-    {
-      class: 'Int',
-      name: 'legendMinWidthPercent',
-      label: 'Legend Min Width (%)',
-      help: 'Forces the legend to be at least this percentage (0-100) of container width by padding the widest label with trailing non-breaking spaces. Short legends grow; unboundedly long labels also wrap at this width.'
-    },
-    {
-      class: 'Int',
-      name: 'legendMaxWidthPercent',
-      label: 'Legend Max Width (%)',
-      help: 'Caps the legend at this percentage (0-100) of container width and word-wraps long labels at the cap. Set min = max for an exact fixed-width legend.'
-    },
+    // Flows saved before the form moved to the sink keep these on the agent
+    // ({ prop: createdAt, categoryProp: status, sink: Sum }); they only forward into the form.
+    // validateObj: null drops the inherited Required; the form checks the field.
+    { name: 'prop', hidden: true, transient: true, validateObj: null,
+      setter: function(v) { this.displaySink.arg1 = v; } },
+    { name: 'sink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    { name: 'topN', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.topN = n; } },
+    { name: 'sortOrder', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.sortOrder = n; } },
+    { name: 'includeOthers', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.includeOthers = n; } },
+    { name: 'othersLabel', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.othersLabel = n; } },
+    { name: 'groupLimit', hidden: true, transient: true,
+      postSet: function(o, n) { this.displaySink.groupLimit = n; } },
+    // Legacy flat-format shims — setter-only, forward to displaySink
+    { name: 'showPercentages', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showPercentages = v; } },
+    { name: 'cutoutPercentage', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.cutoutPercentage = v; } },
+    { name: 'clockwise', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.clockwise = v; } },
+    { name: 'rotation', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.rotation = v; } },
+    { name: 'disableLegendClick', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.disableLegendClick = v; } },
+    { name: 'legendMinWidthPercent', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendMinWidthPercent = v; } },
+    { name: 'legendMaxWidthPercent', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendMaxWidthPercent = v; } },
+    { name: 'emptyValueMessage', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.emptyValueMessage = v; } },
+    { name: 'colors', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.colors = v; } },
+    { name: 'alignment', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.alignment = v; } },
+    { name: 'maintainAspectRatio', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.maintainAspectRatio = v; } },
+    { name: 'height', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.height = v; } },
+    { name: 'showLegend', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showLegend = v; } },
+    { name: 'legendPosition', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendPosition = v; } },
+    { name: 'showTooltips', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltips = v; } },
+    { name: 'showTooltipSum', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltipSum = v; } },
+    { name: 'animate', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animate = v; } },
+    { name: 'animationDuration', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animationDuration = v; } }
   ],
 
   methods: [
-    
     function createSink() {
-      // Create sink with GroupBy configuration inherited from parent
-      // Use the sink from parent GroupByDAOAgent if provided, otherwise COUNT
-      var valueSink = this.sink ? this.sink.createSink() : this.COUNT();
-      
-      // Default to DESC sort order for pie charts to show highest values first
-      var sink = this.DashboardPieSink.create({
-        arg1: this.prop,
-        arg2: valueSink,
-        groupLimit: this.groupLimit,
-        topN: this.topN,
-        sortOrder: this.sortOrder,
-        includeOthers: this.includeOthers,
-        othersLabel: this.othersLabel,
-        colors: this.colors,
-        showPercentages: this.showPercentages,
-        cutoutPercentage: this.cutoutPercentage,
-        clockwise: this.clockwise,
-        rotation: this.rotation,
-        maintainAspectRatio: this.maintainAspectRatio,
-        height: this.height,
-        
-        showLegend: this.showLegend,
-        legendPosition: this.legendPosition,
-        showTooltips: this.showTooltips,
-        showTooltipSum: this.showTooltipSum,
-        animate: this.animate,
-        animationDuration: this.animationDuration,
-        alignment: this.alignment,
-        legendMinWidthPercent: this.legendMinWidthPercent,
-        legendMaxWidthPercent: this.legendMaxWidthPercent,
-        emptyValueMessage: this.emptyValueMessage,
-        disableLegendClick: this.disableLegendClick
-      });
-
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
       return sink;
     },
-    function addSinkToE(e, s) {
-      var self = this;
-      // Add the sink once
-      e.add(s);
-      
-      // Then update its properties reactively
-      this.onDetach(this.dynamic(function(cutoutPercentage, rotation, colors, showPercentages, clockwise,
-                                  maintainAspectRatio, height, showLegend, legendPosition,
-                                  showTooltips, showTooltipSum, animate, animationDuration, alignment, legendMinWidthPercent, legendMaxWidthPercent, disableLegendClick) {
-        s.cutoutPercentage = cutoutPercentage;
-        s.rotation = rotation;
-        s.colors = colors;
-        s.showPercentages = showPercentages;
-        s.clockwise = clockwise;
-        s.maintainAspectRatio = maintainAspectRatio;
-        s.height = height;
-        s.showLegend = showLegend;
-        s.legendPosition = legendPosition;
-        s.showTooltips = showTooltips;
-        s.showTooltipSum = showTooltipSum;
-        s.animate = animate;
-        s.animationDuration = animationDuration;
-        s.alignment = alignment;
-        s.legendMinWidthPercent = legendMinWidthPercent;
-        s.legendMaxWidthPercent = legendMaxWidthPercent;
-        s.disableLegendClick = disableLegendClick;
-
-        // Force chart to update/redraw
-        if ( s.updateChart ) s.updateChart();
-       }));
-    },
+    function addSinkToE(e, s) { e.add(s); },
     function addToE(e) {
-      e.startContext({data: this})
-        .tag(this.ReactiveSectionedDetailView, {
-          data: this,
-          showTitle: true
-        })
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
       .endContext();
-    },
-    function clone(subContext) {
-      var clone = this.SUPER(subContext);
-      clone.alignment$ = this.alignment$;
-      clone.cutoutPercentage$ = this.cutoutPercentage$;
-      clone.rotation$ = this.rotation$;
-      clone.colors$ = this.colors$;
-      clone.showPercentages$ = this.showPercentages$;
-      clone.clockwise$ = this.clockwise$;
-      clone.maintainAspectRatio$ = this.maintainAspectRatio$;
-      clone.height$ = this.height$;
-
-      clone.showLegend$ = this.showLegend$;
-      clone.legendPosition$ = this.legendPosition$;
-      clone.showTooltips$ = this.showTooltips$;
-      clone.showTooltipSum$ = this.showTooltipSum$;
-      clone.animate$ = this.animate$;
-      clone.animationDuration$ = this.animationDuration$;
-      clone.disableLegendClick$ = this.disableLegendClick$;
-      clone.legendMinWidthPercent$ = this.legendMinWidthPercent$;
-      clone.legendMaxWidthPercent$ = this.legendMaxWidthPercent$;
-      return clone;
     }
   ]
 });
@@ -1079,566 +716,162 @@ foam.CLASS({
   name: 'DashboardLineChartDAOAgent',
   extends: 'foam.core.reflow.AbstractSinkDAOAgent',
   mixins: [
-    'foam.core.reflow.dashboard.ColorMappingMixin',
-    'foam.core.reflow.dashboard.ChartDisplayMixin',
     'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin'
   ],
 
   requires: [
     'foam.core.reflow.dashboard.DashboardLineSink',
     'foam.core.reflow.dashboard.DashboardMultiLineSink',
-    'foam.core.reflow.dashboard.TimeUnit',
-    'foam.core.reflow.ReactiveSectionedDetailView'
-  ],
-
-  sections: [
-    {
-      name: 'dataConfig',
-      title: 'Data Configuration',
-      order: 1,
-      collapsable: true,
-      properties: ['xProp', 'yProp', 'groupBy', 'aggregationSink', 'timeUnit']
-    },
-    {
-      name: 'lineChart',
-      title: 'Line Chart Settings',
-      order: 2,
-      collapsable: true,
-      properties: ['fill', 'tension', 'stepped', 'showPoints', 'pointRadius', 'showGridLines', 'periodCount']
-    },
-    {
-      name: 'axisLabels',
-      title: 'Axis Labels',
-      order: 3,
-      collapsable: true,
-      properties: ['xAxisLabel', 'yAxisLabel']
-    },
-    {
-      name: 'display',
-      title: 'Display Options',
-      order: 4,
-      collapsable: true,
-      properties: [ 'alignment', 'maintainAspectRatio', 'height',  'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum', 'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale', 'xDateAxisMinScale', 'xDateAxisMaxScale','toggleCustomYScale', 'yAxisMinScale', 'yAxisMaxScale', 'autoSkip'],
-      actions: ['resetXScale', 'resetYScale']
-    },
-    {
-      name: 'colors',
-      title: 'Color Configuration',
-      order: 5,
-      collapsable: true,
-      properties: ['colors']
-    }
-  ],
-
-  messages: [
-    { name: 'MIN_EQ_MAX', message: 'Min and max values cannot be equal' },
-    { name: 'MIN_GT_MAX', message: 'Min cannot be greater than max' },
-    { name: 'INVALID_DATE',  message: 'Invalid date' }
+    'foam.core.reflow.ReactiveSectionedDetailView',
+    'foam.dao.ArraySink'
   ],
 
   properties: [
     {
-      name: 'xProp',
-      label: 'X Property',
-      view: function(_, X) {
-        return { 
-          class: 'foam.core.reflow.PropertyExprView', 
-          forCls: X.data.dao.of
-        };
-      }
+      class: 'FObjectProperty',
+      of: 'foam.dao.Sink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardLineSink.create({}, this); }
     },
-    {
-      name: 'yProp', 
-      label: 'Y Property',
-      visibility: 'HIDDEN', // Property is not needed for Line Charts so we should hide it (removal causes errors)
-      view: function(_, X) {
-        return { 
-          class: 'foam.core.reflow.PropertyChoiceView', 
-          forCls: X.data.dao.of
-        };
-      }
-    },
-    {
-      name: 'groupBy',
-      label: 'Group By (Multiple Lines)',
-      help: 'Optional: Group data by this property to create multiple lines',
-      view: function(_, X) {
-        return { 
-          class: 'foam.core.reflow.PropertyChoiceView', 
-          forCls: X.data.dao.of
-        };
-      }
-    },
-    {
-      name: 'aggregationSink',
-      label: 'Aggregation',
-      view: { class: 'foam.core.reflow.SinkView', choice:  'foam.core.reflow.CountDAOAgent' },
-      help: 'How to aggregate values when multiple records have the same X-value',
-
-    },
-    // Inherited from TimeSeriesGapFillingMixin: periodCount (visibility defined below)
-    // Define visibility for periodCount (from mixin)
-    {
-      name: 'periodCount',
-      visibility: function(hasDateSource_) {
-        // Only show for date/time properties on X-axis
-        return hasDateSource_ ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    {
-      class: 'Enum',
-      of: 'foam.core.reflow.dashboard.TimeUnit',
-      name: 'timeUnit',
-      label: 'Time Unit',
-      value: 'DAY',
-      help: 'Time unit for X-axis when using date/time properties',
-      visibility: function(xProp) {
-        // hidden for now (its not working due to our new propertyexprview returning values as strings instead of dates)
-        return foam.u2.DisplayMode.HIDDEN;
-        // return prop2 && (foam.lang.Date.isInstance(prop2) || foam.lang.DateTime.isInstance(prop2)) ? 
-        //   foam.u2.DisplayMode.RW : 
-        //   foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    {
-      class: 'String',
-      name: 'xAxisLabel',
-      label: 'X-Axis Label'
-    },
-    {
-      class: 'String',
-      name: 'yAxisLabel',
-      label: 'Y-Axis Label'
-    },
-    {
-      class: 'Boolean',
-      name: 'fill',
-      label: 'Fill Area',
-      value: false
-    },
-    {
-      class: 'Float',
-      name: 'tension',
-      label: 'Line Tension',
-      value: 0.1,
-      help: 'Bezier curve tension (0 = straight lines)'
-    },
-    {
-      class: 'Boolean',
-      name: 'stepped',
-      label: 'Stepped Line',
-      value: false
-    },
-    {
-      class: 'Boolean',
-      name: 'showPoints',
-      label: 'Show Points',
-      value: true
-    },
-    {
-      class: 'Float',
-      name: 'pointRadius',
-      label: 'Point Radius',
-      value: 3,
-      visibility: function(showPoints) {
-        return showPoints ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      }
-    },
-    {
-      class: 'Boolean',
-      name: 'showGridLines',
-      label: 'Show Grid Lines',
-      value: true
-    },
-    {
-      class: 'Boolean',
-      name: 'toggleCustomXScale',
-      label: 'Custom X Scale',
-      help: 'Toggles custom scale for the X axis'
-    },
-    {
-      class: 'Boolean',
-      name: 'toggleCustomYScale',
-      label: 'Custom Y Scale',
-      help: 'Toggles custom scale for the Y axis'
-    },
-    {
-      class: 'Double',
-      name: 'xAxisMinScale',
-      label: 'X Axis Min',
-      visibility: function(toggleCustomXScale, isDateXProp_) {
-        // Only show for non-date/time properties on X-axis
-        return ( ! isDateXProp_ && toggleCustomXScale ) ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomXScale, xAxisMinScale, xAxisMaxScale, isDateXProp_) {
-        if ( toggleCustomXScale && ! isDateXProp_ && this.hasOwnProperty('xAxisMinScale') ) {
-          if ( xAxisMinScale == xAxisMaxScale ) return this.MIN_EQ_MAX;
-          if ( xAxisMinScale > xAxisMaxScale ) return this.MIN_GT_MAX;
-        }
-      }
-    },
-    {
-      class: 'Double',
-      name: 'xAxisMaxScale',
-      label: 'X Axis Max',
-      visibility: function(toggleCustomXScale, isDateXProp_) {
-        // Only show for non-date/time properties on X-axis
-        return ( ! isDateXProp_ && toggleCustomXScale ) ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomXScale, xAxisMinScale, xAxisMaxScale, isDateXProp_) {
-        if ( toggleCustomXScale && ! isDateXProp_ && this.hasOwnProperty('xAxisMaxScale') ) {
-          if ( xAxisMinScale == xAxisMaxScale ) return this.MIN_EQ_MAX;
-          if ( xAxisMinScale > xAxisMaxScale ) return this.MIN_GT_MAX;
-        }
-      }
-    },
-    {
-      class: 'Double',
-      name: 'yAxisMinScale',
-      label: 'Y Axis Min',
-      visibility: function(toggleCustomYScale) {
-        return toggleCustomYScale ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomYScale, yAxisMinScale, yAxisMaxScale) {
-        if ( toggleCustomYScale && this.hasOwnProperty('yAxisMinScale') ) {
-          if ( yAxisMinScale == yAxisMaxScale ) return this.MIN_EQ_MAX;
-          if ( yAxisMinScale > yAxisMaxScale ) return this.MIN_GT_MAX;
-        }
-      }
-    },
-    {
-      class: 'Double',
-      name: 'yAxisMaxScale',
-      label: 'Y Axis Max',
-      visibility: function(toggleCustomYScale) {
-        return toggleCustomYScale ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomYScale, yAxisMinScale, yAxisMaxScale) {
-        if ( toggleCustomYScale && this.hasOwnProperty('yAxisMaxScale') ) {
-          if ( yAxisMinScale == yAxisMaxScale ) return this.MIN_EQ_MAX;
-          if ( yAxisMinScale > yAxisMaxScale ) return this.MIN_GT_MAX;
-        }
-      }
-    },
-    {
-      class: 'Boolean',
-      name: 'autoSkip',
-      label: 'Hide Overlapping Labels',
-      value: true
-    },
-    {
-      class: 'DateTime',
-      name: 'xDateAxisMinScale',
-      label: 'X Axis Min',
-      visibility: function(toggleCustomXScale, isDateXProp_) {
-        return ( isDateXProp_ && toggleCustomXScale ) ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomXScale, isDateXProp_, xDateAxisMinScale, xDateAxisMaxScale) {
-        return this.validateDateRange_(toggleCustomXScale && isDateXProp_, xDateAxisMinScale, xDateAxisMaxScale);
-      }
-    },
-    {
-      class: 'DateTime',
-      name: 'xDateAxisMaxScale',
-      label: 'X Axis Max',
-      visibility: function(toggleCustomXScale, isDateXProp_) {
-        return ( isDateXProp_ && toggleCustomXScale ) ? foam.u2.DisplayMode.RW : foam.u2.DisplayMode.HIDDEN;
-      },
-      validateObj: function(toggleCustomXScale, isDateXProp_, xDateAxisMinScale, xDateAxisMaxScale) {
-        return this.validateDateRange_(toggleCustomXScale && isDateXProp_, xDateAxisMinScale, xDateAxisMaxScale);
-      }
-    },
-    // Taken from Claude
-    { name: 'sink_', transient: true, visibility: 'HIDDEN' },
-    {
-      class: 'Boolean',
-      name: 'isDateXProp_',
-      transient: true,
-      visibility: 'HIDDEN',
-      expression: function(xProp) {
-        return !! xProp && ( foam.lang.Date.isInstance(xProp) || foam.lang.DateTime.isInstance(xProp) );
-      }
-    },
-    // Claude says: keeps the delegate aware behaviour for the DAO date filter
-    {
-      class: 'Boolean',
-      name: 'hasDateSource_',
-      transient: true,
-      visibility: 'HIDDEN',
-      expression: function(xProp) { return this.isDateProp(xProp); }
-    },
+    // Flows saved before the form moved to the sink keep these on the agent
+    // ({ prop: severity, sink: Sum }); they only forward into the form.
+    { name: 'xProp', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.arg1 = v; } },
+    { name: 'groupBy', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yFunc = v; } },
+    { name: 'singleLineSink_', hidden: true, transient: true },
+    // Saved Network Fees flows follow aggregationSink with an empty
+    // "sink": {}, so both only take an object that can build a total.
+    { name: 'aggregationSink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    { name: 'sink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    // Legacy flat-format shims — setter-only, forward to displaySink
+    { name: 'timeUnit', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.timeUnit = v; } },
+    { name: 'xAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xAxisLabel = v; } },
+    { name: 'yAxisLabel', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yAxisLabel = v; } },
+    { name: 'fill', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.fill = v; } },
+    { name: 'tension', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.tension = v; } },
+    { name: 'stepped', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.stepped = v; } },
+    { name: 'showPoints', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showPoints = v; } },
+    { name: 'pointRadius', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.pointRadius = v; } },
+    { name: 'showGridLines', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showGridLines = v; } },
+    { name: 'colors', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.colors = v; } },
+    { name: 'alignment', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.alignment = v; } },
+    { name: 'maintainAspectRatio', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.maintainAspectRatio = v; } },
+    { name: 'height', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.height = v; } },
+    { name: 'showLegend', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showLegend = v; } },
+    { name: 'legendPosition', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendPosition = v; } },
+    { name: 'showTooltips', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltips = v; } },
+    { name: 'showTooltipSum', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showTooltipSum = v; } },
+    { name: 'animate', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animate = v; } },
+    { name: 'animationDuration', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animationDuration = v; } },
+    { name: 'toggleCustomXScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.toggleCustomXScale = v; } },
+    { name: 'xAxisMinScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xAxisMinScale = v; } },
+    { name: 'xAxisMaxScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xAxisMaxScale = v; } },
+    { name: 'xDateAxisMinScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xDateAxisMinScale = v; } },
+    { name: 'xDateAxisMaxScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.xDateAxisMaxScale = v; } },
+    { name: 'toggleCustomYScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.toggleCustomYScale = v; } },
+    { name: 'yAxisMinScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yAxisMinScale = v; } },
+    { name: 'yAxisMaxScale', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.yAxisMaxScale = v; } },
+    { name: 'autoSkip', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.autoSkip = v; } }
   ],
 
   methods: [
-    function isDateProp(p) {
-      return p && ( 
-        ( foam.lang.Date.isInstance(p) || foam.lang.DateTime.isInstance(p) ) ||
-        ( p.delegate && (foam.lang.Date.isInstance(p.delegate) || foam.lang.DateTime.isInstance(p.delegate)) )
-      );
+    function getDatePropertyForFiltering() { return this.displaySink[this.xName_(this.displaySink)]; },
+
+    // The X field is arg1 on the single-line sink and xFunc on the
+    // multi-line one.
+    function xName_(sink) {
+      return this.DashboardMultiLineSink.isInstance(sink) ? 'xFunc' : 'arg1';
     },
 
-    function getDatePropertyForFiltering() {
-      // For line charts, the date property is 'xProp'
-      return this.xProp;
+    function init() {
+      this.SUPER();
+      var self = this;
+      if ( this.periodCount ) self.displaySink.periodCount = this.periodCount;
+      this.onDetach(this.periodCount$.sub(function() {
+        self.displaySink.periodCount = self.periodCount;
+      }));
     },
 
     function createSink() {
-      // Apply date range filter if periodCount is enabled
+      // Filling in "Group By (Multiple Lines)" turns the chart into one line
+      // per group (one line per currency), which the multi-line sink draws.
+      // Clearing it goes back to the single-line sink. The form shows that
+      // field on both sinks as yFunc, so the choice survives the switch.
+      var wantMulti = ! this.displaySink.hasDefaultValue('yFunc');
+      var isMulti   = this.DashboardMultiLineSink.isInstance(this.displaySink);
+
+      if ( wantMulti !== isMulti ) {
+        var old = this.displaySink;
+        // Going back to one line reuses the single-line form it left, so its
+        // Top N settings (the multi-line form has none) come back with it.
+        var next = wantMulti
+          ? this.DashboardMultiLineSink.create({}, this)
+          : this.singleLineSink_ || this.DashboardLineSink.create({}, this);
+        if ( wantMulti ) this.singleLineSink_ = old;
+        [ 'chartStyle', 'chartPalette', 'periodCount', 'timeUnit', 'xAxisLabel', 'yAxisLabel', 'fill', 'tension', 'stepped',
+          'showPoints', 'pointRadius', 'pointDisplay', 'pointStyle', 'hollowPoints', 'pointBorderWidth',
+          'lineWidth', 'areaOpacity', 'gradient', 'tooltipMode', 'showGridLines', 'colors', 'alignment', 'maintainAspectRatio',
+          'height', 'showLegend', 'legendPosition', 'showTooltips', 'showTooltipSum',
+          'animate', 'animationDuration', 'toggleCustomXScale', 'xAxisMinScale', 'xAxisMaxScale',
+          'xDateAxisMinScale', 'xDateAxisMaxScale', 'toggleCustomYScale', 'yAxisMinScale',
+          'yAxisMaxScale', 'autoSkip', 'aggregation', 'yFunc', 'borderColors' ].forEach(function(p) {
+          // hasOwnProperty, so an unset scale bound stays unset on the new sink
+          if ( old.hasOwnProperty(p) ) next[p] = old[p];
+        });
+        if ( old.hasOwnProperty(this.xName_(old)) ) next[this.xName_(next)] = old[this.xName_(old)];
+        if ( ! wantMulti ) next.clearProperty('yFunc');
+        this.displaySink = next;
+      }
+
+      if ( this.displaySink.hasDefaultValue(this.xName_(this.displaySink)) ) return this.ArraySink.create();
       this.applyDateRangeFilter();
-
-      if ( ! this.xProp ) {
-        return this.ArraySink.create();
-      }
-
-      // Use the aggregationSink if provided, otherwise COUNT (like StackedBar does)
-      var valueSink = this.aggregationSink ? this.aggregationSink.createSink() : this.COUNT();
-
-      // Choose sink based on whether groupBy is set
-      if ( this.groupBy ) {
-        // Multi-line chart: Use GridBy-based sink
-        return this.DashboardMultiLineSink.create({
-          xFunc: this.xProp,        // x-axis grouping
-          yFunc: this.groupBy,      // line grouping
-          acc: valueSink,          // aggregation sink (defaulted to COUNT)
-          timeUnit: this.timeUnit,
-          colors: this.colors,
-          xAxisLabel: this.xAxisLabel,
-          yAxisLabel: this.yAxisLabel,
-          fill: this.fill,
-          tension: this.tension,
-          stepped: this.stepped,
-          showPoints: this.showPoints,
-          pointRadius: this.pointRadius,
-          showGridLines: this.showGridLines,
-          maintainAspectRatio: this.maintainAspectRatio,
-          height: this.height,
-          showLegend: this.showLegend,
-          legendPosition: this.legendPosition,
-          showTooltips: this.showTooltips,
-          showTooltipSum: this.showTooltipSum,
-          animate: this.animate,
-          animationDuration: this.animationDuration,
-          alignment: this.alignment,
-          periodCount: this.periodCount,
-          toggleCustomXScale: this.toggleCustomXScale,
-          toggleCustomYScale: this.toggleCustomYScale,
-          xAxisMinScale: this.hasOwnProperty('xAxisMinScale') ? this.xAxisMinScale : null,
-          xAxisMaxScale: this.hasOwnProperty('xAxisMaxScale') ? this.xAxisMaxScale : null,
-          yAxisMinScale: this.hasOwnProperty('yAxisMinScale') ? this.yAxisMinScale : null,
-          yAxisMaxScale: this.hasOwnProperty('yAxisMaxScale') ? this.yAxisMaxScale : null,
-          autoSkip: this.autoSkip,
-          xDateAxisMinScale: this.xDateAxisMinScale,
-          xDateAxisMaxScale: this.xDateAxisMaxScale,
-          isTimeScale: this.isDateXProp_
-        });
-      } else {
-        // Single-line chart: Use GroupBy-based sink
-        return this.DashboardLineSink.create({
-          arg1: this.xProp,         // x-axis grouping
-          arg2: valueSink,         // aggregation sink (defaulted to COUNT)
-          timeUnit: this.timeUnit,
-          colors: this.colors,
-          xAxisLabel: this.xAxisLabel,
-          yAxisLabel: this.yAxisLabel,
-          fill: this.fill,
-          tension: this.tension,
-          stepped: this.stepped,
-          showPoints: this.showPoints,
-          pointRadius: this.pointRadius,
-          showGridLines: this.showGridLines,
-          maintainAspectRatio: this.maintainAspectRatio,
-          height: this.height,
-          showLegend: this.showLegend,
-          legendPosition: this.legendPosition,
-          showTooltips: this.showTooltips,
-          showTooltipSum: this.showTooltipSum,
-          animate: this.animate,
-          animationDuration: this.animationDuration,
-          alignment: this.alignment,
-          periodCount: this.periodCount,
-          toggleCustomXScale: this.toggleCustomXScale,
-          toggleCustomYScale: this.toggleCustomYScale,
-          xAxisMinScale: this.hasOwnProperty('xAxisMinScale') ? this.xAxisMinScale : null,
-          xAxisMaxScale: this.hasOwnProperty('xAxisMaxScale') ? this.xAxisMaxScale : null,
-          yAxisMinScale: this.hasOwnProperty('yAxisMinScale') ? this.yAxisMinScale : null,
-          yAxisMaxScale: this.hasOwnProperty('yAxisMaxScale') ? this.yAxisMaxScale : null,
-          autoSkip: this.autoSkip,
-          xDateAxisMinScale: this.xDateAxisMinScale,
-          xDateAxisMaxScale: this.xDateAxisMaxScale,
-          isTimeScale: this.isDateXProp_
-        });
-      }
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
     },
 
-    function value(s) {
-      return s;
-    },
-    
-    function addSinkToE(e, s) {
-      var self = this;
-      // Add the sink once
-      e.add(s);
-      this.sink_ = s;
-      
-      // Then update its properties reactively
-      this.onDetach(this.dynamic(function(colors, xAxisLabel, yAxisLabel, fill, tension, stepped, showPoints, pointRadius, showGridLines,
-                                  maintainAspectRatio, height, showLegend, legendPosition,
-                                  showTooltips, showTooltipSum, animate, animationDuration, alignment,
-                                  periodCount, toggleCustomXScale, toggleCustomYScale,
-                                  xAxisMinScale, xAxisMaxScale, yAxisMinScale, yAxisMaxScale, autoSkip, xDateAxisMinScale, xDateAxisMaxScale, isDateXProp_) {
-        s.colors = colors;
-        s.xAxisLabel = xAxisLabel;
-        s.yAxisLabel = yAxisLabel;
-        s.fill = fill;
-        s.tension = tension;
-        s.stepped = stepped;
-        s.showPoints = showPoints;
-        s.pointRadius = pointRadius;
-        s.showGridLines = showGridLines;
-        s.maintainAspectRatio = maintainAspectRatio;
-        s.height = height;
-        s.showLegend = showLegend;
-        s.legendPosition = legendPosition;
-        s.showTooltips = showTooltips;
-        s.showTooltipSum = showTooltipSum;
-        s.animate = animate;
-        s.animationDuration = animationDuration;
-        s.alignment = alignment;
-        s.periodCount = periodCount;
-        s.toggleCustomXScale = toggleCustomXScale;
-        s.toggleCustomYScale = toggleCustomYScale;
-        s.xAxisMinScale = self.hasOwnProperty('xAxisMinScale') ? self.xAxisMinScale : null;
-        s.xAxisMaxScale = self.hasOwnProperty('xAxisMaxScale') ? self.xAxisMaxScale : null;
-        s.yAxisMinScale = self.hasOwnProperty('yAxisMinScale') ? self.yAxisMinScale : null;
-        s.yAxisMaxScale = self.hasOwnProperty('yAxisMaxScale') ? self.yAxisMaxScale : null;
-        s.autoSkip = autoSkip;
-        s.xDateAxisMinScale = xDateAxisMinScale;
-        s.xDateAxisMaxScale = xDateAxisMaxScale;
-        s.isTimeScale = isDateXProp_;
-        
-        // Force chart to update/redraw
-        if ( s.updateChart ) s.updateChart();
-      }));
+    function value(s) { return s; },
 
-      // Taken from Claude
-      this.onDetach(s.dataXMin_$.sub(function() {
-        if ( s.dataXMin_ && ! self.hasOwnProperty('xDateAxisMinScale') ) self.xDateAxisMinScale = s.dataXMin_;
-      }));
-      this.onDetach(s.dataXMax_$.sub(function() {
-        if ( s.dataXMax_ && ! self.hasOwnProperty('xDateAxisMaxScale') ) self.xDateAxisMaxScale = s.dataXMax_;
-      }));
-      this.onDetach(s.dataXNumMin_$.sub(function() {
-        if ( s.dataXNumMin_ != null && ! self.hasOwnProperty('xAxisMinScale') ) self.xAxisMinScale = s.dataXNumMin_;
-      }));
-      this.onDetach(s.dataXNumMax_$.sub(function() {
-        if ( s.dataXNumMax_ != null && ! self.hasOwnProperty('xAxisMaxScale') ) self.xAxisMaxScale = s.dataXNumMax_;
-      }));
-      this.onDetach(s.dataYNumMin_$.sub(function() {
-        if ( s.dataYNumMin_ != null && ! self.hasOwnProperty('yAxisMinScale') ) self.yAxisMinScale = s.dataYNumMin_;
-      }));
-      this.onDetach(s.dataYNumMax_$.sub(function() {
-        if ( s.dataYNumMax_ != null && ! self.hasOwnProperty('yAxisMaxScale') ) self.yAxisMaxScale = s.dataYNumMax_;
-      }));
-    },
-    
+    function addSinkToE(e, s) { e.add(s); },
+
     function addToE(e) {
-      e.startContext({data: this})
-        .start('div')
-          .style({
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            // These lines are changing the alignment in the UI rather than the chart
-            // alignItems: this.alignment$.map(function(a) { return a.alignmentStyle; }),
-            // textAlign: this.alignment$.map(function(a) { return a.textAlign; })
-          })
-          .tag(this.ReactiveSectionedDetailView, {
-            data: this,
-            showTitle: true
-          })
-        .end()
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
       .endContext();
-    },
-    
-    function clone(subContext) {
-      var clone = this.SUPER(subContext);
-      clone.alignment$ = this.alignment$;
-      clone.colors$ = this.colors$;
-      clone.xAxisLabel$ = this.xAxisLabel$;
-      clone.yAxisLabel$ = this.yAxisLabel$;
-      clone.fill$ = this.fill$;
-      clone.tension$ = this.tension$;
-      clone.stepped$ = this.stepped$;
-      clone.showPoints$ = this.showPoints$;
-      clone.pointRadius$ = this.pointRadius$;
-      clone.showGridLines$ = this.showGridLines$;
-      clone.periodCount$ = this.periodCount$;
-      clone.maintainAspectRatio$ = this.maintainAspectRatio$;
-      clone.height$ = this.height$;
-      clone.showLegend$ = this.showLegend$;
-      clone.legendPosition$ = this.legendPosition$;
-      clone.showTooltips$ = this.showTooltips$;
-      clone.showTooltipSum$ = this.showTooltipSum$;
-      clone.animate$ = this.animate$;
-      clone.animationDuration$ = this.animationDuration$;
-      clone.toggleCustomXScale$ = this.toggleCustomXScale$;
-      clone.toggleCustomYScale$ = this.toggleCustomYScale$;
-      clone.xAxisMinScale$ = this.xAxisMinScale$;
-      clone.xAxisMaxScale$ = this.xAxisMaxScale$;
-      clone.yAxisMinScale$ = this.yAxisMinScale$;
-      clone.yAxisMaxScale$ = this.yAxisMaxScale$;
-      clone.autoSkip$ = this.autoSkip$;
-      clone.xDateAxisMinScale$ = this.xDateAxisMinScale$;
-      clone.xDateAxisMaxScale$ = this.xDateAxisMaxScale$;
-      return clone;
-    },
-
-    function validateDateRange_(enabled, minDate, maxDate) {
-      if ( ! enabled ) return;
-      // Either end unset means the range isn't fully specified yet — nothing to compare.
-      if ( ! minDate || ! maxDate ) return;
-
-      var min = minDate.getTime ? minDate.getTime() : new Date(minDate).getTime();
-      var max = maxDate.getTime ? maxDate.getTime() : new Date(maxDate).getTime();
-
-      if ( isNaN(min) || isNaN(max) ) return this.INVALID_DATE;
-      if ( min === max ) return this.MIN_EQ_MAX;
-      if ( min > max )   return this.MIN_GT_MAX;
-    }
-  ],
-
-  actions: [
-    {
-      name: 'resetXScale',
-      label: 'Reset X Scale',
-      isAvailable: function(toggleCustomXScale) { return toggleCustomXScale; },
-      code: function() {
-        this.clearProperty('xDateAxisMinScale');
-        this.clearProperty('xDateAxisMaxScale');
-        this.clearProperty('xAxisMinScale');
-        this.clearProperty('xAxisMaxScale');
-
-        var s = this.sink_;
-        if ( ! s ) return;
-        if ( s.dataXMin_ ) this.xDateAxisMinScale = s.dataXMin_;
-        if ( s.dataXMax_ ) this.xDateAxisMaxScale = s.dataXMax_;
-        if ( s.dataXNumMin_ != null ) this.xAxisMinScale = s.dataXNumMin_;
-        if ( s.dataXNumMax_ != null ) this.xAxisMaxScale = s.dataXNumMax_;
-      }
-    },
-    {
-      name: 'resetYScale',
-      label: 'Reset Y Scale',
-      isAvailable: function(toggleCustomYScale) { return toggleCustomYScale; },
-      code: function() {
-        this.clearProperty('yAxisMinScale');
-        this.clearProperty('yAxisMaxScale');
-
-        var s = this.sink_;
-        if ( ! s ) return;
-        if ( s.dataYNumMin_ != null ) this.yAxisMinScale = s.dataYNumMin_;
-        if ( s.dataYNumMax_ != null ) this.yAxisMaxScale = s.dataYNumMax_;
-      }
     }
   ]
 });
@@ -1656,7 +889,7 @@ foam.CLASS({
     'foam.core.reflow.ReactiveSectionedDetailView'
   ],
   properties: [
-    { 
+    {
       class: 'FObjectProperty',
       of: 'foam.core.reflow.dashboard.DashboardMetricSink',
       name:'sink',
@@ -1694,9 +927,7 @@ foam.CLASS({
   name: 'DashboardCalendarChartDAOAgent',
   extends: 'foam.core.reflow.GroupByDAOAgent',
   mixins: [
-    'foam.core.reflow.dashboard.ColorMappingMixin',
-    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin',
-    'foam.core.reflow.dashboard.ChartDisplayMixin'
+    'foam.core.reflow.dashboard.TimeSeriesGapFillingMixin'
   ],
 
   requires: [
@@ -1704,117 +935,750 @@ foam.CLASS({
     'foam.core.reflow.ReactiveSectionedDetailView'
   ],
 
-  sections: [
+  properties: [
     {
-      name: 'dataConfig',
-      title: 'Data Configuration',
-      order: 1,
-      collapsable: true,
-      properties: ['prop', 'categoryProp', 'sink', 'showAllData', 'periodCount']
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardCalendarSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardCalendarSink.create({ periodCount: 30 }, this); }
     },
-    {
-      name: 'display',
-      title: 'Display Options',
-      order: 2,
-      collapsable: true,
-      properties: [ 'alignment', 'maintainAspectRatio', 'height', 'showLegend', 'legendPosition', 'colors']
+    // Flows saved before the form moved to the sink keep these on the agent
+    // ({ prop: severity, sink: Sum }); they only forward into the form.
+    // validateObj: null drops the inherited Required; the form checks the field.
+    { name: 'prop', hidden: true, transient: true, validateObj: null,
+      setter: function(v) { this.displaySink.dateProp = v; } },
+    { name: 'categoryProp', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.categoryProp = v; } },
+    { name: 'sink', hidden: true, transient: true,
+      setter: function(v) { if ( v && v.createSink ) this.displaySink.aggregation = v; } },
+    { name: 'showAllData', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showAllData = v; } },
+    // Legacy flat-format shims — setter-only
+    { name: 'colors', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.colors = v; } },
+    { name: 'alignment', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.alignment = v; } },
+    { name: 'maintainAspectRatio', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.maintainAspectRatio = v; } },
+    { name: 'height', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.height = v; } },
+    { name: 'showLegend', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.showLegend = v; } },
+    { name: 'legendPosition', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.legendPosition = v; } },
+    { name: 'animate', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animate = v; } },
+    { name: 'animationDuration', hidden: true, transient: true,
+      setter: function(v) { this.displaySink.animationDuration = v; } }
+  ],
+
+  methods: [
+    function getDatePropertyForFiltering() { return this.displaySink.dateProp; },
+    function init() {
+      this.SUPER();
+      var self = this;
+      // Calendar's sink has periodCount default 30 (from factory). Agent's
+      // TimeSeriesGapFillingMixin periodCount default is 0 — only forward
+      // explicit non-zero values so the factory default stays intact.
+      if ( this.periodCount !== undefined && this.periodCount !== 0 ) {
+        self.displaySink.periodCount = this.periodCount;
+      }
+      this.onDetach(this.periodCount$.sub(function() {
+        if ( self.periodCount !== undefined ) self.displaySink.periodCount = self.periodCount;
+      }));
+    },
+    function createSink() {
+      // Skip the date-range filter when showAllData is set on the sink so
+      // the calendar renders every record in the DAO regardless of date.
+      if ( ! this.displaySink.showAllData ) {
+        this.applyDateRangeFilter && this.applyDateRangeFilter();
+      }
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
     }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardScatterChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardScatterSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
   ],
 
   properties: [
     {
-      name: 'prop',
-      label: 'Date Property',
-      view: function(_, X) {
-        return {
-          class: 'foam.core.reflow.PropertyExprView',
-          forCls: X.data.dao.of
-        };
-      }
-    },
-    {
-      name: 'categoryProp',
-      label: 'Category Property',
-      view: function(_, X) {
-        return {
-          class: 'foam.core.reflow.PropertyChoiceView',
-          forCls: X.data.dao.of
-        };
-      }
-    },
-    {
-      name: 'sink',
-      view: {
-        class: 'foam.core.reflow.SinkView',
-        choice: 'foam.core.reflow.CountDAOAgent',
-        disabledTypes: [ 'structure', 'format', 'chart' ]
-      }
-    },
-    {
-      class: 'Boolean',
-      name: 'showAllData',
-      label: 'Show All Data',
-      help: 'When enabled, the calendar includes every record regardless of date. Disable to limit to the last N days configured by Periods.'
-    },
-    {
-      name: 'periodCount',
-      label: 'Periods',
-      value: 30,
-      help: 'How many days to show from today. Ignored when Show All Data is enabled.',
-      visibility: function(showAllData) {
-        return showAllData ? foam.u2.DisplayMode.HIDDEN : foam.u2.DisplayMode.RW;
-      }
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardScatterSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardScatterSink.create({}, this); }
     }
   ],
 
   methods: [
-    function getDatePropertyForFiltering() {
-      return this.prop;
-    },
     function createSink() {
-      // Skip the date-range filter when showAllData is set so the
-      // calendar renders every record in the DAO regardless of date.
-      if ( ! this.showAllData ) {
-        this.applyDateRangeFilter && this.applyDateRangeFilter();
-      }
-      var valueSink = this.sink ? this.sink.createSink() : this.COUNT();
-      return this.DashboardCalendarSink.create({
-        dateProp: this.prop,
-        categoryProp: this.categoryProp,
-        valueSink: valueSink,
-        colors: this.colors,
-        showLegend: this.showLegend,
-        legendPosition: this.legendPosition,
-        maintainAspectRatio: this.maintainAspectRatio,
-        height: this.height,
-        alignment: this.alignment,
-        animate: this.animate,
-        animationDuration: this.animationDuration,
-        periodCount: this.periodCount
-      });
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would hold the old points too.
+      return this.displaySink.clone(this);
     },
-    function addSinkToE(e, s) {
-      var self = this;
-      e.add(s);
-      // Live binding like other charts
-      this.onDetach(this.dynamic(function(colors, showLegend, legendPosition, maintainAspectRatio, height, alignment, animate, animationDuration) {
-        s.colors = colors;
-        s.showLegend = showLegend;
-        s.legendPosition = legendPosition;
-        s.maintainAspectRatio = maintainAspectRatio;
-        s.height = height;
-        s.alignment = alignment;
-        s.animate = animate;
-        s.animationDuration = animationDuration;
-        if ( s.updateChart ) s.updateChart();
-      }));
-    },
+    function addSinkToE(e, s) { e.add(s); },
     function addToE(e) {
-      e.startContext({data: this})
-        .tag(this.ReactiveSectionedDetailView, {
-          data: this,
-          showTitle: true
-        })
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardBubbleChartDAOAgent',
+  extends: 'foam.core.reflow.dashboard.DashboardScatterChartDAOAgent',
+
+  documentation: 'The scatter\'s agent with the bubble sink as its form.',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardBubbleSink'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardBubbleSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardBubbleSink.create({}, this); }
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardCandlestickChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardCandlestickSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardCandlestickSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardCandlestickSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would hold the old candles too.
+      return this.displaySink.clone(this);
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardRadarChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardRadarSink',
+    'foam.core.reflow.ReactiveSectionedDetailView',
+    'foam.mlang.Constant'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardRadarSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardRadarSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      // With no Series Property every row goes into one polygon, grouped by
+      // a constant named after the total ("Count", or the summed field), so
+      // the grouping below needs no second code path.
+      if ( sink.hasDefaultValue('yFunc') ) sink.yFunc = this.Constant.create({ value: sink.totalName_(sink.aggregation && sink.aggregation.createSink()) });
+      // The form can read rows and cols before the fields are picked and
+      // save them grouped by nothing; the run copy rebuilds both.
+      sink.clearProperty('rows');
+      sink.clearProperty('cols');
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardHeatmapChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardHeatmapSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardHeatmapSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardHeatmapSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      // rows and cols are built when first read, which a form can do before
+      // the two fields are picked, so the copy drops them and rebuilds both.
+      var sink = this.displaySink.clone(this);
+      sink.clearProperty('rows');
+      sink.clearProperty('cols');
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardSunburstChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardSunburstSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardSunburstSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardSunburstSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      // rows and cols are built when first read, which a form can do before
+      // the two fields are picked, so the copy drops them and rebuilds both.
+      var sink = this.displaySink.clone(this);
+      sink.clearProperty('rows');
+      sink.clearProperty('cols');
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardHistogramChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardHistogramSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardHistogramSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardHistogramSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would hold the old values too.
+      return this.displaySink.clone(this);
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardWaterfallChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardWaterfallSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardWaterfallSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardWaterfallSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardFunnelChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardFunnelSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardFunnelSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardFunnelSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardBoxPlotChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardBoxPlotSink',
+    'foam.core.reflow.ReactiveSectionedDetailView',
+    'foam.mlang.Constant',
+    'foam.mlang.sink.Plot'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardBoxPlotSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardBoxPlotSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would collect twice.
+      var sink = this.displaySink.clone(this);
+      // With no Series Property every row goes into one series, grouped by
+      // a constant, so the grouping below needs no second code path.
+      if ( sink.hasDefaultValue('yFunc') ) sink.yFunc = this.Constant.create({ value: sink.labelOf_(sink.valueProp) || sink.DEFAULT_SERIES });
+      // Each box keeps the numbers it is drawn from, not a total, so the sink
+      // has no Aggregation. A Plot collects them in Java and in JS alike, so
+      // the server's select keeps them. buildTotal_ is not called: it would
+      // put a Count here, which keeps no numbers.
+      sink.acc = this.Plot.create({ args: [ sink.valueProp ] });
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardTreemapChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardTreemapSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardTreemapSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardTreemapSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardPolarAreaChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardPolarAreaSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardPolarAreaSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardPolarAreaSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardGaugeChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardGaugeSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardGaugeSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      // One value needs no legend, so the form starts with it off.
+      factory: function() { return this.DashboardGaugeSink.create({ showLegend: false }, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardBulletChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardBulletSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardBulletSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      // The bands explain the shading, which a row shows already, so the
+      // form starts with the legend off.
+      factory: function() { return this.DashboardBulletSink.create({ showLegend: false }, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardSankeyChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardSankeySink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardSankeySink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardSankeySink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      // rows and cols are built when first read, which a form can do before
+      // the two fields are picked, so the copy drops them and rebuilds both.
+      var sink = this.displaySink.clone(this);
+      sink.clearProperty('rows');
+      sink.clearProperty('cols');
+      sink.buildTotal_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardComboChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardComboSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardComboSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardComboSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotals_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
+      .endContext();
+    }
+  ]
+});
+
+foam.CLASS({
+  package: 'foam.core.reflow.dashboard',
+  name: 'DashboardRangeBarChartDAOAgent',
+  extends: 'foam.core.reflow.AbstractSinkDAOAgent',
+
+  requires: [
+    'foam.core.reflow.dashboard.DashboardRangeBarSink',
+    'foam.core.reflow.ReactiveSectionedDetailView'
+  ],
+
+  properties: [
+    {
+      class: 'FObjectProperty',
+      of: 'foam.core.reflow.dashboard.DashboardRangeBarSink',
+      name: 'displaySink',
+      hidden: true,
+      // An empty field in the chart's form turns Run off.
+      autoValidate: true,
+      factory: function() { return this.DashboardRangeBarSink.create({}, this); }
+    }
+  ],
+
+  methods: [
+    function createSink() {
+      // A new copy on every run: the flow runs this agent again when the
+      // query or the data changes, and a reused sink would count twice.
+      var sink = this.displaySink.clone(this);
+      sink.buildTotals_();
+      return sink;
+    },
+    function addSinkToE(e, s) { e.add(s); },
+    function addToE(e) {
+      e.startContext({})
+        .tag(this.ReactiveSectionedDetailView, { data$: this.displaySink$, showTitle: true })
       .endContext();
     }
   ]

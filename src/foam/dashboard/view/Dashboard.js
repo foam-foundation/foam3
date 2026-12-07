@@ -17,7 +17,6 @@ foam.CLASS({
   ],
   requires: [
     'foam.dashboard.model.Count',
-    'foam.dashboard.model.GroupBy',
     'foam.dashboard.model.Table',
     'foam.dashboard.model.VisualizationSize'
   ],
@@ -25,7 +24,7 @@ foam.CLASS({
     [ 'nodeName', 'div' ],
   ],
   css: `
-^ {
+<< {
   display: flex;
   flex-wrap: wrap;
 }

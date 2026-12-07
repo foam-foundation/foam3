@@ -32,7 +32,7 @@ p({
       .setRuler(false)
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailTemplate\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailTemplate"}"""
 })
 
 // not lazy as needed by notification system during startup.
@@ -40,23 +40,35 @@ p({
   "class":"foam.core.boot.CSpec",
   "name":"localEmailMessageDAO",
   "lazy":false,
+  "lazyOrder":-1,
   "serviceScript":"""
-    return new foam.dao.EasyDAO.Builder(x)
+    // One journal per week, opened when a query or a write reaches that week.
+    // This DAO is built before anything else can run (lazyOrder -1), so boot
+    // now replays the two-week window start() preloads instead of every
+    // message ever sent.
+    partitioned = new foam.core.partition.DatePartitionedDAO(
+      x,
+      foam.core.notification.email.EmailMessage.getOwnClassInfo(),
+      "emailMessages_/",
+      foam.core.notification.email.EmailMessage.CREATED,
+      foam.core.partition.DatePartitioningScheme.YYYYWW);
+    partitioned.setTimeWindow(14);
+    partitioned.setPreload(true);
+
+    dao = new foam.dao.EasyDAO.Builder(x)
       .setPm(false)
       .setOf(foam.core.notification.email.EmailMessage.getOwnClassInfo())
       .setAuthorize(false)
-      .setFuid(true)
-      .setJournalType(foam.dao.JournalType.SINGLE_JOURNAL)
-      .setJournalName("emailMessages")
-      .setWaitReplay(false)
-      .setSaf(true)
+      .setInnerDAO(partitioned)
       .setServiceProviderAware(false)
-      .setFixedSize(new foam.dao.FixedSizeDAO.Builder(x)
-        .setComparator(foam.mlang.MLang.DESC(foam.core.notification.email.EmailMessage.CREATED) )
-        .setSize(100000)
-        .build())
       .build()
       .addPropertyIndex(new foam.lang.PropertyInfo[] {foam.core.notification.email.EmailMessage.CREATED});
+
+    // After the indices are registered, so the partitions the import creates
+    // carry them. No-ops once the legacy journal has been archived.
+    partitioned.migrateFrom(x, "emailMessages");
+
+    return dao;
   """
 })
 
@@ -75,7 +87,7 @@ p({
       .setOrder(new foam.mlang.order.Comparator[] { new foam.mlang.order.Desc.Builder(x).setArg1(foam.core.notification.email.EmailMessage.CREATED).build() })
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailMessage\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailMessage"}"""
 })
 
 p({
@@ -114,7 +126,7 @@ p({
       .setOrder(new foam.mlang.order.Comparator[] { new foam.mlang.order.Desc.Builder(x).setArg1(foam.core.notification.email.EmailMessage.CREATED).build() })
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailMessage\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailMessage"}"""
 })
 
 // NOTE: clustered
@@ -153,7 +165,7 @@ p({
       .setOrder(new foam.mlang.order.Comparator[] { new foam.mlang.order.Desc.Builder(x).setArg1(foam.core.notification.email.EmailMessage.CREATED).build() })
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailMessage\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailMessage"}"""
 })
 
 p({
@@ -192,7 +204,7 @@ p({
       .setJournalName("emailConfig")
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailConfig\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailConfig"}"""
 })
 
 p({
@@ -207,13 +219,14 @@ p({
       .setJournalName("emailServiceConfig")
       .build();
   """,
-  "client":"{\"of\":\"foam.core.notification.email.EmailServiceConfig\"}"
+  "client":"""{"of":"foam.core.notification.email.EmailServiceConfig"}"""
 })
 
 p({
   class:"foam.core.boot.CSpec",
   name:"smtpAgent",
   lazy: false,
+  lazyOrder: -1,
   service:{
     class:"foam.core.notification.email.SMTPAgent",
     id: 'smtp'
@@ -224,6 +237,7 @@ p({
   class:"foam.core.boot.CSpec",
   name:"emailFolderAgent",
   lazy: false,
+  lazyOrder: -1,
   service:{
     class:"foam.core.notification.email.EmailFolderAgent",
     id: 'imap'
@@ -237,7 +251,7 @@ p({
   "serve":true,
   "boxClass":"foam.core.notification.email.POP3EmailSkeleton",
   "serviceClass":"foam.core.notification.email.POP3EmailService",
-  "client":"{ \"class\":\"foam.core.notification.email.ClientPOP3EmailService\", \"delegate\": { \"class\":\"foam.box.HTTPBox\", \"url\":\"service/pop3\" } }"
+  "client":"""{ "class":"foam.core.notification.email.ClientPOP3EmailService", "delegate": { "class":"foam.box.HTTPBox", "url":"service/pop3" } }"""
 })
 
 p({

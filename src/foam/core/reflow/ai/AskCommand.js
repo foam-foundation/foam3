@@ -27,19 +27,17 @@ foam.CLASS({
 
   methods: [
     async function execute(cmd) {
-      const block = await this.eval_(cmd);
+      const block    = await this.eval_(cmd, true, true);
+      const answer   = await block.answer();
 
-      // eval_ awaits the command, but a block that renders from a DAO select
-      // finishes after that: an agent has no signal to wait on, so this waits
-      // out the render. Remove it once agents report when their output settles.
-      await foam.async.sleep(1300)();
+      const reply = JSON.stringify({asked: cmd, blockName: block.flowName, response: answer});
+      console.log(`AskCommand: ${reply}`);
+      await this.eval_(`agent(${reply})`, true, true);
 
-      const response = block.content?.element_?.innerText || '';
-
-      const reply = JSON.stringify({asked: cmd, response: response});
-      await this.eval_(`agent(${reply})`);
-
-      setTimeout(() => block.del(), 100);
+      // The ask block goes too, not only the block it asked. Kept, a saved
+      // flow would run "ask info" again on every load and send the answer
+      // to the agent as a new request.
+      setTimeout(() => { block.del(); this.block.del(); }, 100);
     }
   ]
 });

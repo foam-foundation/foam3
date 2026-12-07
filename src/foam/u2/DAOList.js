@@ -30,14 +30,14 @@ foam.CLASS({
   ],
 
   css: `
-  ^ {
+  << {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     align-items: stretch;
     height: 100%;
   }
-  ^wrapper{
+  <<wrapper{
     /*Scroll*/
     flex: 1;
     max-height: 100%;
@@ -47,22 +47,22 @@ foam.CLASS({
     overscroll-behavior-y: contain;
     scroll-behavior: smooth;
   }
-  ^wrapper [data-page] > [data-idx] {
+  <<wrapper [data-page] > [data-idx] {
     padding: 4px 8px;
   }
-  ^wrapper [data-page] {
+  <<wrapper [data-page] {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  ^wrapper groupHeader {
+  <<wrapper groupHeader {
     width: 100%;
     display: flex;
     gap: 8px;
     align-items: center;
     justify-content: flex-start;
   }
-  ^nav{
+  <<nav{
     align-items: center;
     background: $backgroundDefault;
     border-radius: 0 0 4px 4px;
@@ -74,11 +74,20 @@ foam.CLASS({
     padding: 16px 24px;
     width: 100%;
   }
-  ^buttons svg{
+  /* Cols' own CSS is installed after this view's and sets justify-content
+     too, so this rule names both classes to win. */
+  <<nav.foam-u2-layout-Cols {
+    justify-content: flex-end;
+  }
+  <<counterRow {
+    box-sizing: border-box;
+    gap: 4px;
+  }
+  <<buttons svg{
     width: 1em;
     height: 1em;
   }
-  ^counters > *:focus {
+  <<counters > *:focus {
     border: 0px;
     border-radius: 0px;
     padding: 0px;
@@ -133,7 +142,7 @@ foam.CLASS({
       exports: ['controllerMode'],
 
       css: `
-        ^ {
+        << {
           min-height: 20px;
           padding: 8px;
           border-radius: $inputBorderRadius;
@@ -194,10 +203,10 @@ foam.CLASS({
             ctx: this
           }, this.scrollEl_$)
         .end()
-        .start(view.Cols).addClass(view.myClass('nav')).style({ 'justify-content': 'flex-end'})
+        .start(view.Cols).addClass(view.myClass('nav'))
           .startContext({ data: view.scrollEl_ })
             .start(view.Cols)
-              .style({ gap: '4px', 'box-sizing': 'border-box' })
+              .addClass(view.myClass('counterRow'))
               .start('').add(view.scrollEl_$.dot('topRow')).addClass(this.myClass('counters')).end()
               .add('-')
               .start('').add(view.scrollEl_$.dot('bottomRow')).addClass(this.myClass('counters')).end()
@@ -227,7 +236,7 @@ foam.CLASS({
     mixins: ['foam.comics.v2.Clickable'],
     imports: ['theme?', 'config'],
     css: `
-      ^ {
+      << {
         display: flex;
         padding: 8px;
         gap: 8px;
@@ -236,27 +245,27 @@ foam.CLASS({
         border: 1.5px solid $borderXLight;
         transition: all 0.2s ease;
       }
-      ^ > div {
+      << > div {
         padding: 0;
       }
-      ^ > :first-child {
+      << > :first-child {
         flex: 1;
       }
-      ^clickable:hover {
+      <<clickable:hover {
         background: $backgroundBrandTertiary;
         border-color: $borderBrandXLight;
         cursor: pointer;
       }
-      ^svg-wrapper{
+      <<svg-wrapper{
         display: flex;
         align-items: center;
       }
-      ^svg-wrapper svg {
+      <<svg-wrapper svg {
         width: 1.1em;
         height: 1.1em;
         fill: black;
       }
-      ^clickable:hover ^svg-wrapper svg {
+      <<clickable:hover <<svg-wrapper svg {
         fill: $textBrandSecondary;
       }
     `,

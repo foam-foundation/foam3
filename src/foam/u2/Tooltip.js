@@ -125,13 +125,14 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       background: $tooltipBackground;
       border-radius: 5px;
       color: $white;
+      white-space: pre-line;
       padding: 5px 8px;
       position: absolute;
-      z-index: 2000;
+      z-index: $z-tooltip;
     }
   `,
 

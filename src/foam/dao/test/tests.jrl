@@ -16,12 +16,26 @@ p({
   id:"F3FileJournalTest"
 })
 p({
+  class:"foam.dao.test.MergeFObjectTest",
+  id:"MergeFObjectTest",
+  description:"mergeFObject returns the merged old row for a same-class delta and a row of the new class when the class changed"
+})
+p({
+  class:"foam.dao.test.ShardedReplayTest",
+  id:"ShardedReplayTest",
+  description:"A sharded replay applies every id in journal order and matches the single-thread line row for row"
+})
+p({
   class:"foam.dao.test.JournalDefaultClassNameTest",
   id:"JournalDefaultClassNameTest"
 })
 p({
   class:"foam.dao.test.JournalClassChangeTest",
   id:"JournalClassChangeTest"
+})
+p({
+  class:"foam.dao.test.JournalNestedFirstPropertyTest",
+  id:"JournalNestedFirstPropertyTest"
 })
 p({
   class:"foam.dao.test.MDAOCountTest",
@@ -32,3 +46,9 @@ p({
   id:"MDAOIndexDedupTest",
   description:"An index covered by an existing one must not be added"
 })
+p({"class":"foam.dao.test.BulkLoadCommandTest","id":"BulkLoadCommandTest","description":"a bulk load sent down cmd_ numbers its rows and stores them as the same puts would"})
+p({"class":"foam.dao.test.JournalGenerationsTest","id":"JournalGenerationsTest","description":"journal generations are derived from the filesystem: ordering, snapshots superseding, .tmp ignored"})
+p({"class":"foam.dao.test.EasyDAOPropertyIndexesTest","id":"EasyDAOPropertyIndexesTest","description":"an index a service script adds after build() is built in the replay bulk load"})
+p({"class":"foam.dao.test.TTLSelectCachingDAOKeyTest","id":"TTLSelectCachingDAOKeyTest","description":"a GroupBy subclass that inherits toString() gets its own cached select, and a repeated select still hits the cache", language: 0})
+p({"class":"foam.dao.test.CachingDAORemoveAllTest","id":"CachingDAORemoveAllTest","description":"awaiting removeAll on TTLSelectCachingDAO and QueryCachingDAO waits for the source, so a put right after it is kept", language: 0})
+p({"class":"foam.dao.test.IDBDAOBlobTest","id":"IDBDAOBlobTest","description":"a File stored in an IDBDAO comes back as the File, not {}", language: 0})

@@ -12,6 +12,8 @@
 //  ? how are Commands different than flows?
 // ???: Would it be better to have compose rather than mixing Flowable?
 // TODO: user-select: none; to avoid cut&paste when not appropriate
+// input multichoice on multiple lines
+// store response in 'ask' commands for easier debugging
 
 foam.CLASS({
   package: 'foam.core.reflow',
@@ -36,41 +38,41 @@ foam.CLASS({
   ],
 
   css: `
-    ^navigator {
+    <<navigator {
       display: flex;
       align-items: center;
       color: $textSecondary;
       gap: 4px;
     }
-    ^header-container {
+    <<header-container {
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-    ^chevron {
+    <<chevron {
       color: $textSecondary;
     }
-    ^title input {
+    <<title input {
       border: none;
       color: $textDefault;
     }
-    ^title .foam-u2-TextInputCSS::placeholder {
+    <<title .foam-u2-TextInputCSS::placeholder {
       color: $textDefault;
       opacity: 1;
     }
-    ^header-actions {
+    <<header-actions {
       display: flex;
       gap: 5px;
       align-items: center;
     }
-    ^save-text {
+    <<save-text {
       color: $textSecondary;
     }
-    ^ .foam-u2-view-OverlayActionListView {
+    << .foam-u2-view-OverlayActionListView {
       color: $textDefault;
     }
 
-    ^separator {
+    <<separator {
       display: inline-block;
       width: 1px;
       height: 30px;
@@ -78,9 +80,9 @@ foam.CLASS({
       margin: 0 8px;
     }
 
-    ^name { width: 230px; }
+    <<name { width: 230px; }
 
-    ^name::placeholder {
+    <<name::placeholder {
       font-style: italic;
     }
   `,
@@ -108,6 +110,7 @@ foam.CLASS({
               glyph: 'rightChevron',
               embedSVG: true
             }).addClass(this.myClass('chevron')).end()
+            .start('div', {}, this.data.titlePrefix$).end()
             .start('span').addClass(this.myClass('title'))
               .start({
                 class: 'foam.u2.TextField',
@@ -120,6 +123,7 @@ foam.CLASS({
               .end()
             .end()
             .start().add(fullVersion).end()
+            .start('div', {}, this.data.titleSuffix$).end()
           .end()
 
           .start().addClass(this.myClass('header-actions'))
@@ -231,6 +235,9 @@ foam.CLASS({
       buttonStyle: foam.u2.ButtonStyle.SECONDARY,
       size: 'SMALL',
       themeIcon: 'trash',
+      isAvailable: function(data$value$childLock) {
+        return ! data$value$childLock;
+      },
       confirmationView: function(X, data) {
         return data.ConfirmationModal.create({
           primaryAction: this.clone().copyFrom({ label: 'Yes, Confirm' }),
@@ -303,6 +310,7 @@ foam.CLASS({
         this.mementoMgr.clear();
         flow.version  = undefined;
         flow.revision = undefined;
+        flow.childLock = false;
       }
     },
     {
@@ -360,13 +368,13 @@ foam.CLASS({
   ],
 
   css: `
-    ^container {
+    <<container {
       display: flex;
       align-items: center;
       justify-content: space-between;
       width: 100%;
     }
-    ^title {
+    <<title {
       font-weight: $font-medium;
       color: $textDefault;
     }
@@ -420,13 +428,13 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       display: grid;
       grid-template-rows: max-content minmax(0, 1fr);
       height: 100%;
       min-height: -webkit-fill-available;
     }
-    ^flex-container {
+    <<flex-container {
       display: flex;
       flex-direction: row;
       overflow: auto;
@@ -434,14 +442,14 @@ foam.CLASS({
       height: auto;
       min-height: 0;
     }
-    ^header {
+    <<header {
       padding: 5px 24px;
       height: fit-content;
       max-height: 64px;
       background-color: $backgroundDefault;
       border-bottom: 1px solid $borderLight;
     }
-    ^l {
+    <<l {
       padding: 4px;
       background-color: $backgroundDefault;
       width: 15%;
@@ -449,68 +457,68 @@ foam.CLASS({
       flex: 0 0 auto;
       overflow-y: auto;
     }
-    ^:not(^presentation_only, ^limit_edit, ^presentation) ^middle-holder {
+    <<:not(<<presentation_only, <<limit_edit, <<presentation) <<middle-holder {
       padding: 16px 16px 0 16px;
     }
-    ^middle-holder {
+    <<middle-holder {
       padding: 0;
       width: 100%;
       background-color: $backgroundTertiary;
       overflow: auto;
       flex: 3 1 50%;
     }
-    ^:not(^presentation_only, ^limit_edit, ^presentation) ^m {
+    <<:not(<<presentation_only, <<limit_edit, <<presentation) <<m {
       border: 2px dashed $borderLight;
     }
-    ^m {
+    <<m {
       overflow-x: auto;
       background-color: $backgroundDefault;
     }
-    ^r {
+    <<r {
       overflow-y: auto;
       width: 40%;
       background-color: $backgroundDefault;
       flex: 0 0 auto;
     }
-    ^r .foam-u2-ActionView { min-width: 40px; }
-    ^:not(^presentation_only, ^limit_edit, ^presentation) ^resize-handle {
+    <<r .foam-u2-ActionView { min-width: 40px; }
+    <<:not(<<presentation_only, <<limit_edit, <<presentation) <<resize-handle {
       flex: 0 0 4px;
       cursor: ew-resize;
       background: $backgroundSecondary;
       height: 100%;
       z-index: 10;
     }
-    ^resize-handle:hover, ^resize-handle:active {
+    <<resize-handle:hover, <<resize-handle:active {
       background: $backgroundBrandSecondary;
     }
 
-    ^r .foam-core-reflow-SinkView, ^r .foam-u2-view-IntView {
+    <<r .foam-core-reflow-SinkView, <<r .foam-u2-view-IntView {
       width: 100%;
     }
 
-    ^ .foam-u2-RangeView-skip {
+    << .foam-u2-RangeView-skip {
       width: 100%;
     }
 
-    ^menuClosed {
+    <<menuClosed {
      width: 60px!important;
      transition: width 0.2s cubic-bezier(0.4,0,0.2,1);
     }
 
-    ^r .foam-u2-PropertyBorder-select {
+    <<r .foam-u2-PropertyBorder-select {
       padding: 5px;
       background-color: $backgroundTertiary;
       border-radius: 4px;
       gap: 10px;
     }
-    ^r .foam-u2-PropertyBorder-view {
+    <<r .foam-u2-PropertyBorder-view {
       width: 100%;
     }
-    ^r .foam-core-reflow-PropertyListView {
+    <<r .foam-core-reflow-PropertyListView {
       justify-content: space-between;
     }
     @media (min-width: /*%DISPLAYWIDTH.XL%*/ 1280px ) {
-      ^:not(^presentation_only, ^limit_edit, ^presentation) ^middle-holder {
+      <<:not(<<presentation_only, <<limit_edit, <<presentation) <<middle-holder {
         padding: 24px 24px 0 24px;
       }
     }
@@ -596,7 +604,7 @@ foam.CLASS({
             show(this.showRight$).
           end().
         end();
-    }
+    },
   ],
 
   listeners: [
@@ -650,7 +658,17 @@ foam.ENUM({
     {
       class: 'Boolean',
       name: 'showsPrompts',
-      documentation: 'Whether to show UI prompts, sidebars, and editing UI'
+      documentation: 'Whether to show UI prompts and editing UI'
+    },
+    {
+      class: 'Boolean',
+      name: 'showTree',
+      documentation: 'Whether to show Block Tree'
+    },
+    {
+      class: 'Boolean',
+      name: 'showDetail',
+      documentation: "Whether to show the current Block's DetailView"
     },
     {
       class: 'Boolean',
@@ -714,6 +732,8 @@ foam.ENUM({
       name: 'CONSOLE',
       label: 'Console',
       showsPrompts: true,
+      showTree: true,
+      showDetail: true,
       showsHeader: true,
       autoscrollEnabled: true,
       autosaveEnabled: true,
@@ -723,13 +743,31 @@ foam.ENUM({
       isLimitedEditMode: false,
       checksAutosave: true,
       showsHelpKey: true,
-      forceNavHide: true,
       getToggleTarget: function() { return foam.core.reflow.FlowMode.PRESENTATION; }
+    },
+    {
+      name: 'CHAT',
+      label: 'CHAT',
+      showsPrompts: true,
+      showTree: false,
+      showDetail: false,
+      showsHeader: true,
+      autoscrollEnabled: true,
+      autosaveEnabled: true,
+      allowsEscapeToggle: true,
+      showsFullscreenButton: true,
+      fullscreenIcon: 'fullScreen',
+      isLimitedEditMode: false,
+      checksAutosave: true,
+      showsHelpKey: true,
+      getToggleTarget: function() { return foam.core.reflow.FlowMode.CONSOLE; }
     },
     {
       name: 'PRESENTATION',
       label: 'Presentation',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: true,
       autoscrollEnabled: false,
       autosaveEnabled: true,
@@ -740,12 +778,14 @@ foam.ENUM({
       checksAutosave: true,
       showsHelpKey: false,
       forceNavHide: true,
-      getToggleTarget: function() { return foam.core.reflow.FlowMode.CONSOLE; }
+      getToggleTarget: function() { return foam.core.reflow.FlowMode.CHAT; }
     },
     {
       name: 'PRESENTATION_ONLY',
       label: 'Presentation Only',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: false,
       autoscrollEnabled: false,
       autosaveEnabled: false,
@@ -761,6 +801,8 @@ foam.ENUM({
       name: 'LIMIT_EDIT',
       label: 'Limited Edit',
       showsPrompts: false,
+      showTree: false,
+      showDetail: false,
       showsHeader: true,
       autoscrollEnabled: false,
       autosaveEnabled: false,
@@ -776,6 +818,8 @@ foam.ENUM({
       name: 'LIMIT_EDIT_CONSOLE',
       label: 'Limited Edit Console',
       showsPrompts: true,
+      showTree: true,
+      showDetail: true,
       showsHeader: true,
       autoscrollEnabled: true,
       autosaveEnabled: true,
@@ -787,12 +831,30 @@ foam.ENUM({
       showsHelpKey: false,
       forceNavHide: true,
       getToggleTarget: function() { return foam.core.reflow.FlowMode.LIMIT_EDIT; }
+    },
+    {
+      // a page built on a flow, such as an agent's chat: the prompt line without the editor
+      name: 'CHAT_ONLY',
+      label: 'Chat Only',
+      showsPrompts: true,
+      showTree: false,
+      showDetail: false,
+      showsHeader: false,
+      autoscrollEnabled: true,
+      autosaveEnabled: false,
+      allowsEscapeToggle: false,
+      showsFullscreenButton: false,
+      fullscreenIcon: 'minimize',
+      isLimitedEditMode: false,
+      checksAutosave: false,
+      showsHelpKey: false,
+      getToggleTarget: function() { return null; }
     }
   ]
 });
 
 
-// Create an Abstract base class for Console because so
+// Create an Abstract base class for Consovle because so
 // we can override the 'route' property in the concrete
 // sub-class. You can't override a mixin property because
 // both properties are technically in the same class.
@@ -818,10 +880,14 @@ foam.CLASS({
     this.add(self.Console.create({route: 'name of flow to load', flowMode: foam.core.reflow.FlowMode.PRESENTATION_ONLY});
   `,
 
+  implements: [ 'foam.core.reflow.TreeCellFormatter' ],
+
   requires: [
-    'foam.core.ai.ConversationalLLMService',
+    'foam.ai.llm.ConversationalLLMService',
+    'foam.ai.llm.NullLLMService',
     'foam.core.reflow.BadBlock',
     'foam.core.reflow.Block',
+    'foam.core.reflow.DependencyScanner',
     'foam.core.reflow.Flow',
     'foam.core.reflow.FlowMode',
     'foam.core.reflow.Flowable',
@@ -835,7 +901,7 @@ foam.CLASS({
     'foam.core.reflow.ToolbarControl',
     'foam.core.reflow.ai.mcp.ReflowWebMCP',
     'foam.dao.ArrayDAO',
-    'foam.flow.Document',
+    'foam.log.LogLevel',
     'foam.u2.Link',
     'foam.u2.dialog.ConfirmationModal'
   ],
@@ -843,13 +909,14 @@ foam.CLASS({
   imports: [
     'commandDAO',
     'flowDAO',
+    'isMenuOpen',
+    'llmService? as parentLLMService',
+    'notify',
     'params',
     'setTimeout',
-    'toolbarControlDAO',
-    'window',
     'showNav',
-    'isMenuOpen',
-    'llmService as parentLLMService'
+    'toolbarControlDAO',
+    'window'
   ],
 
   constants: [
@@ -870,6 +937,7 @@ foam.CLASS({
     'findFlowChildByName',
     'flowChildren',
     'history_',
+    'includeFlow',
     'llmService',
     'localScope',
     'log',
@@ -878,6 +946,8 @@ foam.CLASS({
     'moveFlowChildAfter',
     'out',
     'perfCapture_',
+    'promptMode',
+    'refreshFlowScope',
     'save',
     'scope',
     'scrollToBottom',
@@ -885,11 +955,14 @@ foam.CLASS({
     'selectFromTree',
     'softSelected',
     'showPrompts',
+    'titlePrefix',
+    'titleSuffix',
+    'isChildLocked',
     'value as flow'
   ],
 
   css: `
-    ^ {
+    << {
       display: flex;
       flex-direction: column;
       width: 100%;
@@ -898,7 +971,7 @@ foam.CLASS({
       align-items: center;
       justify-content: center;
     }
-    ^output {
+    <<output {
       flex: 1;
       overflow: auto;
       text-align: left;
@@ -906,7 +979,7 @@ foam.CLASS({
       position: relative;
       overflow-anchor: none;
     }
-    ^loading-indicator {
+    <<loading-indicator {
       position: absolute;
       top: 200px;
       left: 50%;
@@ -919,28 +992,28 @@ foam.CLASS({
       background: $backgroundDefault;
       border-radius: 8px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-      z-index: 1000;
+      z-index: $z-modal;
       width: 400px;
       max-width: 90%;
       justify-content: center;
     }
-    ^loading-header {
+    <<loading-header {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    ^loading-indicator .foam-u2-ProgressView {
+    <<loading-indicator .foam-u2-ProgressView {
       width: 100%;
     }
-    ^loading-text {
+    <<loading-text {
       color: $textDefault;
       font-size: 16px;
       font-weight: $font-medium;
       text-align: center;
     }
-    ^loading-progress {
+    <<loading-progress {
       color: $textSecondary;
       font-size: 14px;
       text-align: center;
@@ -948,13 +1021,25 @@ foam.CLASS({
     .foam-core-reflow-FlowableTree-element-row.locked .foam-u2-ActionView-close {
       color: $orange500 !important;
     }
+    <<element-row-icon , <<element-row-icon svg {
+      color: $textBrand;
+      fill: currentColor;
+      width: 24px;
+      height: 24px;
+    }
   `,
 
   properties: [
     {
       name: 'llmService',
       factory: function() {
-        return this.ConversationalLLMService.create({delegate: this.parentLLMService});
+        // TODO: It would be better if there was also a transient ConversationalLLMService on the server
+        // that could be used when combined with a UUID so that the whole conversation isn't sent with each
+        // request. If the session id isn't found then an exeception would be thrown and then the whole
+        // conversation would be sent on the next request.
+        return this.parentLLMService ?
+          this.ConversationalLLMService.create({delegate: this.parentLLMService}) :
+          this.NullLLMService.create() ;
       }
     },
     {
@@ -1017,7 +1102,6 @@ foam.CLASS({
       name: 'out'
     },
     {
-      // class: 'Boolean',
       name: 'showPrompts',
       value: true,
       expression: function(flowMode) {
@@ -1025,6 +1109,20 @@ foam.CLASS({
       },
       preSet: function(_, n) { return n === 'false' ? '' : n; },
 //      memorable: true // use flowMode
+    },
+    {
+      name: 'showTree',
+      value: true,
+      expression: function(flowMode) {
+        return flowMode.showTree;
+      }
+    },
+    {
+      name: 'showDetail',
+      value: true,
+      expression: function(flowMode) {
+        return flowMode.showDetail;
+      }
     },
     {
       class: 'StringArray',
@@ -1036,6 +1134,13 @@ foam.CLASS({
         }
         return [];
       }
+    },
+    {
+      class: 'String',
+      name: 'promptMode',
+      documentation: `A ToolbarControl toolbar a command pins for this flow. Set, the
+        prompt line shows that toolbar without the mode picker, and the user's own choice
+        is kept for other flows. Cleared with the flow.`
     },
     {
       class: 'Int',
@@ -1112,6 +1217,23 @@ foam.CLASS({
     },
     'softSelected',
     {
+      name: 'titlePrefix',
+      documentation: `
+        An empty view in the header, just left of the flow's name, for the
+        flow's own content to fill: a document can show where it sits there,
+        as in "Guides · 2 of 3 ›". The Console adds nothing to it. The header
+        sets it each time it is drawn, after switching to presentation mode
+        for example, so a view that fills it follows this property.
+      `
+    },
+    {
+      name: 'titleSuffix',
+      documentation: `
+        An empty view in the header, just after the flow's version, for the
+        flow's own content to fill. Set like titlePrefix.
+      `
+    },
+    {
       name: 'value',
       // The Console's Flow Value, which is the Flow object it is saved as
       factory: function() { return this.Flow.create(); }
@@ -1129,7 +1251,24 @@ foam.CLASS({
         return value$label || 'Flow';
       }
     },
-    'flowErrors_'
+    'flowErrors_',
+    {
+      class: 'Boolean',
+      name: 'renaming_',
+      transient: true,
+      hidden: true,
+      documentation: 'Set while this Console is putting a name back, so the write does not re-enter onBlockRenamed.'
+    },
+    {
+      class: 'Boolean',
+      name: 'isChildLocked',
+      hidden: true,
+      transient: true,
+      documentation: 'Mirrors value.childLock so it can be exported on its own.',
+      expression: function(value$childLock) {
+        return !! value$childLock;
+      }
+    }
   ],
 
   methods: [
@@ -1172,12 +1311,18 @@ foam.CLASS({
       }
     },
 
-    async function includeFlow(name) {
+    async function includeFlow(name, parent) {
       if ( ! name ) return;
       var flow = await this.flowDAO.find(name);
 
       if ( flow ) {
-        await this.includeScript(flow.script);
+        // Including under a parent block, such as an 'include' command, runs
+        // eval_ for each child, which moves currentBlock to the last child.
+        // When the parent itself is being loaded, includeScript then applies
+        // the parent's saved args and onLoad to currentBlock, so put it back.
+        var currentBlock = this.currentBlock;
+        await this.includeScript(flow.script, parent);
+        if ( parent ) this.currentBlock = currentBlock;
       }
     },
 
@@ -1233,25 +1378,32 @@ foam.CLASS({
       await worker.save();
     },
 
-    async function includeScript(script, parent, skipParse, perfParent) {
+    async function includeScript(script, parent, skipParse, perfParent, progress) {
       var ctx = parent?.__subContext__ || this.__subContext__;
       if ( ! script ) return;
       var cs = skipParse ?
         script :
         foam.json.parseString(script, ctx);
 
-      // Count total blocks for progress tracking (only at top level)
-      if ( ! parent ) {
-        this.totalBlocks_ = this.countBlocks(cs);
-        this.loadingProgress_ = 0;
+      // The loading indicator shows the Console's counters, sized when a load
+      // starts. An 'include' block adds its flow's blocks under itself while
+      // that load is running; if they counted there, a flow of 10 blocks with
+      // one 'include' of 5 blocks would show "Loading block 15 of 10". So a
+      // call with a parent but no tracker, such as includeFlow(name, parent),
+      // counts into its own tracker and the include counts as one block.
+      // Recursion into flowChildren passes its tracker down.
+      if ( ! progress ) {
+        progress = parent ? {} : this;
+        progress.totalBlocks_     = this.countBlocks(cs);
+        progress.loadingProgress_ = 0;
       }
 
       for ( var i = 0 ; i < cs.length ; i++ ) {
         var c = cs[i];
 
         // Update progress counter for all blocks (including nested)
-        this.loadingProgress_++;
-        this.loadingPercentage_ = Math.round((this.loadingProgress_ / this.totalBlocks_) * 100);
+        progress.loadingProgress_++;
+        progress.loadingPercentage_ = Math.round((progress.loadingProgress_ / progress.totalBlocks_) * 100);
 
         // Per-block attribution for the reflow Perf block: when a capture pointed
         // perfCapture_ at its buffer, record this block's cost. A nested call writes
@@ -1307,7 +1459,7 @@ foam.CLASS({
         }
 
         if ( c.flowChildren ) {
-          await this.includeScript(c.flowChildren, this.currentBlock, true, perfRow_);
+          await this.includeScript(c.flowChildren, this.currentBlock, true, perfRow_, progress);
         }
 
         // Measure AFTER onLoad + children: that is where a block's real work runs
@@ -1342,6 +1494,9 @@ foam.CLASS({
 
       // Select the top-level FLOW object after clearing
       this.selected = this.value;
+
+      // a replay of the flow's commands pins it again
+      this.clearProperty('promptMode');
     },
 
     function historyKey() {
@@ -1355,7 +1510,6 @@ foam.CLASS({
       foam.u2.table.TableView.SELECTED_COLUMN_NAMES.memorable = false;
 
 
-      this.isMenuOpen = false;
       this.onDetach(() => {
         this.showNav = true;
         this.isMenuOpen = oldIsMenuOpen;
@@ -1410,8 +1564,8 @@ foam.CLASS({
         return layout.myClass(m.toString().toLowerCase());
       }));
 
-      layout.showLeft$   = this.showPrompts$;
-      layout.showRight$  = this.showPrompts$;
+      layout.showLeft$   = this.showTree$;
+      layout.showRight$  = this.showDetail$;
       layout.showHeader$ = this.flowMode$.map(m => m.showsHeader);
       layout.middle.call(this.renderSelf, [this]);
 
@@ -1570,6 +1724,7 @@ foam.CLASS({
 
 //      this.out.tag('br').start().show(self.showPrompts$).start('b').add('> ').end().add(cmd);
       var block = this.currentBlock = blockType.create({cmd: cmd, flowParent: flowParent}, flowParent);
+      flowParent.addFlowChild(block);
 
       var innerScope = {
         // shell: this,
@@ -1578,7 +1733,8 @@ foam.CLASS({
         addValue: block.addValue.bind(block),
         log: block.log.bind(block),
         out: block.out, start: block.out.start.bind(block.out),
-        tag: block.out.tag.bind(block.out)
+        tag: block.out.tag.bind(block.out),
+        find: this.findFlowChildByName.bind(this)
       };
 
       // Every command that awaits reports itself busy, without knowing an
@@ -1603,7 +1759,7 @@ foam.CLASS({
           } catch (x) {
             var i = cmd.indexOf(' ');
             if ( i != -1 ) {
-              arg = cmd.substring(i+1);
+              arg = cmd.substring(i+1).replaceAll('\\n','\n');
               cmd = cmd.substring(0,i);
               r = scope[cmd];
             } else {
@@ -1634,6 +1790,7 @@ foam.CLASS({
               // An async command that rejects gets the error block a synchronous
               // one gets. Without this the rejection leaves eval_ before the
               // block joins the flow, so the failure has nowhere to show.
+              block.flowName = this.createFlowChildName('error');
               var msg = x?.message || String(x);
               block.value = this.BadBlock.create({block: block, error: msg});
               block.error = msg;
@@ -1644,8 +1801,6 @@ foam.CLASS({
       } finally {
         block.isLoading_ = false;
       }
-
-      flowParent.addFlowChild(block);
 
       if ( ! opt_ignoreSelect ) this.selected = block;
 
@@ -1813,39 +1968,32 @@ foam.CLASS({
       }
     },
 
-    function updateDependencies() {
-      let fc = this.flowChildren;
+    function updateDependencies(blocks) {
+      /** blocks: the parsed script JSON. The scanner's edges run from a referenced
+          block to the block referencing it, so a block's `dependencies` holds its
+          dependents -- Flowable.treeRowRenderer reads them as "Dependents:".
 
-      function hasReactionDependency(c1, c2) {
-        if ( c2.value ) {
-          for ( let r in c2.value.reactions_ ) {
-            let str = Function.prototype.toString.call(c2.value.reactions_[r]);
-            if ( str.indexOf(c1.flowName) != -1 )
-              return true;
-          }
-        }
-        return false;
-      }
+          flowChildren is flattened in the same document order the scanner walks
+          the JSON, so the two sides line up by flowName. */
+      var graph = this.DependencyScanner.create({ ignore: Object.keys(this.localScope) }).scan(blocks);
 
-      for ( let i = 0 ; i < fc.length ; i++ ) {
-        let c  = fc[i];
-        let ds = [];
+      var idToName = {};
+      graph.nodes.forEach(n => { idToName[n.id] = n.name; });
 
-        for ( let j = i+1 ; j < fc.length ; j++ ) {
-          let c2 = fc[j];
+      var dependents = {};
+      graph.edges.forEach(e => {
+        var source = idToName[e.source];
+        ( dependents[source] || ( dependents[source] = [] ) ).push(idToName[e.target]);
+      });
 
-          if ( c2.cmd.indexOf(c.flowName) != -1 || hasReactionDependency(c, c2) ) {
-            ds.push(c2.flowName);
-          }
-        }
+      var flat    = [];
+      var flatten = fs => fs.forEach(f => { flat.push(f); flatten(f.flowChildren); });
+      flatten(this.flowChildren);
 
-        c.dependencies = ds;
-      }
+      flat.forEach(f => { f.dependencies = [...new Set(dependents[f.flowName] || [])]; });
     },
 
     function generateScriptString() {
-      this.updateDependencies();
-
       var json = foam.json.Outputter.create({
         pretty: true,
         strict: true,
@@ -1855,7 +2003,15 @@ foam.CLASS({
         propertyPredicate: function(_, p) { return p.name === 'reactions_' || ( ! p.externalTransient && ! p.networkTransient ); }
       });
 
-      return json.stringify(this.flowChildren);
+      var script = json.stringify(this.flowChildren);
+
+      try {
+        this.updateDependencies(JSON.parse(script));
+      } catch (e) {
+        console.warn('Dependency scan skipped, script is not strict JSON', e);
+      }
+
+      return script;
     },
 
     function generateScript() {
@@ -1871,6 +2027,102 @@ foam.CLASS({
       } finally {
         this.feedback_ = prev;
       }
+    },
+
+    function deleteFlowChild(block) {
+      /** A block's `dependencies` names the blocks that read it. Walk them
+          breadth-first to the whole group that breaks with it, and offer to
+          remove the group in one step. Each block goes out through its parent;
+          the merged onFlowChildrenChange then writes the script once, so undo
+          brings the whole group back together. */
+      var doomed = [ block ];
+      var via    = {};
+      for ( var i = 0 ; i < doomed.length ; i++ ) {
+        doomed[i].dependencies.forEach(name => {
+          var d = this.findFlowChildByName(name);
+          if ( d && doomed.indexOf(d) == -1 ) { via[name] = doomed[i].flowName; doomed.push(d); }
+        });
+      }
+
+      var remove = () => doomed.forEach(b => {
+        b.deleted_ = true;
+        b.flowParent.removeFlowChild(b);
+      });
+
+      if ( doomed.length == 1 ) { remove(); return; }
+
+      var others = doomed.slice(1);
+      var modal  = this.ConfirmationModal.create({
+        title: 'Deleting "' + block.flowName + '"',
+        modalStyle: 'DESTRUCTIVE',
+        maxWidth: '35vw',
+        closeable: false,
+        primaryAction: foam.lang.Action.create({
+          name: 'deleteAll',
+          label: 'Delete all ' + doomed.length,
+          code: remove
+        })
+      });
+
+      modal.add(others.length + ( others.length == 1 ? ' other block depends' : ' other blocks depend' ) +
+        ' on it: ' +
+        others.map(b => b.flowName + ( via[b.flowName] === block.flowName ? '' : ' (via ' + via[b.flowName] + ')' )).join(', ') +
+        '. Remove ' + ( others.length == 1 ? 'it' : 'them' ) + ' too?');
+      this.add(modal);
+    },
+
+    function renameBack_(block, name) {
+      /** Put a name back without the write re-entering onBlockRenamed. */
+      this.renaming_ = true;
+      try { block.flowName = name; } finally { this.renaming_ = false; }
+    },
+
+    function onBlockRenamed(block, oldName, newName) {
+      /** A rename changes the block's own name and nothing else -- every reference to
+          it elsewhere still spells the old one, so the flow breaks on the next load.
+          Name the blocks that reference it, and offer to rewrite them with it. */
+      if ( this.isLoading_ || this.renaming_ || ! oldName || ! newName || oldName === newName ) return;
+
+      var live = this.flattenFlow();
+
+      // Two blocks of one name collapse in the flow scope, which binds the last of
+      // them and leaves the other unreachable. Bounce the rename instead of landing it.
+      if ( live.filter(f => f.flowName === newName).length > 1 ) {
+        this.notify('"' + newName + '" is already used by another block.', '', this.LogLevel.ERROR, true);
+        this.renameBack_(block, oldName);
+        return;
+      }
+
+      // `dependencies` was last refreshed while the block still carried its old
+      // name, so it still lists the blocks that spell it.
+      var dependents = block.dependencies;
+      if ( ! dependents.length ) return;
+
+      // Put the old name back while the question is open: a confirmed rename then
+      // lands as one script write, name and references together, so undo takes it
+      // back in one step, and Cancel has nothing left to undo.
+      this.renameBack_(block, oldName);
+
+      var self  = this;
+      var modal = this.ConfirmationModal.create({
+        title: 'Renaming "' + oldName + '" to "' + newName + '"',
+        modalStyle: 'WARN',
+        maxWidth: '35vw',
+        closeable: false,
+        primaryAction: foam.lang.Action.create({
+          name: 'renameAndUpdate',
+          label: 'Rename and Update References',
+          code: function() {
+            var blocks = JSON.parse(self.generateScriptString());
+            self.DependencyScanner.create({ ignore: Object.keys(self.localScope) }).rewrite(blocks, { [oldName]: newName });
+            self.value.script = JSON.stringify(blocks);
+          }
+        })
+      });
+
+      modal.add(dependents.length + ( dependents.length == 1 ? ' other block refers' : ' other blocks refer' ) +
+        ' to this name: ' + dependents.join(', ') + '. Update ' + ( dependents.length == 1 ? 'it' : 'them' ) + ' too?');
+      this.add(modal);
     },
 
     async function checkForAutosavedScript(scriptName) {
@@ -1943,6 +2195,22 @@ foam.CLASS({
         modal.add('There are unsaved changes. Do you want to load them?');
         self.add(modal);
       });
+    },
+
+    function treeCellFormatter(e) {
+      // Add icon for the flow "block"
+      e.add(this.slot(function() {
+        return this.E().start(foam.u2.tag.Image, {
+          glyph: 'flow',
+          embedSVG: true
+        }).addClass(this.myClass('element-row-icon')).end();
+      }));
+    },
+
+    function isChildLocked_() {
+      if ( ! this.value.childLock ) return false;
+      this.notify('This Flow is locked: blocks cannot be added, moved or deleted.', '', this.LogLevel.WARN, true);
+      return true;
     }
   ],
 
@@ -1976,10 +2244,13 @@ foam.CLASS({
         // keyboard shortcut won't work. Set focus to something so if you user presses escape again
         // they can toggle back.
         setTimeout(() => {
-          var focusable = this.el_().querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+          var focusable      = this.el_().querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
           var firstFocusable = focusable[1];
           firstFocusable.focus();
-        }, 16);
+
+          // The above is a backup plan in case the primary input isn't available, but prefer the main input if available:
+          try { this.input_.focus(); } catch (x) {}
+        }, 100);
       },
       keyboardShortcuts: [ 'escape' ]
     },
@@ -2014,6 +2285,9 @@ foam.CLASS({
     {
       name: 'clear',
       code: function() {
+        // Don't clear if the flow is locked
+        if ( this.isChildLocked_() ) return;
+
         this.clearFlow();
         this.focusInput();
         this.flowName = '';

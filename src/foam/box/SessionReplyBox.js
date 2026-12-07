@@ -21,7 +21,8 @@ foam.CLASS({
     'loginSuccess?',
     'requestLogin?',
     'sessionTimer?',
-    'subject?'
+    'subject?',
+    'window'
   ],
 
   messages: [
@@ -67,7 +68,25 @@ foam.CLASS({
 
           if ( this.loginSuccess && ( ! promptlogin || authResult ) ) {
             try {
+              this.logAnalyticEvent?.({
+                name: 'SESSION_EXPIRED_RELOAD_BEFORE',
+                userId: this.subject?.realUser.id,
+                extra: foam.json.stringify({
+                  'promptlogin': promptlogin,
+                  'authResult': authResult,
+                  'url': globalThis.window.location.href
+                })
+              });
               this.ctrl.reload();
+              this.logAnalyticEvent?.({
+                name: 'SESSION_EXPIRED_RELOAD_AFTER',
+                userId: this.subject?.realUser.id,
+                extra: foam.json.stringify({
+                  'promptlogin': promptlogin,
+                  'authResult': authResult,
+                  'url': globalThis.window.location.href
+                })
+              });
             } catch ( e ) {
               console.error(e, 'WINDOW_RELOAD');
               // Failed ApplicationController reload, so
@@ -83,10 +102,10 @@ foam.CLASS({
                 extra: foam.json.stringify({
                   'ctrl_checked': !! this.ctrl,
                   'ctrl_reload_checked': !! this.ctrl?.reload,
-                  'url': globalThis.window.location.href
+                  'url': this.window.location.href
                 })
               });
-              globalThis.window.location.reload();
+              this.window.location.reload();
             }
           } else {
             this.requestLogin().then(function() {

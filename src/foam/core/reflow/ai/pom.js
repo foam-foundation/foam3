@@ -16,6 +16,15 @@ foam.POM({
     { name: 'AskCommand', flags: 'js|java' },
 
     // Block for proposing the execution of another command
-    { name: 'Propose', flags: 'js' }
+    { name: 'Propose', flags: 'js' },
+
+    // One execute_command tool that gives an AI agent the Reflow prompt
+    { name: 'CommandTool', flags: 'js' },
+
+    // One request in which the model may run scripts through CommandTool before it answers
+    { name: 'CommandChat', flags: 'js' },
+
+    // Read-only chat bubble for a prompt or reply, aligned left or right
+    { name: 'ChatBubbleView', flags: 'js' }
   ]
 });

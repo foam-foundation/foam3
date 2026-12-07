@@ -204,29 +204,34 @@ foam.CLASS({
 
     /** Polls updates from the source. */
     async function poll() {
-      // No need to update if the tab is hidden
-      if ( this.document.hidden ) return;
+      var self   = this;
+      var polled = false;
 
-      if ( ! this.loginSuccess ) return;
+      // Each poll schedules the next, so a skipped or failed poll still reschedules.
+      try {
+        // No need to update if the tab is hidden
+        if ( this.document.hidden ) return;
 
-      var self = this;
+        if ( ! this.loginSuccess ) return;
 
-      await self.delegate
-        .orderBy(this.DESC(self.pollingProperty))
-        .limit(1)
-        .select().then(function(data) {
-          // if there was nothing in the cache to delegate dao to
-          // begin with, should also poll from src to get newly added objs
-          var dao = data.array.length === 1 ?
-              self.src.where(self.GT(self.pollingProperty, self.pollingProperty.f(data.array[0]))) :
-              self.src ;
+        await self.delegate
+          .orderBy(this.DESC(self.pollingProperty))
+          .limit(1)
+          .select().then(function(data) {
+            // if there was nothing in the cache to delegate dao to
+            // begin with, should also poll from src to get newly added objs
+            var dao = data.array.length === 1 ?
+                self.src.where(self.GT(self.pollingProperty, self.pollingProperty.f(data.array[0]))) :
+                self.src ;
 
-          return dao.select(self.ProxySink.create({delegate: {put: self.onSrcPut}}));
-        });
-
-      if ( self.pollingInterval > 0 ) {
-        self.setTimeout(self.poll, self.nextPollingInterval);
-        self.nextPollingInterval = 2 * self.nextPollingInterval;
+            return dao.select(self.ProxySink.create({delegate: {put: self.onSrcPut}}));
+          });
+        polled = true;
+      } finally {
+        if ( self.pollingInterval > 0 ) {
+          self.setTimeout(self.poll, self.nextPollingInterval);
+          if ( polled ) self.nextPollingInterval = 2 * self.nextPollingInterval;
+        }
       }
     }
   ]

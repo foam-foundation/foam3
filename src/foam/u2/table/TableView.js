@@ -43,6 +43,17 @@
       scroll-padding-top: 48px;
     }
 
+    /* Styling the scrollbar opts out of macOS overlay scrollbars, which stay hidden until you scroll. */
+    <<table-wrapper::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+
+    <<table-wrapper::-webkit-scrollbar-thumb {
+      background: $borderDefault;
+      border-radius: 4px;
+    }
+
     <<table-wrapper .foam-u2-view-LazyScrollManager-table-page {
       contain-intrinsic-width: auto var(--table-width, 100%);
       min-width: var(--table-width, 100%);

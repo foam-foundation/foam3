@@ -30,9 +30,10 @@ foam.ENUM({
     {
       name: 'DIRECT',
       label: 'Direct',
-      documentation: `Unicast a copy of the heartbeat to each peer host:port
-        from getPeers(). For environments such as AWS that do not support
-        multicast (old useMulticast = false, which was never implemented).`
+      documentation: `Disable the UDP heartbeat; HealthHeartbeatMonitor polls
+        each peer host:port from getPeers() over HTTPS instead. For environments
+        such as AWS that do not support multicast (old useMulticast = false,
+        which was never implemented).`
     }
   ]
 });

@@ -38,7 +38,6 @@ foam.CLASS({
     'java.net.MulticastSocket',
     'java.net.NetworkInterface',
     'java.util.ArrayList',
-    'java.util.List',
     'java.util.Timer'
   ],
 
@@ -74,8 +73,9 @@ foam.CLASS({
         (default) multicasts to the group on the OS default interface.
         LOOPBACK multicasts but pins the loopback interface, for several
         instances on one host (local dev) where a VPN would otherwise swallow
-        the multicast. DIRECT unicasts to each peer from getPeers(), for
-        environments such as AWS that do not support multicast.`,
+        the multicast. DIRECT disables the UDP heartbeat entirely;
+        HealthHeartbeatMonitor polls each peer from getPeers() over HTTPS
+        instead, for environments such as AWS that do not support multicast.`,
       name: 'mode',
       class: 'Enum',
       of: 'foam.core.app.HeartbeatMode',
@@ -148,16 +148,21 @@ foam.CLASS({
     },
     {
       documentation: `COREService stop, called by CSpecFactory.shutdown() on a
-        graceful JVM shutdown. Cancel the periodic heartbeat and send one final
-        DOWN heartbeat, so a monitor records this instance as intentionally down
-        instead of waiting for missed heartbeats to time out. Best-effort: never
-        let heartbeat trouble hold up shutdown.`,
+        graceful JVM shutdown. Cancel the periodic heartbeat and, in a multicast
+        mode, send one final DOWN heartbeat so a monitor records this instance as
+        intentionally down instead of waiting for missed heartbeats to time out.
+        DIRECT sends nothing -- peers run no UDP listener -- and the monitor's
+        next poll records the shutdown. Best-effort: never let heartbeat trouble
+        hold up shutdown.`,
       name: 'stop',
       javaCode: `
       Timer timer = (Timer) getTimer();
       if ( timer != null ) {
         timer.cancel();
         clearTimer();
+      }
+      if ( getMode() == HeartbeatMode.DIRECT ) {
+        return;
       }
       if ( "localhost".equals(System.getProperty("hostname", "localhost")) ) {
         return;
@@ -175,31 +180,10 @@ foam.CLASS({
       `
     },
     {
-      documentation: `Re-evaluate the mode after a config change. DIRECT keeps the
-        UDP heartbeat disabled (start() returns early); any other mode (re)starts
-        the sender timer and listener. Caveat: the listener loop blocks on
-        receive with no interrupt, so a listener already running from a prior
-        non-DIRECT start is not torn down here -- a redundant submit just fails
-        to bind and exits, and a switch INTO DIRECT stops the sender but leaves
-        the now-idle listener until the next restart. The clean transition is
-        OUT of DIRECT, which starts polling-free UDP heartbeating again.`,
-      name: 'reload',
-      javaCode: `
-      Timer timer = (Timer) getTimer();
-      if ( timer != null ) {
-        timer.cancel();
-        clearTimer();
-      }
-      try {
-        start();
-      } catch ( Exception e ) {
-        Loggers.logger(getX(), this).warning("reload", e.getMessage());
-      }
-      `
-    },
-    {
       name: 'execute',
       javaCode: `
+      // The UDP listener runs only for the multicast modes; start() never
+      // submits it under DIRECT (which polls /service/health instead).
       Logger logger = Loggers.logger(x, this);
       logger.info("listener", "start", getMode().getName(), getMulticastAddress(), getPort());
       byte[] buf = new byte[512];
@@ -209,23 +193,18 @@ foam.CLASS({
       FObject self = (FObject) x.get("Health");
 
       try {
-        if ( getMode() == HeartbeatMode.DIRECT ) {
-          // Unicast: no group to join, just bind the port and receive.
-          socket = new DatagramSocket(getPort());
+        mcastSocket = new MulticastSocket(getPort());
+        InetAddress group = InetAddress.getByName(getMulticastAddress());
+        if ( getMode() == HeartbeatMode.LOOPBACK ) {
+          groupAddr = new InetSocketAddress(group, getPort());
+          mcastSocket.joinGroup(groupAddr, getLoopbackInterface());
         } else {
-          mcastSocket = new MulticastSocket(getPort());
-          InetAddress group = InetAddress.getByName(getMulticastAddress());
-          if ( getMode() == HeartbeatMode.LOOPBACK ) {
-            groupAddr = new InetSocketAddress(group, getPort());
-            mcastSocket.joinGroup(groupAddr, getLoopbackInterface());
-          } else {
-            // BROADCAST: default interface, deprecated join preserves the
-            // original interface-selection behaviour exactly.
-            mcastSocket.joinGroup(group);
-            groupAddr = new InetSocketAddress(group, getPort());
-          }
-          socket = mcastSocket;
+          // BROADCAST: default interface, deprecated join preserves the
+          // original interface-selection behaviour exactly.
+          mcastSocket.joinGroup(group);
+          groupAddr = new InetSocketAddress(group, getPort());
         }
+        socket = mcastSocket;
         while (true) {
           DatagramPacket packet = new DatagramPacket(buf, buf.length);
           socket.receive(packet);
@@ -315,28 +294,20 @@ foam.CLASS({
       javaType: 'java.net.DatagramPacket[]',
       javaThrows: [ 'java.io.IOException' ],
       javaCode: `
-        byte[] buf = data.getBytes();
-        if ( getMode() == HeartbeatMode.DIRECT ) {
-          // One unicast packet per peer. getPeers is empty in foam3 core;
-          // foam-saf refines it to return the enabled SAF peers.
-          List peers = getPeers(x);
-          DatagramPacket[] packets = new DatagramPacket[peers.size()];
-          for ( int i = 0 ; i < peers.size() ; i++ ) {
-            packets[i] = new DatagramPacket(buf, buf.length, (InetSocketAddress) peers.get(i));
-          }
-          return packets;
-        }
+        // Only the multicast modes send UDP (DIRECT never calls sendHealth).
         // BROADCAST and LOOPBACK both address the multicast group; LOOPBACK
         // pins the egress interface on the socket (see createSendSocket), it
         // does not change the destination address.
+        byte[] buf = data.getBytes();
         return new DatagramPacket[] { new DatagramPacket(buf, buf.length, InetAddress.getByName(getMulticastAddress()), getPort()) };
       `
     },
     {
-      documentation: `DIRECT-mode unicast targets, one InetSocketAddress per
-        peer. Empty in foam3 core so DIRECT sends nowhere on its own; a
-        deployment that uses DIRECT refines this (foam-saf does, from its
-        enabled SAFConfigs) to supply the peers.`,
+      documentation: `DIRECT-mode peers, one InetSocketAddress (host:heartbeatPort)
+        each; HealthHeartbeatMonitor polls their /service/health over HTTPS.
+        Empty in foam3 core so DIRECT has no peers on its own; a deployment that
+        uses DIRECT refines this (foam-saf does, from its enabled SAFConfigs) to
+        supply them.`,
       name: 'getPeers',
       args: 'X x',
       javaType: 'java.util.List',

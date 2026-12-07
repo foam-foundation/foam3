@@ -35,6 +35,7 @@ foam.CLASS({
     'foam.lib.json.JSONParser',
     'foam.net.Port',
     'java.io.BufferedReader',
+    'java.io.InputStream',
     'java.io.InputStreamReader',
     'java.nio.charset.StandardCharsets',
     'java.net.InetSocketAddress',
@@ -197,9 +198,11 @@ foam.CLASS({
         the enabled SAF peers as host:heartbeatPort; poll each peer's HTTPS
         /service/health instead of waiting for a UDP heartbeat (which DIRECT
         cannot deliver in a many-to-one topology: the monitor has no peers to
-        unicast to, and a sender never hears itself). A 200 returns the peer's
-        own Health (?format=json), stored with a fresh heartbeatTime so the SAF
-        forward gate (SAFManager) sees the destination UP. Also refresh this
+        unicast to, and a sender never hears itself). The peer's own Health comes
+        back in the body (?format=json) on 200 and on the 503 that non-UP
+        statuses use; it is stored with the status the peer reported and a fresh
+        heartbeatTime, so the SAF forward gate (SAFManager) forwards only to a
+        destination that is actually UP. Also refresh this
         instance's own Health row, which DIRECT's lack of self-loopback would
         otherwise leave missing ("Health not found, creating default"). The poll
         reuses the SAF self-signed cert via sslContextFactory; it trusts that
@@ -241,26 +244,31 @@ foam.CLASS({
 
           int code = conn.getResponseCode();
           long recvTime = System.currentTimeMillis();
-          if ( code == 200 ) {
-            StringBuilder sb = new StringBuilder();
-            try ( BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)) ) {
+          // HealthWebAgent returns 200 only for UP; MAINT/DRAIN/DOWN/FAIL come
+          // back as 503 but still carry the peer's real Health in the body. Read
+          // the body either way (error stream for non-2xx) and store the status
+          // the peer actually reported, rather than collapsing every non-200 to
+          // our unhealthyStatus and recording a starting-up peer as FAIL.
+          InputStream in = ( code >= 200 && code < 400 )
+            ? conn.getInputStream() : conn.getErrorStream();
+          StringBuilder sb = new StringBuilder();
+          if ( in != null ) {
+            try ( BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)) ) {
               for ( String line ; ( line = r.readLine() ) != null ; ) sb.append(line).append('\\n');
             }
-            Health health = (Health) x.create(JSONParser.class).parseString(sb.toString(), Health.class);
-            if ( health == null ) {
-              logger.warning("poll", "parse failed", host);
-              markPeerDown(x, host);
-              continue;
-            }
-            health.setAddress(host);
-            health.setHeartbeatTime(recvTime);
-            health.setHeartbeatSchedule(getTimerInterval());
-            health.setPropogationTime(recvTime - sendTime);
-            healthDAO.put_(x, health);
-          } else {
-            logger.warning("poll", host, "status", code);
-            markPeerDown(x, host);
           }
+          Health health = sb.length() == 0 ? null
+            : (Health) x.create(JSONParser.class).parseString(sb.toString(), Health.class);
+          if ( health == null ) {
+            logger.warning("poll", host, "status", code, "no health body");
+            markPeerDown(x, host);
+            continue;
+          }
+          health.setAddress(host);
+          health.setHeartbeatTime(recvTime);
+          health.setHeartbeatSchedule(getTimerInterval());
+          health.setPropogationTime(recvTime - sendTime);
+          healthDAO.put_(x, health);
         } catch ( Throwable t ) {
           logger.warning("poll", host, "failed", t.getMessage());
           markPeerDown(x, host);
@@ -274,7 +282,10 @@ foam.CLASS({
         peer has never answered there is no row, and none is synthesised -- the
         SAF forward gate already treats a missing destination health as not-UP,
         so nothing forwards, which is the right outcome for a monitor never
-        seen.`,
+        seen. No "Heartbeat missed" alarm is raised here: unlike the BROADCAST
+        miss check (which waits missed x schedule before alarming), a single
+        failed poll is too transient to alarm on without consecutive-failure
+        debouncing, and the FAIL status already stops SAF forwarding.`,
       name: 'markPeerDown',
       args: 'X x, String address',
       javaCode: `

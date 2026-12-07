@@ -108,6 +108,7 @@ foam.CLASS({
       `
     },
     {
+      // Reserved for future use: set by ask() but not read yet; read-only behaviour comes from mode.
       class: 'Boolean',
       name: 'oneTime',
       value: false,
@@ -128,6 +129,7 @@ foam.CLASS({
       class: 'Enum',
       of: 'foam.u2.ControllerMode',
       name: 'mode',
+      transient: true,
       factory: function() { return foam.u2.ControllerMode.EDIT; }
     }
   ],

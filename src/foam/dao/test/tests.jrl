@@ -51,4 +51,5 @@ p({"class":"foam.dao.test.JournalGenerationsTest","id":"JournalGenerationsTest",
 p({"class":"foam.dao.test.EasyDAOPropertyIndexesTest","id":"EasyDAOPropertyIndexesTest","description":"an index a service script adds after build() is built in the replay bulk load"})
 p({"class":"foam.dao.test.TTLSelectCachingDAOKeyTest","id":"TTLSelectCachingDAOKeyTest","description":"a GroupBy subclass that inherits toString() gets its own cached select, and a repeated select still hits the cache", language: 0})
 p({"class":"foam.dao.test.CachingDAORemoveAllTest","id":"CachingDAORemoveAllTest","description":"awaiting removeAll on TTLSelectCachingDAO and QueryCachingDAO waits for the source, so a put right after it is kept", language: 0})
+p({"class":"foam.dao.test.CachingDAOPollTest","id":"CachingDAOPollTest","description":"a polling CachingDAO keeps polling after a poll skipped while the tab is hidden and after a failed request", language: 0})
 p({"class":"foam.dao.test.IDBDAOBlobTest","id":"IDBDAOBlobTest","description":"a File stored in an IDBDAO comes back as the File, not {}", language: 0})

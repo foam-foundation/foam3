@@ -108,12 +108,27 @@ foam.CLASS({
       `
     },
     {
+      class: 'Boolean',
+      name: 'oneTime',
+      value: false,
+      documentation: `
+        When true, the question can only be answered once. Once set, the input becomes read-only
+        and can't be edited again.
+      `
+    },
+    {
       name: 'readyLatch_',
       transient: true,
       hidden: true,
       factory: function() {
         return foam.lang.Latch.create();
       }
+    },
+    {
+      class: 'Enum',
+      of: 'foam.u2.ControllerMode',
+      name: 'mode',
+      factory: function() { return foam.u2.ControllerMode.EDIT; }
     }
   ],
 
@@ -134,6 +149,8 @@ foam.CLASS({
       // resolves at once instead of waiting for the user.
       if ( this.urlParameter && this.params && this.params[this.urlParameter] != undefined ) return Promise.resolve(this.value);
 
+      this.oneTime = true;
+
       await this.readyLatch_;
 
       return new Promise(resolve => {
@@ -143,6 +160,7 @@ foam.CLASS({
           // ask input("What's your name?") replied '' at once.
           if ( this.value === '' || this.value == null ) return;
           s.detach();
+          this.mode = foam.u2.ControllerMode.VIEW;
           resolve(this.value);
         });
       });
@@ -158,7 +176,7 @@ foam.CLASS({
 
     function addToE(e) {
       var self = this;
-      e.add(this.dynamic(function(type) {
+      e.add(this.dynamic(function(type, mode) {
         var prop    = self.prop = foam.lang[type].create({ name: 'value' });
         let traceId = 'el-' + foam.next$UID();
 
@@ -168,7 +186,7 @@ foam.CLASS({
 
         prop.view = {...(self.view || prop.view), id: traceId, onKey: false, autofocus: true};
 
-        this.startContext({data: self})
+        this.startContext({data: self, controllerMode: mode})
           .start(prop.__, { config: { label$: self.label$ } })
             .call(function() {
               // Now in the context of the property border

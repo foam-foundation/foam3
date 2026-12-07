@@ -80,7 +80,7 @@ foam.CLASS({
       class: 'String',
       name: 'id',
       createVisibility: 'HIDDEN',
-      updatevisibility: 'RO',
+      updateVisibility: 'RO',
       readVisibility: 'RO',
       documentation: 'GUID'
     },

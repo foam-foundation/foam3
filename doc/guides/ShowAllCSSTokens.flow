@@ -1,0 +1,36 @@
+p({
+  class:"foam.core.reflow.Flow",
+  name:"ShowAllCSSTokens",
+  category:"DOC/GUIDE",
+  description:"Show all available CSS Tokens.",
+  source:"doc/guides/ShowAllCSSTokens.flow",
+  keywords:[
+    "css tokens","cssTokens","ColorToken","theme","CSSTokenOverride","spacing scale","knowledge"
+  ],
+  createdByAgent:42,
+  spid:"foam",
+  version:12,
+  script:[{
+      "flowName":"script1",
+      "cmd":"script",
+      "value":{
+        "class":"foam.core.reflow.Script",
+        "code":
+"""let array = foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken);
+let map = {};
+array.forEach(t => map[t.name] = t.value);
+
+array.forEach(t => {
+try {
+  let value = t.value.startsWith('$') ? map[t.value.substring(1)] : t.value;
+  this.add(t.name, ': ', t.value).start().style({background: value}).add("  TEST ").end().br();
+} catch (x) {}
+});""",
+        "autoRun":true
+      }
+    }],
+  created:1796653068483,
+  createdBy:42,
+  lastModified:1796655949071,
+  lastModifiedBy:42
+})

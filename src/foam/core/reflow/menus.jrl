@@ -56,9 +56,6 @@ p({
           "class":"foam.lang.__Property__",
           "forClass_":"foam.core.reflow.Flow",
           "name":"category"
-        },
-        "rowView":{
-           "class":"foam.core.reflow.FlowDocumentRowView"
         }
       }
     }

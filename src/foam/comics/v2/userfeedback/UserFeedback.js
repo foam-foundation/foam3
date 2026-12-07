@@ -71,4 +71,11 @@ foam.CLASS({
       javaToCSVLabel: ``
     }
   ],
+
+  methods: [
+    function getTranslation(translationService, field) {
+      field = field || 'message';
+      return translationService.getTranslation(foam.locale, this.cls_.id + '.' + field + '.' + this[field], this[field], this.messageTemplateMap);
+    }
+  ]
 });

@@ -71,9 +71,9 @@ foam.CLASS({
 
         if ( ! results.isEmpty() ) {
           VectorEmbedding nearest = (VectorEmbedding) results.get(0);
-          logger.debug("nearest-neighbour", "sourceId", nearest.getSourceId(), "score", nearest.getScore());
+          logger.debug("nearest-neighbour", "sourceId", nearest.getSourceId(), "score", nearest.getSearchScore());
 
-          if ( nearest.getScore() >= SIMILARITY_THRESHOLD ) {
+          if ( nearest.getSearchScore() >= SIMILARITY_THRESHOLD ) {
             if ( datasetDAO != null ) {
               AlpacaSample original = (AlpacaSample) datasetDAO.find(nearest.getSourceId());
               if ( original != null ) {
@@ -83,10 +83,10 @@ foam.CLASS({
                 logger.debug("incremented relevance", "id", original.getId(), "relevance", updated.getRelevance());
               }
             }
-            logger.info("vetoed-duplicate", "id", sample.getId(), "nearestId", nearest.getSourceId(), "score", nearest.getScore());
+            logger.info("vetoed-duplicate", "id", sample.getId(), "nearestId", nearest.getSourceId(), "score", nearest.getSearchScore());
             throw new RuntimeException(
               "Duplicate sample: instruction is too similar to existing sample " + nearest.getSourceId() +
-              " (similarity=" + String.format("%.3f", nearest.getScore()) + ", threshold=" + SIMILARITY_THRESHOLD + ")"
+              " (similarity=" + String.format("%.3f", nearest.getSearchScore()) + ", threshold=" + SIMILARITY_THRESHOLD + ")"
             );
           }
         }

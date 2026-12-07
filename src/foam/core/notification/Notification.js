@@ -57,7 +57,7 @@ foam.CLASS({
       title: 'System Information',
       order: 2,
       permissionRequired: true
-    },
+    }
   ],
 
   axioms: [

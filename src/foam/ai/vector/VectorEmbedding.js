@@ -8,6 +8,10 @@ foam.CLASS({
   package: 'foam.ai.vector',
   name: 'VectorEmbedding',
 
+  implements: [
+    'foam.dao.search.SearchScoreAware'
+  ],
+
   requires: [
     'foam.ai.vector.Quantizers'
   ],
@@ -76,12 +80,6 @@ foam.CLASS({
       name: 'vectorFormat',
       shortName: 'vf',
       hidden: true
-    },
-    {
-      // Populated by VectorStoreDAO.select_ at query time; not stored in the journal.
-      class: 'Float',
-      name: 'score',
-      storageTransient: true
     }
   ],
 

@@ -24,7 +24,6 @@ foam.CLASS({
   messages: [
     { name: 'EMAIL_AVAILABILITY_ERR', message: 'This email is already in use. Please sign in or use a different email' },
     { name: 'EMAIL_INVALID_ERR', message: 'Valid email address required' },
-    { name: 'PASSWORD_ERR', message: 'Password should be at least 10 characters' },
     { name: 'WEAK_PASSWORD_ERR', message: 'Password is weak' },
     { name: 'USERNAME_AVAILABILITY_ERR', message: 'This username is taken. Please try another.' }
   ],
@@ -104,12 +103,8 @@ foam.CLASS({
           passwordIcon: true
         }
       },
+      minLength: foam.core.auth.PasswordPolicy.MIN_PASSWORD_LENGTH,
       validationPredicates: [
-        {
-          args: ['desiredPassword'],
-          query: 'desiredPassword exists && desiredPassword.len>=10',
-          errorMessage: 'PASSWORD_ERR'
-        },
         {
           args: ['passwordAvailable'],
           query: 'passwordAvailable==true',

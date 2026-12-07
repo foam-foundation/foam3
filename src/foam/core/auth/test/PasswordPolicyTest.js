@@ -10,6 +10,8 @@ foam.CLASS({
   extends: 'foam.core.test.Test',
 
   javaImports: [
+    'foam.comics.v2.userfeedback.UserFeedback',
+    'foam.comics.v2.userfeedback.UserFeedbackException',
     'foam.lang.DirectAgency',
     'foam.core.auth.PasswordPolicy',
     'foam.core.auth.User',
@@ -57,6 +59,36 @@ foam.CLASS({
         PasswordPolicy_History_Test(x, 0, "F0amframew0rk", history, "Password history skipped when 0 and long history kept.", true);
         PasswordPolicy_History_Test(x, 9, "F0amframew0rk", history, "Password history checked in order and ninth entry does not fail validation.", true);
         PasswordPolicy_History_Test(x, 10, "F0amframew0rk", history, "Password history catches duplicate last in history", false);
+
+        PasswordPolicy_Feedback_Test(x);
+      `
+    },
+    {
+      name: 'PasswordPolicy_Feedback_Test',
+      args: 'Context x',
+      javaCode: `
+        PasswordPolicy policy = new PasswordPolicy();
+        policy.setEnabled(true);
+        policy.setMinDigits(1);
+        policy.setPriorPasswordsToCheckCount(0);
+
+        try {
+          policy.validate(x, null, "short");
+          test(false, "Short password should fail");
+        } catch ( UserFeedbackException e ) {
+          UserFeedback uf = e.getUserFeedback();
+          test("Password must be at least \${minLength} characters long.".equals(uf.getMessage()), "Length failure carries the untranslated template: " + uf.getMessage());
+          test("12".equals(uf.getMessageTemplateMap().get("minLength")), "Length failure carries minLength 12 for the template");
+          test("Password must be at least 12 characters long.".equals(e.getMessage()), "Length failure getMessage() is the rendered English text: " + e.getMessage());
+        }
+
+        try {
+          policy.validate(x, null, "abcdefghijklmn");
+          test(false, "Password without a digit should fail");
+        } catch ( UserFeedbackException e ) {
+          test("Password must contain at least \${minDigits} digit(s).".equals(e.getUserFeedback().getMessage()), "Digit failure carries the untranslated template");
+          test("Password must contain at least 1 digit(s).".equals(e.getMessage()), "Digit failure getMessage() is the rendered English text: " + e.getMessage());
+        }
       `
     },
     {

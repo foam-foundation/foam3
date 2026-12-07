@@ -1,4 +1,4 @@
-<!-- cspell:ignore spid vectorizing HNSW FAISS hnswlib pgvector Qdrant Milvus thresholded nomic journaled Ollama Xenova Chunker kNN BM25 IVF daoKey sourceId embeddingModel storageTransient CosineComparator vectorData vectorFormat VectorIndex Quantizer Int8Quantizer Fp16Quantizer Float32Quantizer ragService minScore daoKeys openIndexed createMenu blockBytes partitionProperty AllPartitions PartitionedDAO -->
+<!-- cspell:ignore searchScore spid vectorizing HNSW FAISS hnswlib pgvector Qdrant Milvus thresholded nomic journaled Ollama Xenova Chunker kNN BM25 IVF daoKey sourceId embeddingModel storageTransient CosineComparator vectorData vectorFormat VectorIndex Quantizer Int8Quantizer Fp16Quantizer Float32Quantizer ragService minScore daoKeys openIndexed createMenu blockBytes partitionProperty AllPartitions PartitionedDAO -->
 <flow name="VectorSearch" category="DOC/GUIDE" spid="foam" description="Covers vector search and similarity search in FOAM: embeddings, kNN, scoring, VectorEmbedding model, EmbeddingService interface, provider pattern, VectorStoreDAO, VectorIndex, Quantizer, and CosineComparator." keywords="vector,search,similarity,embedding,knn,cosine,rag,VectorStoreDAO,VectorIndex,EmbeddingService,knowledge"/>
 
 # Vector Search: From Content to Scored Results
@@ -83,7 +83,7 @@ FOAM's vector search support is built around three layered abstractions: a data 
 | `vector` | FloatArray | The embedding as floats, as the embedding service returns it. `VectorStoreDAO` normalizes it, packs it with the configured Quantizer and drops the floats before the row is journaled. |
 | `vectorData` | String | The stored vector, base64: the `encode()` bytes of the Quantizer named by `vectorFormat`. For float32 that is about 5.5 KB at 1024 dims, for int8 about 1.4 KB. |
 | `vectorFormat` | String | `formatId` of the Quantizer that wrote `vectorData` (`int8`, `fp16`, `f32`, or a custom id). A row is always decoded by it; empty on a row that still holds floats. |
-| `score` | Float | Cosine similarity to the query vector, populated at search time. `storageTransient: true` — never journaled. |
+| `searchScore` | Float | Cosine similarity to the query vector, populated at search time. Comes from `foam.dao.search.SearchScoreAware`; `storageTransient: true`, never journaled. |
 
 **Text-chunk mode** (the original pattern): set `text` and leave `daoKey` empty. `sourceId` identifies the source document and `kind` classifies it.
 
@@ -139,18 +139,18 @@ var sink = await vectorStoreDAO
   .limit(10)
   .select();
 
-// Each result has .score populated (cosine similarity, -1 to 1)
-sink.array.forEach(e => console.log(e.score.toFixed(3), e.sourceId));
+// Each result has .searchScore populated (cosine similarity, -1 to 1)
+sink.array.forEach(e => console.log(e.searchScore.toFixed(3), e.sourceId));
 ```
 
 The search is an exact, single-threaded scan of every row in the model's group (no approximate index). The `.where()` predicate is checked on each row before its score is computed, so a filter on a few documents scores only their rows and still returns a full result list. The predicate runs on every row in scope while writes wait, so keep it cheap and dependent on the row alone: resolve what a user may read before the search and pass it as an `IN` on the row's properties, or leave the check to the delegate, which `VectorStoreDAO` asks for each hit. Without `embeddingModel`, every group whose dimension count matches the query is scanned. `VectorStoreDAO.select_` intercepts only when the caller uses `orderBy(CosineComparator)`; all other queries fall through to the delegate unchanged.
 
-Each hit is read back through the delegate in the caller's context, so a row an authorizing decorator below `VectorStoreDAO` hides is never returned; the scan is repeated deeper until the page is full. Each returned `VectorEmbedding` is a clone with its `score` property set to the cosine similarity against the query vector. Because `score` is `storageTransient`, it is never written back to the journal, so it exists only in memory for the duration of the result.
+Each hit is read back through the delegate in the caller's context, so a row an authorizing decorator below `VectorStoreDAO` hides is never returned; the scan is repeated deeper until the page is full. Each returned `VectorEmbedding` is a clone with its `searchScore` property (from `SearchScoreAware`) set to the cosine similarity against the query vector. Because `searchScore` is `storageTransient`, it is never written back to the journal, so it exists only in memory for the duration of the result.
 
 A minimum-score threshold is easy to apply after the fact:
 
 ```javascript
-var results = sink.array.filter(e => e.score >= 0.75);
+var results = sink.array.filter(e => e.searchScore >= 0.75);
 ```
 
 #### Blocks and partitions

@@ -1,6 +1,6 @@
 // Wires FileKeyStoreManager as "vaultSecrets" for local development.
 // Secrets live in the application's /opt folder, outside the code tree — see dev-secrets.env.template.
-// On ECS, replace this with AWSSecretsManager under the same CSpec name.
+// In production, register the platform's secrets manager under the same CSpec name instead.
 p({
   "class": "foam.core.boot.CSpec",
   "name": "vaultSecrets",

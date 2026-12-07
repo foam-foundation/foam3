@@ -3,18 +3,19 @@
 # Credentials & Vaults
 
 This document describes how FOAM models **credentials**, how their secrets are resolved through
-**vaults**, and how LLM and embedding providers are wired in this application.
+**vaults**, and how foam3's LLM and embedding providers are wired to their credentials.
 
 - [Credentials](#credentials)
   - [The base model](#the-base-model)
-  - [APIKeyCredential](#apikeyexcredential)
+  - [APIKeyCredential](#apikeycredential)
   - [The credential family](#the-credential-family)
 - [Vaults](#vaults)
   - [How a credential uses a vault](#how-a-credential-uses-a-vault)
   - [The vault interface](#the-vault-interface)
-  - [Backends](#backends)
+  - [Implementations](#implementations)
   - [Wiring vaultSecrets](#wiring-vaultsecrets)
   - [Resolution flow](#resolution-flow)
+  - [Secret files: resolveKeyStore](#secret-files-resolvekeystore)
 - [How providers resolve their API key](#how-providers-resolve-their-api-key)
 - [credentials.jrl](#credentialsjrl)
 - [Local development](#local-development)
@@ -32,14 +33,25 @@ persisted as rows in `credentialDAO`.
 
 `foam.core.auth.Credential` is the root of all credentials.
 
-It implements **`KeyStoreAware`**, which gives every credential two things:
+It implements **`KeyStoreAware`**, which gives every credential:
 
 - **`vault`** — the name of a `CSpec` service implementing `KeyStoreManager`.
 - **`resolveSecret(x, secretId)`** — if `vault` is set, delegates to `vault.getSecret(x, secretId)`;
-  if `vault` is empty, **returns `secretId` unchanged** (the literal is the secret).
+  if `vault` is empty, **returns `secretId` unchanged** (the value is used as it is).
+- **`resolveKeyStore(x, alias, storeType, passphrase)`** — for a secret that is a whole keystore
+  file; see [Secret files: resolveKeyStore](#secret-files-resolvekeystore).
 
-That passthrough rule is the key: a field holds either a literal secret (no vault configured) or a
-vault alias (vault set), and the same code reads both. Rollout is per-credential and non-breaking.
+`KeyStoreAware` is not specific to credentials: any class with a secret to read can implement it.
+Credentials are where secrets are most often kept, so the base class implements it for all of them.
+
+A credential type decides which of its properties are *potential* secrets, by giving each one a
+`...Secret` method that passes the property's value to `resolveSecret`. For example,
+`getPasswordSecret(x)` returns `resolveSecret(x, getPassword())`, and `getApiKeySecret(x)` returns
+`resolveSecret(x, getApiKey())`. The record decides whether they are
+treated as secrets: with `vault` set, those properties hold aliases in that vault; without it, they
+hold the values themselves. Other properties, such as `username` or `url`, are always plain values.
+The same code reads both kinds of record, so moving a credential into a vault is per-credential and
+non-breaking.
 
 Base properties:
 
@@ -48,7 +60,7 @@ Base properties:
 | `id` | String; the credential's lookup key in `credentialDAO` |
 | `type` | Derived, read-only — the credential's class name |
 | `enabled` | Boolean, defaults `true` |
-| `serviceName` | Human-readable label for the service this authenticates to |
+| `serviceName` | A label for the service this credential is for, e.g. `ClaudeLLMService` or `Hugging Face` |
 | `username` / `password` | For username/password schemes; read the password through `getPasswordSecret(x)` |
 | `vault` | CSpec name of the vault; empty means resolve as literal |
 
@@ -76,7 +88,7 @@ foam.CLASS({
 });
 ```
 
-The `apiKey` field holds either a literal API key (dev shortcut, no vault) or a vault alias.
+The `apiKey` field holds either a vault alias (vault set) or the value itself (no vault).
 Callers always use `getApiKeySecret(x)` — never `getApiKey()` directly — so the vault passthrough
 fires transparently.
 
@@ -97,12 +109,12 @@ providers, embedding providers, webhook shared secrets, etc.).
 # Vaults
 
 A vault is a service that returns secret material by alias. The abstraction has two halves: the
-**consumer side** (`KeyStoreAware`, on every credential) and the **provider side** (`KeyStoreManager`
-and its backends).
+**consumer side** (`KeyStoreAware`, on every credential) and the **provider side** (the
+`KeyStoreManager` interface and the classes that implement it).
 
 ## How a credential uses a vault
 
-Set `vault` to the CSpec name of the backend, and put the secret's **alias** in the field:
+Set `vault` to the CSpec name of the vault, and put the secret's **alias** in the field:
 
 ```javascript
 c({ "class": "foam.core.auth.APIKeyCredential",
@@ -115,15 +127,17 @@ c({ "class": "foam.core.auth.APIKeyCredential",
 At runtime `getApiKeySecret(x)` calls `resolveSecret(x, "foam/llm/claude/api-key")`, which routes
 to `vaultSecrets.getSecret(x, "foam/llm/claude/api-key")` and returns the real key.
 
-**Without a vault** (literal shortcut for local testing only):
+**Without a vault**, for a value that isn't a secret, such as the placeholder key a local model
+server accepts:
 
 ```javascript
-c({ "class": "foam.core.auth.APIKeyCredential",
-    "id":    "foam/llm/claude",
-    "apiKey": "sk-ant-api03-..." })   // literal — vault property absent
+p({ "class": "foam.core.auth.APIKeyCredential",
+    "id":     "example/local-llm",
+    "apiKey": "ollama" })   // the value itself — vault property absent
 ```
 
-`resolveSecret` returns the value unchanged, so `getApiKeySecret(x)` returns the literal.
+`resolveSecret` returns the value unchanged, so `getApiKeySecret(x)` returns `ollama`. A real API
+key or token always goes in a vault, never in the record.
 
 ## The vault interface
 
@@ -131,38 +145,66 @@ c({ "class": "foam.core.auth.APIKeyCredential",
 
 - **`getSecret(x, alias) → String`** — returns the secret string for the given alias.
 
-## Backends
+## Implementations
 
-| Backend | What it is | Use |
+| Implementation | What it is | Use |
 |---|---|---|
 | **`FileKeyStoreManager`** | Reads `KEY=VALUE` lines from a plain file; hot-reloads on every `getSecret` call | Local development |
-| **`AWSSecretsManager`** | Fetches a secret string from AWS Secrets Manager (not part of foam3; provided by the application) | ECS / production |
-| `StorageKeyStoreManager` | Manages a Java KeyStore file (e.g. PKCS12) | Key / certificate storage |
-| `CachingKeyStoreManager` | Decorator over another backend; memoizes results; `reload()` clears cache | Optional wrapper |
+| `AWSSecretsManager` (example) | Fetches a secret string from AWS Secrets Manager (not part of foam3; an application provides its own) | Production |
+| `StorageKeyStoreManager` | Reads a keystore file (JKS, PKCS12) from disk | The development HTTPS certificate (`https` deployment); not recommended for secrets |
+| `CachingKeyStoreManager` | Decorator over another implementation; memoizes results; `reload()` clears cache | Optional wrapper |
 | `EmptyKeyStoreManager` | Returns `""` — no-op | Testing |
 
 ### FileKeyStoreManager
 
-`FileKeyStoreManager` is the **local-development vault**. Secrets file format:
+`FileKeyStoreManager` is foam3's **development vault**. It keeps secrets in a plain text file, one
+alias and its secret per line, so getting started needs nothing more than a text editor. It is
+registered as `vaultSecrets` by the `vault` deployment (see [Wiring vaultSecrets](#wiring-vaultsecrets)).
+
+**Where the file lives.** `secretsPath` defaults to `../var/dev-secrets.env`. A relative path
+starting with `..` is resolved from the application's runtime `journals/` folder, so the file is
+`/opt/<app>/var/dev-secrets.env`: next to the running application, outside the code tree, where it
+can't be committed by accident and survives a build that resets the journals (`-j`). An absolute
+path can be set instead.
+
+**Format.** One `alias=secret` per line:
 
 ```sh
-# One KEY=VALUE per line.  Lines starting with # are comments; blank lines ignored.
-# Split on the FIRST '='.  Values may contain '='.  Key and value are trimmed.
+# Lines starting with # are comments; blank lines are ignored.
+# Each line is split at the FIRST '=', so a secret may itself contain '='.
+# Alias and secret are trimmed.
 foam/llm/claude/api-key=sk-ant-api03-REAL_KEY_HERE
 foam/llm/openai/api-key=sk-REAL_KEY_HERE
 foam/llm/deepseek/api-key=sk-REAL_KEY_HERE
 ```
 
-- The file is **gitignored**; never commit it.
-- Hot-reloads on every `getSecret` call — edits are picked up without a server restart.
-- If the file is missing at boot the manager logs a warning and starts with an empty map; the app
-  still boots, but the first credential lookup for an absent alias throws `Secret not found: <alias>`.
+A secret must fit on one line. For a file secret, such as a keystore, store its base64 encoding
+without line breaks (see [Secret files: resolveKeyStore](#secret-files-resolvekeystore)).
+
+**Behaviour:**
+
+- **Edits apply on the next call.** `getSecret` re-reads the file every time, so a secret added or
+  changed in the file is used without a rebuild or restart.
+- **A missing file doesn't stop the server.** The manager logs `Secrets file not found` and starts
+  with no secrets. The first lookup then fails with `Secret not found: <alias>`, as does a lookup
+  for any alias the file doesn't have.
+- **Only `getSecret`.** It looks up text values by alias, which is all credentials need.
+  `KeyStoreManager` also defines key-management methods, `loadKey` and `storeKey`, but they are
+  deprecated, and `FileKeyStoreManager` doesn't support them. Store key files in the vault as
+  base64 instead (see
+  [Secret files: resolveKeyStore](#secret-files-resolvekeystore)).
+
+**Development only.** The secrets sit unencrypted on disk, readable by anyone with access to the
+file, so keep it readable only by you (`chmod 600`). This also makes it easy for a team to share a
+development or sandbox setup by exchanging the file. It is not suitable for production: protecting
+the file would need another secret, and that one would need protecting too. In production, register
+a vault that runs on the platform's own secrets manager under the same name.
 
 ## Wiring vaultSecrets
 
 The vault is registered as a `CSpec` whose `name` matches the credentials' `vault` property. This
-application uses the environment-agnostic name **`vaultSecrets`** so that the same
-`credentials.jrl` works with any backend — only the `services.jrl` entry changes per deployment.
+foam3 uses the environment-agnostic name **`vaultSecrets`** so that the same
+`credentials.jrl` works with any vault implementation — only the `services.jrl` entry changes per deployment.
 
 **Local development** (`foam3/deployment/vault/services.jrl`):
 
@@ -179,8 +221,8 @@ p({
 })
 ```
 
-**ECS / production** — replace the body with the application's `AWSSecretsManager`, optionally wrapped in
-`CachingKeyStoreManager`:
+**Production** — replace the body with the application's own vault, for example a hypothetical
+`AWSSecretsManager`, optionally wrapped in `CachingKeyStoreManager`:
 
 ```javascript
 p({
@@ -212,18 +254,78 @@ No other file changes. `credentials.jrl` references `"vault":"vaultSecrets"` in 
         │  getSecret(x, "foam/llm/claude/api-key")
         ▼
   FileKeyStoreManager          ──▶  reads dev-secrets.env  (local dev)
-  AWSSecretsManager            ──▶  AWS API call            (ECS / prod)
+  AWSSecretsManager            ──▶  AWS API call            (production)
         │
         ▼
-  real API key string  ◀── returned to provider's javaFactory
+  real API key string  ◀── returned to the provider's apiKey getter
 ```
+
+## Secret files: resolveKeyStore
+
+Most secrets are short strings: passwords, API keys, tokens. Some are whole files, such as a
+PKCS12 (`.p12`) keystore holding a private key and certificates for signing or mutual TLS. A vault
+returns strings, so such a file is stored in the vault **base64-encoded**, under an alias like any
+other secret.
+
+**Best practice: keep every secret in the vault, files included.** Don't leave a certificate or key
+file on disk next to the application. A file on disk is a second place where secrets live:
+
+- **It isn't centralized.** The secrets manager doesn't know about it, so the file gets none of the
+  manager's access control, audit log or rotation.
+- **It is harder to rotate.** A new file has to be copied to every server or container and picked
+  up there. A secret in the vault is updated in one place and used on the next call.
+- **It needs its own protection:** file permissions, backups, keeping it out of images.
+
+Storing the file as a base64 string works with any secrets manager, since they all store strings.
+
+To encode a file, put its base64 on one line:
+
+```bash
+base64 -i vault.p12      # macOS
+base64 -w0 vault.p12     # Linux
+```
+
+Store the output in the vault under an alias, for example `myapp/ssl/keystore`.
+
+`KeyStoreAware.resolveKeyStore(x, alias, storeType, passphrase)` turns it back into a usable
+keystore, in memory, with no file on disk:
+
+1. `resolveSecret(x, alias)` returns the base64 string from the vault.
+2. The string is base64-decoded. Line-wrapped base64 is accepted.
+3. The bytes are loaded as a `java.security.KeyStore` of `storeType` (e.g. `PKCS12`), unlocked
+   with `passphrase`.
+
+The passphrase is passed in already resolved. It is usually a secret too, read with
+`resolveSecret` under its own alias:
+
+```java
+KeyStore ks = resolveKeyStore(x, getKeyStorePath(), "PKCS12", resolveSecret(x, getKeyStorePass()));
+```
+
+In foam3, `SslContextFactory` works this way: with `vault` set, its `keyStorePath` and
+`trustStorePath` are aliases of base64 keystores in the vault. Without a vault they are still read
+as files from storage, for backward compatibility; prefer the vault.
+
+Points to keep in mind:
+
+- **It needs a vault.** Without one, `resolveSecret` returns the alias itself, which isn't base64,
+  and loading fails.
+- **One line in `FileKeyStoreManager`.** The secrets file holds one `alias=value` per line, so
+  the base64 must have no line breaks, as the commands above produce. The trailing `=` padding is
+  fine, since each line is split at the first `=`.
+- **Nothing is cached** by `resolveKeyStore` itself; each call decodes and loads again. Wrap the
+  vault in `CachingKeyStoreManager` to avoid fetching the string each time.
+- **About the name.** "Keystore" is overloaded here. `KeyStoreManager` is the vault interface, and
+  `StorageKeyStoreManager` reads a keystore file directly from disk. Avoid using it: a key file on disk is exactly what this section advises
+  against, and its key-management methods are deprecated. In `resolveKeyStore`, "keystore" means the file of keys and certificates being
+  loaded from the vault, not the vault itself.
 
 ---
 
 # How providers resolve their API key
 
 LLM providers do **not** implement `KeyStoreAware` — they don't need to. The credential object
-handles vault resolution. Providers use two properties and a `javaFactory`:
+handles vault resolution. Providers use two properties, with a `javaGetter` on `apiKey`:
 
 ```javascript
 properties: [
@@ -235,7 +337,8 @@ properties: [
   {
     class: 'String',
     name:  'apiKey',
-    javaFactory: `
+    javaGetter: `
+      if ( apiKeyIsSet_ ) return apiKey_;
       foam.core.auth.APIKeyCredential cred = (foam.core.auth.APIKeyCredential)
         ((foam.dao.DAO) getX().get("credentialDAO")).find(getCredentialId());
       if ( cred == null )
@@ -247,10 +350,11 @@ properties: [
 ```
 
 - `credentialId` names the credential row (matches the `id` field in `credentials.jrl`).
-- The `javaFactory` on `apiKey` runs **once**, lazily, on the first `getApiKey()` call. It looks up
-  the credential and delegates to `getApiKeySecret(x)`, which triggers vault resolution.
+- The `javaGetter` on `apiKey` runs on **every** `getApiKey()` call, unless a key was set on the
+  instance. It looks up the credential and delegates to `getApiKeySecret(x)`, which triggers vault
+  resolution, so a key rotated in the vault is used on the next call.
 - `ClaudeLLMService` and `OpenAILLMService` define this pattern. `DeepSeekLLMService` and
-  `OllamaLLMService` extend `OpenAILLMService` and inherit the factory: DeepSeek overrides
+  `OllamaLLMService` extend `OpenAILLMService` and inherit the getter: DeepSeek overrides
   `credentialId`; Ollama runs locally without a key and only overrides `baseURL` / `defaultModel`.
 - A `url` on the `foam/llm/openai` credential, host only (e.g. `http://host:8001`), points
   `OpenAILLMService` at an OpenAI-compatible endpoint, `<url>/v1/chat/completions`, and
@@ -318,7 +422,7 @@ The file lives in the application folder under `/opt` (outside the code tree) an
 
 ```sh
 # AI provider API keys — fill in real values.
-# dev-secrets.env is gitignored; never commit it.
+# dev-secrets.env lives outside the code tree; never commit it.
 
 # LLM providers
 foam/llm/claude/api-key=sk-ant-api03-REAL_KEY_HERE
@@ -352,8 +456,8 @@ c({ "class":"foam.core.auth.APIKeyCredential", "id":"foam/embedding/cohere",
 ```
 
 **3. Wire the provider class.** In the provider's `.js` file, add `credentialId` and `apiKey`
-properties with the same `javaFactory` pattern (see [How providers resolve their API key](#how-providers-resolve-their-api-key)).
-If the provider extends an existing one that already has the factory, only override `credentialId`.
+properties with the same `javaGetter` pattern (see [How providers resolve their API key](#how-providers-resolve-their-api-key)).
+If the provider extends an existing one that already has the getter, only override `credentialId`.
 
 **4. Add the alias to `../var/dev-secrets.env`** (and add a placeholder to the template):
 
@@ -361,7 +465,7 @@ If the provider extends an existing one that already has the factory, only overr
 foam/embedding/cohere/api-key=REAL_KEY_HERE
 ```
 
-That's all. The vault resolves the new alias in all environments — only the backend CSpec
+That's all. The vault resolves the new alias in all environments — only the vault CSpec
 (`FileKeyStoreManager` vs. `AWSSecretsManager`) differs.
 
 ---
@@ -372,10 +476,12 @@ That's all. The vault resolves the new alias in all environments — only the ba
 |---|---|
 | Credential base class | `foam3/src/foam/core/auth/Credential.js` |
 | API-key credential | `foam3/src/foam/core/auth/APIKeyCredential.js` |
-| Secret-resolution interface (`resolveSecret`) | `foam3/src/foam/core/security/KeyStoreAware.js` |
+| Secret-resolution interface (`resolveSecret`, `resolveKeyStore`) | `foam3/src/foam/core/security/KeyStoreAware.js` |
 | KeyStore manager interface (`getSecret`) | `foam3/src/foam/core/security/KeyStoreManager.js` |
 | Local dev vault (file-backed) | `foam3/src/foam/core/security/FileKeyStoreManager.js` |
 | Caching decorator | `foam3/src/foam/core/security/CachingKeyStoreManager.js` |
+| Keystore file on disk (development HTTPS certificate) | `foam3/src/foam/core/security/StorageKeyStoreManager.js` |
+| SSL context (vaulted keystores via `resolveKeyStore`) | `foam3/src/foam/box/socket/SslContextFactory.js` |
 | LLM provider classes | `foam3/src/foam/core/ai/llm/provider/` |
 | Credential journal (all environments) | `foam3/src/foam/core/ai/credentials.jrl` |
 | Local dev vault CSpec | `foam3/deployment/vault/services.jrl` |

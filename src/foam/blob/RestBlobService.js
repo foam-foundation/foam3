@@ -20,7 +20,8 @@ foam.CLASS({
   ],
 
   imports: [
-    'sessionID'
+    'sessionID',
+    'window'
   ],
 
   properties: [
@@ -32,7 +33,7 @@ foam.CLASS({
       class: 'String',
       name: 'address',
       factory: function() {
-        return window.location.origin + '/' + this.serviceName;
+        return this.window.location.origin + '/' + this.serviceName;
       }
     }
   ],

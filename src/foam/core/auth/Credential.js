@@ -30,9 +30,7 @@ foam.CLASS({
     'id',
     'type',
     'spid',
-    'serviceName',
-    'useMock',
-    'created'
+    'serviceName'
   ],
 
   properties: [
@@ -81,10 +79,6 @@ foam.CLASS({
       class: 'Password',
       name: 'password',
       includeInDigest: true
-    },
-    {
-      class: 'Boolean',
-      name: 'useMock'
     },
     {
       class: 'Boolean',

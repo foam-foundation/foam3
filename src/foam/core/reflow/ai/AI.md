@@ -134,7 +134,7 @@ foam/llm/deepseek/api-key=sk-xxxxx
 
 Copy `dev-secrets.env.template` to `dev-secrets.env` and fill in real values. Ollama runs locally and requires no API key.
 
-For production, swap the `vaultSecrets` CSpec in `foam3/deployment/vault/services.jrl` to `AWSSecretsManager` — the credentials in `credentials.jrl` are environment-agnostic and need no changes.
+For production, register a `vaultSecrets` CSpec backed by the platform's secrets manager in the application's production deployment, instead of the `vault` deployment — the credentials in `credentials.jrl` are environment-agnostic and need no changes. See the [Credentials & Vaults guide](../../../../../doc/guides/CredentialManagement.md).
 
 ### Switching Providers
 

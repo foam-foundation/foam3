@@ -54,6 +54,10 @@
       border-radius: 4px;
     }
 
+    <<table-wrapper::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
     <<table-wrapper .foam-u2-view-LazyScrollManager-table-page {
       contain-intrinsic-width: auto var(--table-width, 100%);
       min-width: var(--table-width, 100%);

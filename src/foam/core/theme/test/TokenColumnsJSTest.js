@@ -37,8 +37,13 @@ foam.CLASS({
       var lightX = column('light');
       var darkX  = column('dark');
       var val = function(name, ctx) { return foam.CSS.returnTokenValue('$' + name, foam.u2.CSSTokens, ctx); };
-      // reload is a merged listener fired by the DAO's on.put, so give it a tick.
-      var settle = function() { return new Promise(function(res) { setTimeout(res, 300); }); };
+      // The next cacheUpdated of the service: its reload after a put. Capped, so a missing reload fails the check.
+      var reloaded = function() {
+        return new Promise(function(res) {
+          var s = service.cacheUpdated.sub(function() { s.detach(); res(true); });
+          setTimeout(function() { s.detach(); res(false); }, 5000);
+        });
+      };
 
       x.test(val('backgroundBrand', darkX) === val('primary300', darkX),
         'dark copy: backgroundBrand resolves through the token it names (primary300): ' + val('backgroundBrand', darkX));
@@ -46,10 +51,11 @@ foam.CLASS({
         'the dark and light copies give backgroundBrand different values');
       x.test(theme.activeVariants.color === 'light', 'making the copies leaves the live theme light');
 
+      var reload = reloaded();
       await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
         theme: 'test-theme', source: 'backgroundDefault', target: '#123456', variants: { dark: '#654321' }
       }, x));
-      await settle();
+      x.test(await reload, 'the service reloads after the put');
       x.test(val('backgroundDefault', lightX) === '#123456', "light copy: the live theme's override row applies");
       x.test(val('backgroundDefault', darkX) === '#654321', "dark copy: the row's dark entry applies");
 

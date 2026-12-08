@@ -117,6 +117,11 @@ foam.CLASS({
       documentation: 'Axis to the label of its default choice, as { density: "Comfortable" }; Default otherwise.'
     },
     {
+      class: 'Map',
+      name: 'valueSlots_',
+      documentation: 'valueOf slots by token name and column, so each pair has one slot however often it is drawn.'
+    },
+    {
       class: 'Int',
       name: 'rowsLoaded_',
       documentation: 'Counts the override service reloads; axes depends on it.'
@@ -135,13 +140,18 @@ foam.CLASS({
           if ( ! t.variantKey || t.variantKey === 'color' ) return;
           var axis = keys[t.variantKey] || ( keys[t.variantKey] = [] );
           var named = Object.keys(t.variants || {});
-          if ( self.cssTokenOverrideService ) named = named.concat(self.cssTokenOverrideService.variantsOf(t.name));
+          // A row names its token bare or with the class (foam.u2.CSSTokens.space-4); the page reads both.
+          if ( self.cssTokenOverrideService ) {
+            named = named.concat(
+              self.cssTokenOverrideService.variantsOf(t.name),
+              self.cssTokenOverrideService.variantsOf(foam.u2.CSSTokens.id + '.' + t.name));
+          }
           named.forEach(function(k) { if ( axis.indexOf(k) === -1 ) axis.push(k); });
         });
         return Object.keys(keys).filter(function(a) { return keys[a].length; }).map(function(a) {
           return {
             id: a,
-            choices: [ [ '', defaultLabels[a] || self.DEFAULT ] ].concat(keys[a].map(function(k) { return [ k, k ]; }))
+            choices: [ [ '', defaultLabels[a] || self.DEFAULT ] ].concat(keys[a].map(function(k) { return [ k, foam.String.labelize(k) ]; }))
           };
         });
       }
@@ -202,7 +212,7 @@ foam.CLASS({
         if ( ! p.tokens.length ) return;
         self.start('section').addClass(self.myClass('group'))
           .attrs({ 'data-group': p.group.label, 'aria-label': p.group.label })
-          .show(self.matchesAny(p.tokens.map(function(t) { return t.name; })))
+          .show(self.matchesAny(p.tokens.reduce(function(names, t) { return names.concat(self.searchNames(p.group, t)); }, [])))
           .start('h2').addClass('h400').add(p.group.label).end()
           .tag(p.group.view, { group: p.group, tokens: p.tokens, parent: self })
         .end();
@@ -232,7 +242,8 @@ foam.CLASS({
       var variants = Object.assign({}, this.theme.activeVariants);
       if ( value ) variants[axis] = value; else delete variants[axis];
       this.theme.activeVariants = variants;
-      foam.u2.CSS.reloadStyles(this.__subContext__);
+      // With useVariants on, the window already reloads the styles on every activeVariants change (Window.js).
+      if ( ! this.theme.useVariants ) foam.u2.CSS.reloadStyles(this.__subContext__);
     },
 
     function makeColumns_() {
@@ -246,15 +257,18 @@ foam.CLASS({
 
     function valueOf(name, i) {
       /** A slot on token name's value in column i, read again whenever the columns are made again. */
-      return this.slot(function(columns) {
+      var key = name + ' ' + i;
+      return this.valueSlots_[key] || ( this.valueSlots_[key] = this.slot(function(columns) {
         return foam.CSS.returnTokenValue('$' + name, foam.u2.CSSTokens, columns[i].x);
-      });
+      }) );
     },
 
     function cell(e, group, token, i) {
       /** Column i's cell of token in element e: its sample, or Same when it equals the first column's value. */
       var value$ = this.valueOf(token.name, i);
-      var c = e.start().addClass(this.myClass('cell')).attrs({ 'data-column': this.columns[i].id });
+      // The column heads are aria-hidden, so each cell names its column.
+      var c = e.start().addClass(this.myClass('cell'))
+        .attrs({ 'data-column': this.columns[i].id, role: 'group', 'aria-label': this.columns[i].label });
       if ( i === 0 ) {
         c.tag(group.sample, { token: token, value$: value$ });
       } else {
@@ -268,15 +282,27 @@ foam.CLASS({
       c.end();
     },
 
-    function matches(name) {
-      var lower = name.toLowerCase();
-      return this.filter$.map(function(f) { return ! f || lower.indexOf(f.toLowerCase()) !== -1; });
+    function hasForms(group, token) {
+      /** Whether token's line lists the derived forms: a ColorToken in a group that samples colours. A ColorToken
+          whose value is no colour (dropdownIcon, in Controls) cannot derive $hover, and the derivation throws. */
+      return foam.u2.ColorToken.isInstance(token) && group.sample.cssProperty === 'background';
+    },
+
+    function searchNames(group, token) {
+      /** The names the filter finds token by: its own and its derived forms (backgroundBrand$hover). */
+      var names = [ token.name ];
+      if ( this.hasForms(group, token) ) {
+        this.FORMS.forEach(function(form) { names.push(token.name + '$' + form); });
+      }
+      return names;
     },
 
     function matchesAny(names) {
+      /** A slot: true when the filter is empty or one of names contains it, any case; a leading $ is ignored. */
       var lower = names.map(function(n) { return n.toLowerCase(); });
       return this.filter$.map(function(f) {
-        return ! f || lower.some(function(n) { return n.indexOf(f.toLowerCase()) !== -1; });
+        f = ( f || '' ).replace(/^\$/, '').toLowerCase();
+        return ! f || lower.some(function(n) { return n.indexOf(f) !== -1; });
       });
     },
 

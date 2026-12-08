@@ -72,7 +72,7 @@ foam.CLASS({
         var steps = line.start().addClass(self.myClass('steps'));
         r.tokens.forEach(function(t) {
           var step = steps.start().addClass(self.myClass('step')).attrs({ 'data-token': t.name })
-            .show(self.parent.matches(t.name));
+            .show(self.parent.matchesAny([ t.name ]));
           self.parent.columns.forEach(function(c, i) {
             var value$ = self.parent.valueOf(t.name, i);
             step.start().attrs({ 'data-column': c.id, title: value$ })

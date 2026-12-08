@@ -26,7 +26,11 @@ foam.CLASS({
       var service = foam.core.theme.customisation.CSSTokenOverrideService.create({}, x);
       await service.initLatch;
       // reload is a merged listener fired by the DAO's on.put, so give it a tick.
-      var settle = function() { return new Promise(function(res) { setTimeout(res, 300); }); };
+      // Polls for a state, up to 4 seconds; never a fixed wait.
+      var until = async function(f) {
+        for ( var i = 0 ; i < 40 && ! f() ; i++ ) await new Promise(function(r) { setTimeout(r, 100); });
+        return f();
+      };
 
       x.test(typeof service.variantsOf === 'function', 'the service has variantsOf');
       if ( typeof service.variantsOf !== 'function' ) return;
@@ -41,7 +45,7 @@ foam.CLASS({
       await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
         theme: 'other-theme', source: 'inputHeight', variants: { roomy: '40px' }
       }, x));
-      await settle();
+      await until(function() { return service.variantsOf('inputHeight').length === 2; });
 
       var v = service.variantsOf('inputHeight');
       x.test(v.length === 2 && v.indexOf('compact') !== -1 && v.indexOf('dark') !== -1,

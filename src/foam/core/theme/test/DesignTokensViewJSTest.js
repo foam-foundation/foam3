@@ -47,8 +47,11 @@ foam.CLASS({
       var service = foam.core.theme.customisation.CSSTokenOverrideService.create({}, x);
       x = x.createSubContext({ cssTokenOverrideService: service });
       await service.initLatch;
-      var settle = function(ms) { return new Promise(function(r) { setTimeout(r, ms || 100); }); };
-      var until = async function(f) { for ( var i = 0 ; i < 40 && ! f() ; i++ ) await settle(); return f(); };
+      // Polls for a state, up to 4 seconds; never a fixed wait.
+      var until = async function(f) {
+        for ( var i = 0 ; i < 40 && ! f() ; i++ ) await new Promise(function(r) { setTimeout(r, 100); });
+        return f();
+      };
 
       // Runs first: before any test refinement, foam3's own space-* tokens name the density axis but give it no variant.
       var plain = foam.core.theme.DesignTokensView.create({}, x);
@@ -63,7 +66,7 @@ foam.CLASS({
       await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
         theme: 'test-theme', source: 'fc1DensityToken', variants: { compact: '4px' }
       }, x));
-      await settle(300);
+      await until(function() { return service.variantsOf('fc1DensityToken').length === 1; });
 
       var view = foam.core.theme.DesignTokensView.create({ defaultLabels: { density: 'Comfortable' } }, x);
       view.write(x.document.body);
@@ -77,21 +80,29 @@ foam.CLASS({
         return l && x.document.getElementById(l.getAttribute('for'));
       };
       x.test(await until(function() { return choices().length === 2; }) &&
-        choices()[0] === 'Comfortable' && choices()[1] === 'compact',
-        'an override row with a compact variant makes one density switch, Comfortable and compact: ' + choices().join(','));
+        choices()[0] === 'Comfortable' && choices()[1] === 'Compact',
+        'an override row with a compact variant makes one density switch, Comfortable and Compact: ' + choices().join(','));
       x.test(root.querySelectorAll('[data-axis]').length === 1, 'only the density axis has a switch, color has none');
 
-      var picked = radio('compact');
+      var picked = radio('Compact');
       var columnsBefore = view.columns;
       picked.click();
       x.test(await until(function() { return theme.activeVariants.density === 'compact'; }),
         'choosing compact sets activeVariants.density to compact');
-      x.test(await until(function() { return view.columns !== columnsBefore; }) && radio('compact') === picked,
+      x.test(await until(function() { return view.columns !== columnsBefore; }) && radio('Compact') === picked,
         'the pick remakes the columns but not the radios, so keyboard focus stays on the radio');
       x.test(theme.activeVariants.color === 'light', 'choosing compact keeps the color variant');
       radio('Comfortable').click();
       x.test(await until(function() { return ! ( 'density' in theme.activeVariants ); }),
         'choosing the default deletes the density key: ' + JSON.stringify(theme.activeVariants));
+
+      await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
+        theme: 'test-theme', source: 'foam.u2.CSSTokens.fc1DensityToken', variants: { roomy: '12px' }
+      }, x));
+      await until(function() { return service.variantsOf('foam.u2.CSSTokens.fc1DensityToken').length === 1; });
+      var qualified = foam.core.theme.DesignTokensView.create({}, x);
+      x.test(qualified.axes[0] && qualified.axes[0].choices.some(function(c) { return c[0] === 'roomy'; }),
+        'a row that names the token with its class (foam.u2.CSSTokens.fc1DensityToken) adds its variant to the switch');
 
       var unlabelled = foam.core.theme.DesignTokensView.create({}, x);
       x.test(unlabelled.axes[0] && unlabelled.axes[0].choices[0][1] === unlabelled.DEFAULT,
@@ -106,12 +117,14 @@ foam.CLASS({
       var service = foam.core.theme.customisation.CSSTokenOverrideService.create({}, x);
       x = x.createSubContext({ cssTokenOverrideService: service });
       await service.initLatch;
-      var settle = function(ms) { return new Promise(function(r) { setTimeout(r, ms || 100); }); };
-      var until = async function(f) { for ( var i = 0 ; i < 40 && ! f() ; i++ ) await settle(); return f(); };
+      // Polls for a state, up to 4 seconds; never a fixed wait.
+      var until = async function(f) {
+        for ( var i = 0 ; i < 40 && ! f() ; i++ ) await new Promise(function(r) { setTimeout(r, 100); });
+        return f();
+      };
 
       var view = foam.core.theme.DesignTokensView.create({}, x);
       view.write(x.document.body);
-      await settle();
       var root = view.el_();
       var copy = function(color) {
         var c = theme.clone(x);
@@ -173,6 +186,11 @@ foam.CLASS({
       x.test(await until(function() { return cell('backgroundDefault', 'light') === '#123456' && cell('backgroundDefault', 'dark') === '#654321'; }),
         'after an override row is put, both columns show its values with no reload: ' + cell('backgroundDefault', 'light') + ' / ' + cell('backgroundDefault', 'dark'));
 
+      var darkCell = root.querySelector('[data-token="backgroundDefault"] [data-column="dark"]');
+      x.test(darkCell && darkCell.getAttribute('aria-label') === view.DARK, 'a cell names its column for screen readers');
+      x.test(view.valueOf('backgroundDefault', 0) === view.valueOf('backgroundDefault', 0),
+        'valueOf gives one slot per token and column');
+
       var blueStep = root.querySelector('[data-ramp="blue"] [data-token="blue400"]');
       x.test(!! blueStep, 'blue400 is a step of the blue ramp line');
       var white = root.querySelectorAll('[data-ramp="white"] [data-token]');
@@ -187,6 +205,12 @@ foam.CLASS({
       var spacing = root.querySelector('[data-group="' + view.SPACING + '"]');
       x.test(!! spacing && spacing.offsetParent === null, 'filter brand hides the Spacing group, which has no brand token');
       x.test(! shown('blue400'), 'filter brand hides the palette step blue400');
+      view.filter = '$space-4';
+      x.test(await until(function() { return shown('space-4'); }) && ! shown('backgroundBrand'),
+        'the filter ignores a leading $: $space-4 shows space-4');
+      view.filter = 'backgroundBrand$hover';
+      x.test(await until(function() { return shown('backgroundBrand'); }) && ! shown('backgroundDefault'),
+        'the filter finds a derived form: backgroundBrand$hover shows backgroundBrand');
       view.filter = 'BLUE4';
       x.test(await until(function() { return shown('blue400'); }), 'the filter ignores case: BLUE4 shows blue400');
       view.filter = '';

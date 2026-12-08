@@ -10,7 +10,7 @@ foam.CLASS({
 
   documentation: 'Modelled log output.',
 
-  ids: [ 'hostname', 'lid' ],
+  ids: [ 'hostname', 'created', 'seq' ],
 
   javaImports: [
     'foam.lang.X',
@@ -119,8 +119,9 @@ foam.CLASS({
       tableWidth: 90
     },
     {
-      name: 'lid',
+      name: 'seq',
       class: 'Long',
+      documentation: 'Counts messages since start; set by LogMessageDAO.',
       visibility: 'HIDDEN'
     },
     {

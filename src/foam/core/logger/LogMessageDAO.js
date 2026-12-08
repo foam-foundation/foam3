@@ -40,12 +40,17 @@ foam.CLASS({
     }
   ],
 
+  javaCode: `
+    protected final java.util.concurrent.atomic.AtomicLong seq_ = new java.util.concurrent.atomic.AtomicLong();
+  `,
+
   methods: [
     {
       name: 'put_',
       javaCode: `
       LogMessage lm = (LogMessage) obj;
-      lm.getCreated();
+      lm.setCreated(System.currentTimeMillis());
+      lm.setSeq(seq_.incrementAndGet());
       lm.setHostname(getHostname());
       Subject subject = (Subject) x.get("subject");
       if( subject != null ) {

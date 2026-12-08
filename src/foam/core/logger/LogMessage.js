@@ -10,6 +10,8 @@ foam.CLASS({
 
   documentation: 'Modelled log output.',
 
+  ids: [ 'hostname', 'lid' ],
+
   javaImports: [
     'foam.lang.X',
     'foam.log.LogLevel',
@@ -117,9 +119,8 @@ foam.CLASS({
       tableWidth: 90
     },
     {
-      name: 'id',
+      name: 'lid',
       class: 'Long',
-      storageTransient: 'true',
       visibility: 'HIDDEN'
     },
     {

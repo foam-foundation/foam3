@@ -21,7 +21,13 @@ foam.CLASS({
     live theme with only activeVariants.color changed; both token lookups read ctx.theme, so the copy gets that
     colour's values, override rows included, while the page keeps its own (TokenColumnsJSTest proves it). The copies
     are made again when the live theme's variants change and when cssTokenOverrideService reloads its rows.
+
+    Switches: every other variant axis (a token's variantKey other than color) with at least one variant, from the
+    token's own variants or from override rows (cssTokenOverrideService.variantsOf), gets a radio group. Its first
+    choice is the default, which deletes the axis from activeVariants; defaultLabels names it per axis.
   `,
+
+  requires: [ 'foam.u2.view.RadioView' ],
 
   imports: [
     'cssTokenOverrideService?',
@@ -58,6 +64,11 @@ foam.CLASS({
       gap: $space-3;
       min-width: 0;
     }
+    <<axis {
+      display: flex;
+      flex-direction: column;
+      gap: $space-1;
+    }
     <<cell { min-width: 0; }
     <<same { color: $textTertiary; }
   `,
@@ -81,6 +92,7 @@ foam.CLASS({
     { name: 'LIGHT',    message: 'Light' },
     { name: 'DARK',     message: 'Dark' },
     { name: 'SAME',     message: 'Same' },
+    { name: 'DEFAULT',  message: 'Default' },
     { name: 'FILTER_PLACEHOLDER', message: 'Filter by name' }
   ],
 
@@ -98,6 +110,35 @@ foam.CLASS({
       name: 'columns',
       documentation: '[ { id, label, x } ]: one per choice of the color axis; x resolves values for that choice.',
       factory: function() { return this.makeColumns_(); }
+    },
+    {
+      class: 'Map',
+      name: 'defaultLabels',
+      documentation: 'Axis to the label of its default choice, as { density: "Comfortable" }; Default otherwise.'
+    },
+    {
+      class: 'Array',
+      name: 'axes',
+      factory: null, // Array's own factory would win over the expression and axes would stay [].
+      documentation: `[ { id, choices } ] for each variant axis but color that has a variant; choices are
+        [ value, label ] pairs, the default ('') first. Made again with the columns, so a new override row shows.`,
+      expression: function(columns, defaultLabels) {
+        var self = this;
+        var keys = {};
+        this.tokens().forEach(function(t) {
+          if ( ! t.variantKey || t.variantKey === 'color' ) return;
+          var axis = keys[t.variantKey] || ( keys[t.variantKey] = [] );
+          var named = Object.keys(t.variants || {});
+          if ( self.cssTokenOverrideService ) named = named.concat(self.cssTokenOverrideService.variantsOf(t.name));
+          named.forEach(function(k) { if ( axis.indexOf(k) === -1 ) axis.push(k); });
+        });
+        return Object.keys(keys).filter(function(a) { return keys[a].length; }).map(function(a) {
+          return {
+            id: a,
+            choices: [ [ '', defaultLabels[a] || self.DEFAULT ] ].concat(keys[a].map(function(k) { return [ k, k ]; }))
+          };
+        });
+      }
     },
     {
       class: 'FObjectArray',
@@ -143,6 +184,9 @@ foam.CLASS({
       this.addClass();
       this.start().addClass(this.myClass('toolbar'))
         .startContext({ data: this }).add(this.FILTER).endContext()
+        .add(this.dynamic(function(axes) {
+          axes.forEach(function(a) { self.renderAxis(this, a); }, this);
+        }))
       .end();
       var heads = this.start().addClass(this.myClass('heads')).attrs({ 'aria-hidden': 'true' }).start('span').end();
       this.columns.forEach(function(c) { heads.start('span').addClass('p-label').add(c.label).end(); });
@@ -158,6 +202,30 @@ foam.CLASS({
       });
       if ( this.theme ) this.onDetach(this.theme.activeVariants$.sub(this.onThemeChange));
       if ( this.cssTokenOverrideService ) this.onDetach(this.cssTokenOverrideService.cacheUpdated.sub(this.onThemeChange));
+    },
+
+    function renderAxis(e, axis) {
+      /** A radio group for one variant axis; choosing sets the live theme's variant (pickVariant). */
+      var self = this;
+      var radio = this.RadioView.create({
+        choices: axis.choices,
+        data: ( this.theme && this.theme.activeVariants[axis.id] ) || '',
+        isHorizontal: true,
+        columns: -1
+      }, this);
+      radio.data$.sub(function() { self.pickVariant(axis.id, radio.data); });
+      e.start().addClass(this.myClass('axis')).attrs({ 'data-axis': axis.id, role: 'group', 'aria-label': axis.id })
+        .start('span').addClass('p-label').add(axis.id).end()
+        .add(radio)
+      .end();
+    },
+
+    function pickVariant(axis, value) {
+      /** Sets the live theme's variant for axis to value; '' (the default) deletes the axis. */
+      var variants = Object.assign({}, this.theme.activeVariants);
+      if ( value ) variants[axis] = value; else delete variants[axis];
+      this.theme.activeVariants = variants;
+      foam.u2.CSS.reloadStyles(this.__subContext__);
     },
 
     function makeColumns_() {

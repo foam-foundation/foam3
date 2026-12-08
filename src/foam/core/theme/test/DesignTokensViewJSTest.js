@@ -16,8 +16,64 @@ foam.CLASS({
 
   methods: [
     async function runTest(x) {
+      await this.testSwitches(x);
       this.testGroups(x);
       await this.testDrawing(x);
+    },
+
+    async function testSwitches(x) {
+      var tokenDAO = foam.dao.EasyDAO.create({ of: foam.core.theme.customisation.CSSTokenOverride, daoType: 'MDAO' });
+      var theme = foam.core.theme.Theme.create({ id: 'test-theme', activeVariants: { color: 'light' } }, x);
+      x = x.createSubContext({ cssTokenOverrideDAO: tokenDAO, theme: theme });
+      var service = foam.core.theme.customisation.CSSTokenOverrideService.create({}, x);
+      x = x.createSubContext({ cssTokenOverrideService: service });
+      await service.initLatch;
+      var settle = function(ms) { return new Promise(function(r) { setTimeout(r, ms || 100); }); };
+      var until = async function(f) { for ( var i = 0 ; i < 40 && ! f() ; i++ ) await settle(); return f(); };
+
+      // Runs first: before any test refinement, foam3's own space-* tokens name the density axis but give it no variant.
+      var plain = foam.core.theme.DesignTokensView.create({}, x);
+      x.test(plain.axes.length === 0, 'foam3 alone has no switch: the density axis has no variant');
+
+      foam.CLASS({
+        package: 'foam.core.theme.test',
+        name: 'DesignTokensViewSwitchRefinement',
+        refines: 'foam.u2.CSSTokens',
+        cssTokens: [ { name: 'fc1DensityToken', value: '8px', variantKey: 'density' } ]
+      });
+      await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
+        theme: 'test-theme', source: 'fc1DensityToken', variants: { compact: '4px' }
+      }, x));
+      await settle(300);
+
+      var view = foam.core.theme.DesignTokensView.create({ defaultLabels: { density: 'Comfortable' } }, x);
+      view.write(x.document.body);
+      var root = view.el_();
+      var axis = function() { return root.querySelector('[data-axis="density"]'); };
+      var choices = function() {
+        return axis() ? Array.from(axis().querySelectorAll('label')).map(function(l) { return l.innerText.trim(); }) : [];
+      };
+      var radio = function(label) {
+        var l = axis() && Array.from(axis().querySelectorAll('label')).find(function(e) { return e.innerText.trim() === label; });
+        return l && x.document.getElementById(l.getAttribute('for'));
+      };
+      x.test(await until(function() { return choices().length === 2; }) &&
+        choices()[0] === 'Comfortable' && choices()[1] === 'compact',
+        'an override row with a compact variant makes one density switch, Comfortable and compact: ' + choices().join(','));
+      x.test(root.querySelectorAll('[data-axis]').length === 1, 'only the density axis has a switch, color has none');
+
+      radio('compact').click();
+      x.test(await until(function() { return theme.activeVariants.density === 'compact'; }),
+        'choosing compact sets activeVariants.density to compact');
+      x.test(theme.activeVariants.color === 'light', 'choosing compact keeps the color variant');
+      radio('Comfortable').click();
+      x.test(await until(function() { return ! ( 'density' in theme.activeVariants ); }),
+        'choosing the default deletes the density key: ' + JSON.stringify(theme.activeVariants));
+
+      var unlabelled = foam.core.theme.DesignTokensView.create({}, x);
+      x.test(unlabelled.axes[0] && unlabelled.axes[0].choices[0][1] === unlabelled.DEFAULT,
+        'with no defaultLabels the first choice is the Default message');
+      view.remove();
     },
 
     async function testDrawing(x) {

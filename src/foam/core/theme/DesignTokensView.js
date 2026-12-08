@@ -16,6 +16,50 @@ foam.CLASS({
     Groups: each TokenGroup in groups has a predicate over the token; a token goes in the first group whose
     predicate is true, and the last group (Other, TRUE) takes whatever no other group took. To add a group, refine
     the groups factory or pass groups in the menu's view spec.
+
+    Columns: light and dark side by side. Each column resolves values in a sub-context whose theme is a copy of the
+    live theme with only activeVariants.color changed; both token lookups read ctx.theme, so the copy gets that
+    colour's values, override rows included, while the page keeps its own (TokenColumnsJSTest proves it). The copies
+    are made again when the live theme's variants change and when cssTokenOverrideService reloads its rows.
+  `,
+
+  imports: [
+    'cssTokenOverrideService?',
+    'theme?'
+  ],
+
+  constants: {
+    // A ColorToken's derived forms (ColorToken.installInClass), listed under the token so $name$hover is findable.
+    FORMS: [ 'hover', 'active', 'disabled', 'foreground' ]
+  },
+
+  css: `
+    << {
+      display: flex;
+      flex-direction: column;
+      gap: $space-6;
+      min-width: 0;
+    }
+    <<toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: $space-4;
+    }
+    <<heads {
+      display: grid;
+      grid-template-columns: minmax(14rem, 2fr) repeat(auto-fit, minmax(10rem, 1fr));
+      gap: $space-4;
+      color: $textSecondary;
+    }
+    <<group {
+      display: flex;
+      flex-direction: column;
+      gap: $space-3;
+      min-width: 0;
+    }
+    <<cell { min-width: 0; }
+    <<same { color: $textTertiary; }
   `,
 
   messages: [
@@ -33,10 +77,28 @@ foam.CLASS({
     { name: 'SHADOW',   message: 'Shadow' },
     { name: 'LAYERS',   message: 'Layers' },
     { name: 'MOTION',   message: 'Motion' },
-    { name: 'OTHER',    message: 'Other' }
+    { name: 'OTHER',    message: 'Other' },
+    { name: 'LIGHT',    message: 'Light' },
+    { name: 'DARK',     message: 'Dark' },
+    { name: 'SAME',     message: 'Same' },
+    { name: 'FILTER_PLACEHOLDER', message: 'Filter by name' }
   ],
 
   properties: [
+    {
+      class: 'String',
+      name: 'filter',
+      documentation: 'Shows only tokens whose name contains this text, any case; a group with none left hides.',
+      view: function(_, X) {
+        return { class: 'foam.u2.ClearableSearchField', onKey: true, placeholder: X.data.FILTER_PLACEHOLDER };
+      }
+    },
+    {
+      class: 'Array',
+      name: 'columns',
+      documentation: '[ { id, label, x } ]: one per choice of the color axis; x resolves values for that choice.',
+      factory: function() { return this.makeColumns_(); }
+    },
     {
       class: 'FObjectArray',
       of: 'foam.core.theme.TokenGroup',
@@ -76,6 +138,73 @@ foam.CLASS({
   ],
 
   methods: [
+    function render() {
+      var self = this;
+      this.addClass();
+      this.start().addClass(this.myClass('toolbar'))
+        .startContext({ data: this }).add(this.FILTER).endContext()
+      .end();
+      var heads = this.start().addClass(this.myClass('heads')).attrs({ 'aria-hidden': 'true' }).start('span').end();
+      this.columns.forEach(function(c) { heads.start('span').addClass('p-label').add(c.label).end(); });
+      heads.end();
+      this.placed().forEach(function(p) {
+        if ( ! p.tokens.length ) return;
+        self.start('section').addClass(self.myClass('group'))
+          .attrs({ 'data-group': p.group.label, 'aria-label': p.group.label })
+          .show(self.matchesAny(p.tokens.map(function(t) { return t.name; })))
+          .start('h2').addClass('h400').add(p.group.label).end()
+          .tag(p.group.view, { group: p.group, tokens: p.tokens, parent: self })
+        .end();
+      });
+      if ( this.theme ) this.onDetach(this.theme.activeVariants$.sub(this.onThemeChange));
+      if ( this.cssTokenOverrideService ) this.onDetach(this.cssTokenOverrideService.cacheUpdated.sub(this.onThemeChange));
+    },
+
+    function makeColumns_() {
+      var self = this;
+      return [ [ 'light', this.LIGHT ], [ 'dark', this.DARK ] ].map(function([ id, label ]) {
+        var copy = self.theme ? self.theme.clone(self.__subContext__) : foam.core.theme.Theme.create({}, self);
+        copy.activeVariants = Object.assign({}, self.theme && self.theme.activeVariants, { color: id });
+        return { id: id, label: label, x: self.__subContext__.createSubContext({ theme: copy }) };
+      });
+    },
+
+    function valueOf(name, i) {
+      /** A slot on token name's value in column i, read again whenever the columns are made again. */
+      return this.slot(function(columns) {
+        return foam.CSS.returnTokenValue('$' + name, foam.u2.CSSTokens, columns[i].x);
+      });
+    },
+
+    function cell(e, group, token, i) {
+      /** Column i's cell of token in element e: its sample, or Same when it equals the first column's value. */
+      var value$ = this.valueOf(token.name, i);
+      var c = e.start().addClass(this.myClass('cell')).attrs({ 'data-column': this.columns[i].id });
+      if ( i === 0 ) {
+        c.tag(group.sample, { token: token, value$: value$ });
+      } else {
+        var same$ = foam.lang.ExpressionSlot.create({
+          args: [ this.valueOf(token.name, 0), value$ ],
+          code: function(first, mine) { return first === mine; }
+        });
+        c.start().show(same$.map(function(s) { return ! s; })).tag(group.sample, { token: token, value$: value$ }).end()
+         .start('span').addClass(this.myClass('same'), 'p-legal').show(same$).add(this.SAME).end();
+      }
+      c.end();
+    },
+
+    function matches(name) {
+      var lower = name.toLowerCase();
+      return this.filter$.map(function(f) { return ! f || lower.indexOf(f.toLowerCase()) !== -1; });
+    },
+
+    function matchesAny(names) {
+      var lower = names.map(function(n) { return n.toLowerCase(); });
+      return this.filter$.map(function(f) {
+        return ! f || lower.some(function(n) { return n.indexOf(f.toLowerCase()) !== -1; });
+      });
+    },
+
     function tokens() {
       return foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken);
     },
@@ -90,6 +219,16 @@ foam.CLASS({
         }
       });
       return placed;
+    }
+  ],
+
+  listeners: [
+    {
+      name: 'onThemeChange',
+      isMerged: true,
+      delay: 16,
+      documentation: 'The live variants moved or the override rows reloaded: make the column copies again.',
+      code: function() { this.columns = this.makeColumns_(); }
     }
   ]
 });

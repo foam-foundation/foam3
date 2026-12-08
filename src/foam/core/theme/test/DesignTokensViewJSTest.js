@@ -17,6 +17,84 @@ foam.CLASS({
   methods: [
     async function runTest(x) {
       this.testGroups(x);
+      await this.testDrawing(x);
+    },
+
+    async function testDrawing(x) {
+      var tokenDAO = foam.dao.EasyDAO.create({ of: foam.core.theme.customisation.CSSTokenOverride, daoType: 'MDAO' });
+      var theme = foam.core.theme.Theme.create({ id: 'test-theme', activeVariants: { color: 'light' } }, x);
+      x = x.createSubContext({ cssTokenOverrideDAO: tokenDAO, theme: theme });
+      var service = foam.core.theme.customisation.CSSTokenOverrideService.create({}, x);
+      x = x.createSubContext({ cssTokenOverrideService: service });
+      await service.initLatch;
+      var settle = function(ms) { return new Promise(function(r) { setTimeout(r, ms || 100); }); };
+      var until = async function(f) { for ( var i = 0 ; i < 40 && ! f() ; i++ ) await settle(); return f(); };
+
+      var view = foam.core.theme.DesignTokensView.create({}, x);
+      view.write(x.document.body);
+      await settle();
+      var root = view.el_();
+      var copy = function(color) {
+        var c = theme.clone(x);
+        c.activeVariants = { color: color };
+        return x.createSubContext({ theme: c });
+      };
+      var expected = function(name, color) { return foam.CSS.returnTokenValue('$' + name, foam.u2.CSSTokens, copy(color)); };
+      var cell = function(name, column) {
+        var e = root.querySelector('[data-token="' + name + '"] [data-column="' + column + '"]');
+        return e ? e.innerText.trim() : null;
+      };
+      var shown = function(name) {
+        var e = root.querySelector('[data-token="' + name + '"]');
+        return !! e && e.offsetParent !== null;
+      };
+
+      var lightBg = expected('backgroundDefault', 'light'), darkBg = expected('backgroundDefault', 'dark');
+      x.test(await until(function() { return cell('backgroundDefault', 'light') === lightBg; }),
+        'Light cell of backgroundDefault shows its light value: ' + cell('backgroundDefault', 'light'));
+      x.test(cell('backgroundDefault', 'dark') === darkBg,
+        'Dark cell of backgroundDefault shows its dark value while the page is light: ' + cell('backgroundDefault', 'dark'));
+
+      x.test(cell('space-4', 'dark') === view.SAME, "space-4's Dark cell says Same: " + cell('space-4', 'dark'));
+      var darkShadow = foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken).find(function(t) {
+        return /^shadow/.test(t.name) && expected(t.name, 'dark') !== expected(t.name, 'light');
+      });
+      if ( darkShadow ) {
+        x.test(cell(darkShadow.name, 'dark') === expected(darkShadow.name, 'dark'),
+          darkShadow.name + ' shows its own Dark value');
+      }
+
+      theme.activeVariants = { color: 'dark' };
+      x.test(await until(function() { return cell('backgroundDefault', 'light') === lightBg; }) &&
+        cell('backgroundDefault', 'dark') === darkBg,
+        'with the page dark, the Light column still shows light values');
+      theme.activeVariants = { color: 'light' };
+
+      await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
+        theme: 'test-theme', source: 'backgroundDefault', target: '#123456', variants: { dark: '#654321' }
+      }, x));
+      x.test(await until(function() { return cell('backgroundDefault', 'light') === '#123456' && cell('backgroundDefault', 'dark') === '#654321'; }),
+        'after an override row is put, both columns show its values with no reload: ' + cell('backgroundDefault', 'light') + ' / ' + cell('backgroundDefault', 'dark'));
+
+      var blueStep = root.querySelector('[data-ramp="blue"] [data-token="blue400"]');
+      x.test(!! blueStep, 'blue400 is a step of the blue ramp line');
+      var white = root.querySelectorAll('[data-ramp="white"] [data-token]');
+      x.test(white.length >= 1 && root.querySelector('[data-ramp="white"] [data-token="white"]'), 'white is a ramp of its own');
+
+      x.test(!! root.querySelector('[data-token="backgroundBrand"] [data-form="$backgroundBrand$hover"]'),
+        '$backgroundBrand$hover is drawn under backgroundBrand');
+
+      view.filter = 'brand';
+      x.test(await until(function() { return ! shown('backgroundDefault'); }) && shown('backgroundBrand') && shown('textBrand'),
+        'filter brand leaves backgroundBrand and textBrand, hides backgroundDefault');
+      var spacing = root.querySelector('[data-group="' + view.SPACING + '"]');
+      x.test(!! spacing && spacing.offsetParent === null, 'filter brand hides the Spacing group, which has no brand token');
+      x.test(! shown('blue400'), 'filter brand hides the palette step blue400');
+      view.filter = 'BLUE4';
+      x.test(await until(function() { return shown('blue400'); }), 'the filter ignores case: BLUE4 shows blue400');
+      view.filter = '';
+
+      view.remove();
     },
 
     function testGroups(x) {

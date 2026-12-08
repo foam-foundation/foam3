@@ -57,6 +57,12 @@ foam.CLASS({
       documentation: 'background, font-size, width, border-radius or box-shadow; empty shows the value alone.'
     },
     {
+      class: 'Boolean',
+      name: 'showValue',
+      documentation: 'False draws the box alone, as a palette step, whose value is in a title instead.',
+      value: true
+    },
+    {
       class: 'String',
       name: 'text',
       documentation: 'Drawn inside the box, as Aa for a font size.'
@@ -77,7 +83,7 @@ foam.CLASS({
             .add(this.text)
           .end();
       }
-      this.start('span').addClass(this.myClass('value'), 'p-legal').add(this.value$).end();
+      if ( this.showValue ) this.start('span').addClass(this.myClass('value'), 'p-legal').add(this.value$).end();
     }
   ]
 });

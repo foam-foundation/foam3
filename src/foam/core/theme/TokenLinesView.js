@@ -67,7 +67,7 @@ foam.CLASS({
         if ( t.description ) about.start('span').addClass(self.myClass('description'), 'p-legal').add(t.description).end();
         if ( self.parent.hasForms(self.group, t) ) {
           var forms = about.start().addClass(self.myClass('forms'));
-          self.parent.FORMS.forEach(function(form) {
+          t.forms().forEach(function(form) {
             var name = t.name + '$' + form;
             forms.start('span').addClass(self.myClass('form'), 'p-legal').attrs({ 'data-form': '$' + name })
               .tag(self.group.sample, { token: t, value$: self.parent.valueOf(name, 0), showValue: false, small: true })

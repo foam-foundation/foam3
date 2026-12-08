@@ -83,6 +83,8 @@ foam.CLASS({
         choices()[0] === 'Comfortable' && choices()[1] === 'Compact',
         'an override row with a compact variant makes one density switch, Comfortable and Compact: ' + choices().join(','));
       x.test(root.querySelectorAll('[data-axis]').length === 1, 'only the density axis has a switch, color has none');
+      var heading = axis().querySelector('.p-label');
+      x.test(heading && heading.innerText.trim() === 'Density', 'the switch heading is labelized: ' + ( heading && heading.innerText ));
 
       var picked = radio('Compact');
       var columnsBefore = view.columns;
@@ -198,6 +200,9 @@ foam.CLASS({
 
       x.test(!! root.querySelector('[data-token="backgroundBrand"] [data-form="$backgroundBrand$hover"]'),
         '$backgroundBrand$hover is drawn under backgroundBrand');
+      x.test(root.querySelectorAll('[data-token="backgroundBrand"] [data-form]').length === foam.u2.ColorToken.create().forms().length &&
+        !! root.querySelector('[data-token="backgroundBrand"] [data-form="$backgroundBrand$active$foreground"]'),
+        'every form ColorToken derives is drawn, $backgroundBrand$active$foreground too');
 
       view.filter = 'brand';
       x.test(await until(function() { return ! shown('backgroundDefault'); }) && shown('backgroundBrand') && shown('textBrand'),
@@ -211,6 +216,9 @@ foam.CLASS({
       view.filter = 'backgroundBrand$hover';
       x.test(await until(function() { return shown('backgroundBrand'); }) && ! shown('backgroundDefault'),
         'the filter finds a derived form: backgroundBrand$hover shows backgroundBrand');
+      view.filter = 'backgroundDefault$disabled$foreground';
+      x.test(await until(function() { return shown('backgroundDefault'); }) && ! shown('backgroundBrand'),
+        'the filter finds a state foreground: backgroundDefault$disabled$foreground shows backgroundDefault');
       view.filter = 'BLUE4';
       x.test(await until(function() { return shown('blue400'); }), 'the filter ignores case: BLUE4 shows blue400');
       view.filter = '';

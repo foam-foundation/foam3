@@ -34,11 +34,6 @@ foam.CLASS({
     'theme?'
   ],
 
-  constants: {
-    // A ColorToken's derived forms (ColorToken.installInClass), listed under the token so $name$hover is findable.
-    FORMS: [ 'hover', 'active', 'disabled', 'foreground' ]
-  },
-
   css: `
     << {
       display: flex;
@@ -232,7 +227,7 @@ foam.CLASS({
       }, this);
       radio.data$.sub(function() { self.pickVariant(axis.id, radio.data); });
       e.start().addClass(this.myClass('axis')).attrs({ 'data-axis': axis.id, role: 'group', 'aria-label': axis.id })
-        .start('span').addClass('p-label').add(axis.id).end()
+        .start('span').addClass('p-label').add(foam.String.labelize(axis.id)).end()
         .add(radio)
       .end();
     },
@@ -292,7 +287,7 @@ foam.CLASS({
       /** The names the filter finds token by: its own and its derived forms (backgroundBrand$hover). */
       var names = [ token.name ];
       if ( this.hasForms(group, token) ) {
-        this.FORMS.forEach(function(form) { names.push(token.name + '$' + form); });
+        token.forms().forEach(function(form) { names.push(token.name + '$' + form); });
       }
       return names;
     },

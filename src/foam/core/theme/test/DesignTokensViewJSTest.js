@@ -17,8 +17,27 @@ foam.CLASS({
   methods: [
     async function runTest(x) {
       await this.testSwitches(x);
+      await this.testMenu(x);
       this.testGroups(x);
       await this.testDrawing(x);
+    },
+
+    async function testMenu(x) {
+      // Opens the screen the way the app does: the admin.design-tokens menu row and its view spec.
+      var menu = await x.menuDAO.find('admin.design-tokens');
+      x.test(!! menu, 'the admin.design-tokens menu row loads');
+      if ( ! menu ) return;
+      x.test(menu.parent === 'admin', 'the menu sits under admin');
+      var view = foam.u2.ViewSpec.createView(menu.handler.view, {}, null, x);
+      x.test(foam.core.theme.DesignTokensView.isInstance(view), "the menu's view is a DesignTokensView");
+      view.write(x.document.body);
+      var found = false;
+      for ( var i = 0 ; i < 40 && ! found ; i++ ) {
+        found = !! view.el_() && !! view.el_().querySelector('[data-token="backgroundDefault"]');
+        if ( ! found ) await new Promise(function(r) { setTimeout(r, 100); });
+      }
+      x.test(found, 'the screen opened from the menu draws backgroundDefault');
+      view.remove();
     },
 
     async function testSwitches(x) {
@@ -62,9 +81,13 @@ foam.CLASS({
         'an override row with a compact variant makes one density switch, Comfortable and compact: ' + choices().join(','));
       x.test(root.querySelectorAll('[data-axis]').length === 1, 'only the density axis has a switch, color has none');
 
-      radio('compact').click();
+      var picked = radio('compact');
+      var columnsBefore = view.columns;
+      picked.click();
       x.test(await until(function() { return theme.activeVariants.density === 'compact'; }),
         'choosing compact sets activeVariants.density to compact');
+      x.test(await until(function() { return view.columns !== columnsBefore; }) && radio('compact') === picked,
+        'the pick remakes the columns but not the radios, so keyboard focus stays on the radio');
       x.test(theme.activeVariants.color === 'light', 'choosing compact keeps the color variant');
       radio('Comfortable').click();
       x.test(await until(function() { return ! ( 'density' in theme.activeVariants ); }),
@@ -136,8 +159,10 @@ foam.CLASS({
           darkShadow.name + ' shows its own Dark value');
       }
 
+      var before = view.columns;
       theme.activeVariants = { color: 'dark' };
-      x.test(await until(function() { return cell('backgroundDefault', 'light') === lightBg; }) &&
+      x.test(await until(function() { return view.columns !== before; }), 'the page going dark remakes the columns');
+      x.test(cell('backgroundDefault', 'light') === lightBg &&
         cell('backgroundDefault', 'dark') === darkBg,
         'with the page dark, the Light column still shows light values');
       theme.activeVariants = { color: 'light' };
@@ -206,6 +231,7 @@ foam.CLASS({
       expectIn('header-xl',         'Type');
       expectIn('space-4',           'Spacing');
       expectIn('inputHeight',       'Controls');
+      expectIn('dropdownIcon',      'Controls');
       expectIn('radius-md',         'Radius');
       expectIn('shadow-lg',         'Shadow');
       expectIn('z-nav',             'Layers');

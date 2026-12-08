@@ -117,12 +117,18 @@ foam.CLASS({
       documentation: 'Axis to the label of its default choice, as { density: "Comfortable" }; Default otherwise.'
     },
     {
+      class: 'Int',
+      name: 'rowsLoaded_',
+      documentation: 'Counts the override service reloads; axes depends on it.'
+    },
+    {
       class: 'Array',
       name: 'axes',
       factory: null, // Array's own factory would win over the expression and axes would stay [].
       documentation: `[ { id, choices } ] for each variant axis but color that has a variant; choices are
-        [ value, label ] pairs, the default ('') first. Made again with the columns, so a new override row shows.`,
-      expression: function(columns, defaultLabels) {
+        [ value, label ] pairs, the default ('') first. Made again only when the override rows reload (rowsLoaded_),
+        not on a pick: a pick moves activeVariants, and remaking axes then would redraw the radios and lose focus.`,
+      expression: function(rowsLoaded_, defaultLabels) {
         var self = this;
         var keys = {};
         this.tokens().forEach(function(t) {
@@ -163,11 +169,12 @@ foam.CLASS({
           group(this.BORDERS,  named(/^border/), colour),
           group(this.STATUS,   named(/^(status|destructive$|info$|warn$|success$)/), colour),
           group(this.HINTS,    named(/^hint/), colour),
+          // Controls before Palette: dropdownIcon is a ColorToken, and Palette takes every ColorToken left.
+          group(this.CONTROLS, named(/^(input|dropdownIcon$)/)),
           group(this.PALETTE,  this.INSTANCE_OF(foam.u2.ColorToken), colour, { class: 'foam.core.theme.TokenRampsView' }),
           group(this.TYPE,     named(/^(header|body)-/), sample('font-size', 'Aa')),
           group(this.FONTS,    named(/^font/)),
           group(this.SPACING,  named(/^space-/), sample('width')),
-          group(this.CONTROLS, named(/^(input|dropdownIcon$)/)),
           group(this.RADIUS,   named(/^radius/), sample('border-radius')),
           group(this.SHADOW,   named(/^shadow/), sample('box-shadow')),
           group(this.LAYERS,   named(/^z-/)),
@@ -201,7 +208,7 @@ foam.CLASS({
         .end();
       });
       if ( this.theme ) this.onDetach(this.theme.activeVariants$.sub(this.onThemeChange));
-      if ( this.cssTokenOverrideService ) this.onDetach(this.cssTokenOverrideService.cacheUpdated.sub(this.onThemeChange));
+      if ( this.cssTokenOverrideService ) this.onDetach(this.cssTokenOverrideService.cacheUpdated.sub(this.onRowsChange));
     },
 
     function renderAxis(e, axis) {
@@ -295,8 +302,18 @@ foam.CLASS({
       name: 'onThemeChange',
       isMerged: true,
       delay: 16,
-      documentation: 'The live variants moved or the override rows reloaded: make the column copies again.',
+      documentation: 'The live variants moved: make the column copies again.',
       code: function() { this.columns = this.makeColumns_(); }
+    },
+    {
+      name: 'onRowsChange',
+      isMerged: true,
+      delay: 16,
+      documentation: 'The override rows reloaded: the columns resolve again and a new variant may need a switch.',
+      code: function() {
+        this.rowsLoaded_++;
+        this.columns = this.makeColumns_();
+      }
     }
   ]
 });

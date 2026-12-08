@@ -65,7 +65,9 @@ foam.CLASS({
         var about = line.start().addClass(self.myClass('about'));
         about.start('span').addClass(self.myClass('name'), 'p-semiBold').add('$' + t.name).end();
         if ( t.description ) about.start('span').addClass(self.myClass('description'), 'p-legal').add(t.description).end();
-        if ( foam.u2.ColorToken.isInstance(t) ) {
+        // Forms only where the group samples colours: a ColorToken whose value is no colour (dropdownIcon, in
+        // Controls) cannot derive $hover, and the derivation throws.
+        if ( foam.u2.ColorToken.isInstance(t) && self.group.sample.cssProperty === 'background' ) {
           var forms = about.start().addClass(self.myClass('forms'));
           self.parent.FORMS.forEach(function(form) {
             var name = t.name + '$' + form;

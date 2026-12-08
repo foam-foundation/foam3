@@ -10,8 +10,6 @@ foam.CLASS({
 
   documentation: 'Modelled log output.',
 
-  ids: [ 'hostname', 'created', 'seq' ],
-
   javaImports: [
     'foam.lang.X',
     'foam.log.LogLevel',
@@ -44,11 +42,13 @@ foam.CLASS({
   properties: [
     {
       name: 'hostname',
+      shortName: 'h',
       class: 'String',
       visibility: 'RO',
     },
     {
       name: 'created',
+      shortName: 'c',
       class: 'Long',
       visibility: 'RO',
       javaFactory: 'return System.currentTimeMillis();',
@@ -62,6 +62,7 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.auth.User',
       name: 'createdBy',
+      shortName: 'cb',
       documentation: `The unique identifier of the user.`,
       visibility: 'RO',
       tableCellFormatter: function(value, obj, axiom) {
@@ -81,6 +82,7 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.auth.User',
       name: 'createdByAgent',
+      shortName: 'ca',
       documentation: `The unique identifier of the agent`,
       visibility: 'RO',
       tableCellFormatter: function(value, obj, axiom) {
@@ -98,12 +100,14 @@ foam.CLASS({
     },
     {
       name: 'thread',
+      shortName: 't',
       class: 'String',
       visibility: 'RO',
       javaFactory: `return Thread.currentThread().getName();`,
     },
     {
       name: 'severity',
+      shortName: 's',
       class: 'Enum',
       of: 'foam.log.LogLevel',
       javaFormatJSON: 'formatter.output(get_(obj).getName());',
@@ -119,13 +123,16 @@ foam.CLASS({
       tableWidth: 90
     },
     {
-      name: 'seq',
-      class: 'Long',
-      documentation: 'Counts messages since start; set by LogMessageDAO.',
-      visibility: 'HIDDEN'
+      name: 'id',
+      class: 'String',
+      documentation: 'GUID, so messages store-and-forwarded from several instances never share an id.',
+      visibility: 'HIDDEN',
+      factory: function() { return foam.uuid.randomGUID(); },
+      javaFactory: 'return java.util.UUID.randomUUID().toString();'
     },
     {
       name: 'message',
+      shortName: 'm',
       class: 'String',
       label: 'Log Message',
       view: { class: 'foam.u2.tag.TextArea', rows: 10, cols: 100 },

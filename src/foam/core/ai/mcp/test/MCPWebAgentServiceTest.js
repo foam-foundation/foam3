@@ -11,8 +11,9 @@ foam.CLASS({
   extends: 'foam.core.test.Test',
 
   documentation: `service_call and service_getOf against nextDateService, a served service with a
-    skeleton: the methods listed, an object and an int argument converted, Date results as epoch
-    milliseconds, and the refusals: no service.<name> permission, a DAO, an unknown method.`,
+    skeleton: the methods listed, an object and an int argument converted, Date results as
+    __Timestamp__ epoch milliseconds, a List result filtered like dao_find, and the refusals: no service.<name>
+    permission, a DAO, an unknown method.`,
 
   javaImports: [
     'com.fasterxml.jackson.databind.ObjectMapper',
@@ -42,6 +43,8 @@ foam.CLASS({
         catch ( Throwable t ) { test(false, "testGetOf threw: " + t); }
         try { testCall(x); }
         catch ( Throwable t ) { test(false, "testCall threw: " + t); }
+        try { testResultsFiltered(x); }
+        catch ( Throwable t ) { test(false, "testResultsFiltered threw: " + t); }
         try { testRefusals(x); }
         catch ( Throwable t ) { test(false, "testRefusals threw: " + t); }
       `
@@ -137,9 +140,34 @@ foam.CLASS({
         Date[] expected = new NextDate().getNextDates(y, schedule, 3);
 
         test(answer instanceof List && ((List) answer).size() == 3, "three dates come back: " + answer);
+        // A Date outside an object's property is FOAM's typed {"class":"__Timestamp__","value":ms}.
         boolean same = expected.length == 3;
-        for ( int i = 0 ; same && i < 3 ; i++ ) same = ((Number) ((List) answer).get(i)).longValue() == expected[i].getTime();
-        test(same, "the dates are the service's own, as epoch milliseconds: " + answer);
+        for ( int i = 0 ; same && i < 3 ; i++ ) {
+          Map date = (Map) ((List) answer).get(i);
+          same = "__Timestamp__".equals(date.get("class")) && ((Number) date.get("value")).longValue() == expected[i].getTime();
+        }
+        test(same, "the dates are the service's own, as __Timestamp__ epoch milliseconds: " + answer);
+      `
+    },
+    {
+      name: 'testResultsFiltered',
+      args: 'X x',
+      documentation: 'A List result is JSON, and a property the user may not read (CSpec.boxClass) is left out, as dao_find leaves it out.',
+      javaCode: `
+        CSpec spec = new CSpec();
+        spec.setName("someService");
+        spec.setBoxClass("foam.core.cron.NextDateServiceSkeleton");
+        String json = new MCPWebAgent().valueToJSON(getContext(x, true), List.of(spec));
+        Object parsed;
+        try {
+          parsed = MAPPER.readValue(json, Object.class);
+        } catch ( Exception e ) {
+          throw new RuntimeException(json, e);
+        }
+        test(parsed instanceof List && ((List) parsed).size() == 1, "a List comes back as a JSON array: " + json);
+        Map row = (Map) ((List) parsed).get(0);
+        test("someService".equals(row.get("name")), "its object's readable properties are there: " + row);
+        test(! row.containsKey("boxClass"), "boxClass needs cspec.ro.boxclass, which the user lacks: " + row);
       `
     },
     {

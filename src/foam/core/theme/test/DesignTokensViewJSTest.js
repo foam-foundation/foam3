@@ -111,6 +111,22 @@ foam.CLASS({
       x.test(cell('backgroundDefault', 'dark') === darkBg,
         'Dark cell of backgroundDefault shows its dark value while the page is light: ' + cell('backgroundDefault', 'dark'));
 
+      var painted = function(sel) {
+        var box = root.querySelector(sel + ' .foam-core-theme-TokenSample-box');
+        return box ? window.getComputedStyle(box).backgroundColor : null;
+      };
+      var rgb = function(hex) {
+        var n = parseInt(hex.slice(1), 16);
+        return 'rgb(' + ( n >> 16 ) + ', ' + ( ( n >> 8 ) & 255 ) + ', ' + ( n & 255 ) + ')';
+      };
+      var brandLight = expected('backgroundBrand', 'light'), brandDark = expected('backgroundBrand', 'dark');
+      x.test(painted('[data-token="backgroundBrand"] [data-column="light"]') === rgb(brandLight) &&
+        painted('[data-token="backgroundBrand"] [data-column="dark"]') === rgb(brandDark),
+        'the backgroundBrand swatches are painted in its light and dark colours: ' +
+        painted('[data-token="backgroundBrand"] [data-column="light"]') + ' / ' + painted('[data-token="backgroundBrand"] [data-column="dark"]'));
+      var hover = painted('[data-form="$backgroundBrand$hover"]');
+      x.test(!! hover && hover !== 'rgba(0, 0, 0, 0)', 'the $backgroundBrand$hover swatch is painted: ' + hover);
+
       x.test(cell('space-4', 'dark') === view.SAME, "space-4's Dark cell says Same: " + cell('space-4', 'dark'));
       var darkShadow = foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken).find(function(t) {
         return /^shadow/.test(t.name) && expected(t.name, 'dark') !== expected(t.name, 'light');

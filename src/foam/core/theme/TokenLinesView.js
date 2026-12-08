@@ -41,6 +41,11 @@ foam.CLASS({
       gap: $space-1 $space-3;
       color: $textTertiary;
     }
+    <<form {
+      display: inline-flex;
+      align-items: center;
+      gap: $space-1;
+    }
   `,
 
   properties: [
@@ -58,14 +63,14 @@ foam.CLASS({
           .attrs({ 'data-token': t.name })
           .show(self.parent.matches(t.name));
         var about = line.start().addClass(self.myClass('about'));
-        about.start('code').addClass(self.myClass('name'), 'p-semiBold').add('$' + t.name).end();
+        about.start('span').addClass(self.myClass('name'), 'p-semiBold').add('$' + t.name).end();
         if ( t.description ) about.start('span').addClass(self.myClass('description'), 'p-legal').add(t.description).end();
         if ( foam.u2.ColorToken.isInstance(t) ) {
           var forms = about.start().addClass(self.myClass('forms'));
           self.parent.FORMS.forEach(function(form) {
             var name = t.name + '$' + form;
-            forms.start('span').addClass('p-legal').attrs({ 'data-form': '$' + name })
-              .tag(self.group.sample, { token: t, value$: self.parent.valueOf(name, 0), showValue: false })
+            forms.start('span').addClass(self.myClass('form'), 'p-legal').attrs({ 'data-form': '$' + name })
+              .tag(self.group.sample, { token: t, value$: self.parent.valueOf(name, 0), showValue: false, small: true })
               .add('$' + form)
             .end();
           });

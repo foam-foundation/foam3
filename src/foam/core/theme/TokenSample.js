@@ -12,8 +12,9 @@ foam.CLASS({
   documentation: `
     One token value drawn as a small box with one CSS property set to it: a colour swatch (background), a type
     sample (font-size, with text), a spacing bar (width), a corner (border-radius) or a shadow (box-shadow).
-    With no cssProperty only the value is shown. The value reaches the CSS as the custom property --token-value,
-    so each kind of box is a rule in css below and the element carries no style of its own beyond that one value.
+    With no cssProperty only the value is shown. The box carries the value as its one inline style (cssProperty set
+    to value); the rest of each kind of box is a rule in css below. Not a custom property: u2's style() assigns
+    element.style[key], which ignores names that start with two dashes.
   `,
 
   css: `
@@ -30,11 +31,11 @@ foam.CLASS({
       border: 1px solid $borderLight;
       border-radius: $radius-sm;
     }
-    <<background <<box { background: var(--token-value); }
-    <<font-size <<box { width: auto; height: auto; border: none; font-size: var(--token-value); line-height: 1; }
-    <<width <<box { width: var(--token-value); height: $space-2; border: none; background: $backgroundBrand; }
-    <<border-radius <<box { border-radius: var(--token-value); background: $backgroundSecondary; }
-    <<box-shadow <<box { border: none; box-shadow: var(--token-value); background: $backgroundDefault; }
+    <<small <<box { width: $space-4; height: $space-4; }
+    <<font-size <<box { width: auto; height: auto; border: none; line-height: 1; }
+    <<width <<box { height: $space-2; border: none; background: $backgroundBrand; }
+    <<border-radius <<box { background: $backgroundSecondary; }
+    <<box-shadow <<box { border: none; background: $backgroundDefault; }
     <<value {
       color: $textSecondary;
       overflow-wrap: anywhere;
@@ -63,6 +64,11 @@ foam.CLASS({
       value: true
     },
     {
+      class: 'Boolean',
+      name: 'small',
+      documentation: 'A half-size box, as for the derived forms listed under a token.'
+    },
+    {
       class: 'String',
       name: 'text',
       documentation: 'Drawn inside the box, as Aa for a font size.'
@@ -74,12 +80,15 @@ foam.CLASS({
       var self = this;
       this.addClass();
       if ( this.cssProperty ) {
+        var style = {};
+        style[this.cssProperty] = this.value$;
         this.addClass(this.myClass(this.cssProperty))
+          .enableClass(this.myClass('small'), this.small)
           .start()
             .addClass(this.myClass('box'))
             .attrs({ 'aria-hidden': 'true' })
-            // lint-ok: inline-style the token value is the data shown; css above decides what it paints
-            .style({ '--token-value': this.value$ })
+            // lint-ok: inline-style the token value is the data shown; css above decides the rest of the box
+            .style(style)
             .add(this.text)
           .end();
       }

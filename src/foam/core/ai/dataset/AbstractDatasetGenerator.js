@@ -27,6 +27,7 @@ foam.CLASS({
     'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
     'foam.ai.llm.LLMService',
+    'foam.core.logger.Loggers',
     'foam.dao.DAO',
     'java.util.ArrayList',
     'java.util.Arrays',
@@ -238,7 +239,7 @@ foam.CLASS({
             List<String> cl = new ArrayList<>(Arrays.asList(chunks));
             Collections.shuffle(cl);
             chunks = cl.subList(0, maxChunks).toArray(new String[0]);
-            System.out.println("[DatasetGenerator] " + item + " — sampled " + maxChunks + "/" + cl.size() + " chunks");
+            Loggers.logger(x, this).info(item, "sampled", maxChunks + "/" + cl.size(), "chunks");
           }
         }
 
@@ -253,11 +254,11 @@ foam.CLASS({
             if ( json == null ) continue;
             stored += parseAndStore_(x, json, item, category, dao);
           } catch ( Exception e ) {
-            System.err.println("[DatasetGenerator] LLM/store error for chunk in " + item + ": " + e.getMessage());
+            Loggers.logger(x, this).error("LLM/store error for chunk", item, e);
           }
         }
         if ( stored > 0 )
-          System.out.println("[DatasetGenerator] " + item + " -> " + stored + " samples");
+          Loggers.logger(x, this).info(item, stored, "samples");
       `
     },
     {
@@ -306,9 +307,8 @@ foam.CLASS({
         LLMResponse resp = llm.complete(x, req);
 
         if ( "length".equals(resp.getStopReason()) ) {
-          System.out.println("[DatasetGenerator] TRUNCATED (maxTokens=" + getMaxTokens()
-            + "): " + item + " — response cut off, skipping chunk."
-            + " Increase maxTokens or reduce maxChunkSize.");
+          Loggers.logger(x, this).warning("Response truncated, skipping chunk", item,
+            "maxTokens=" + getMaxTokens(), "Increase maxTokens or reduce maxChunkSize");
           return null;
         }
 
@@ -339,8 +339,8 @@ foam.CLASS({
         } catch ( Exception e ) {
           samples = extractSamplesFallback_(cleaned);
           if ( samples == null || samples.length() == 0 ) {
-            System.err.println("[DatasetGenerator] Skipping unparseable LLM response for " + sourceId
-              + " (bad JSON from model — likely unescaped quotes in output field)");
+            Loggers.logger(x, this).warning("Skipping unparseable LLM response", sourceId,
+              "bad JSON from model, likely unescaped quotes in the output field");
             return 0;
           }
         }
@@ -364,8 +364,8 @@ foam.CLASS({
           }
 
           if ( ! output.contains("{") ) {
-            System.out.println("[DatasetGenerator] Skipping prose-only sample for " + sourceId
-              + ": " + instruction.substring(0, Math.min(60, instruction.length())));
+            Loggers.logger(x, this).warning("Skipping prose-only sample", sourceId,
+              instruction.substring(0, Math.min(60, instruction.length())));
             continue;
           }
 

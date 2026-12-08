@@ -6,6 +6,8 @@
 
 package foam.core.ai.dataset;
 
+import foam.core.logger.Logger;
+import foam.core.logger.Loggers;
 import foam.lang.X;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,13 +38,14 @@ public class FileCrawler extends AbstractFileCrawler {
 
   @Override
   public List collect(X x) {
+    Logger            logger   = Loggers.logger(x, this);
     List<Path>        paths    = new ArrayList<>();
     Map<String, Integer> perPath = new LinkedHashMap<>();
 
     for ( String rootPath : getSourcePaths() ) {
       Path root = Paths.get(rootPath);
       if ( ! Files.isDirectory(root) ) {
-        System.err.println("[FileCrawler] Not a directory, skipping: " + rootPath);
+        logger.warning("Not a directory, skipping", rootPath);
         continue;
       }
       int before = paths.size();
@@ -52,7 +55,7 @@ public class FileCrawler extends AbstractFileCrawler {
             .filter(p -> withinSizeLimit_(p))
             .forEach(paths::add);
       } catch ( IOException e ) {
-        System.err.println("[FileCrawler] Walk failed for " + rootPath + ": " + e.getMessage());
+        logger.warning("Walk failed", rootPath, e.getMessage());
       }
       perPath.put(rootPath, paths.size() - before);
     }
@@ -66,15 +69,12 @@ public class FileCrawler extends AbstractFileCrawler {
 
     int total  = paths.size();
     int capped = items.size();
-    StringBuilder sb = new StringBuilder("\n[FileCrawler] ┌────────────────────────────────────────────────────\n");
     for ( Map.Entry<String, Integer> e : perPath.entrySet() )
-      sb.append("[FileCrawler] │  ").append(e.getKey()).append(" : ").append(e.getValue()).append("\n");
+      logger.info(e.getKey(), e.getValue());
     if ( perPath.size() > 1 )
-      sb.append("[FileCrawler] │  TOTAL : ").append(total).append("\n");
+      logger.info("TOTAL", total);
     if ( capped < total )
-      sb.append("[FileCrawler] │  Capped to : ").append(capped).append("\n");
-    sb.append("[FileCrawler] └────────────────────────────────────────────────────\n");
-    System.out.println(sb);
+      logger.info("Capped to", capped);
 
     return items;
   }
@@ -84,7 +84,7 @@ public class FileCrawler extends AbstractFileCrawler {
     try {
       return Files.readString(Paths.get(item), StandardCharsets.UTF_8);
     } catch ( IOException e ) {
-      System.err.println("[FileCrawler] Cannot read " + item + ": " + e.getMessage());
+      Loggers.logger(x, this).warning("Cannot read", item, e.getMessage());
       return null;
     }
   }

@@ -1,5 +1,6 @@
 p({"class":"foam.u2.test.CSSTokensJSTest","id":"CSSTokensJSTest"})
 p({"class":"foam.u2.test.CSSStatusTokensJSTest","id":"CSSStatusTokensJSTest"})
+p({"class":"foam.u2.test.CSSTokenDescriptionsJSTest","id":"CSSTokenDescriptionsJSTest"})
 p({"class":"foam.u2.test.CSSTokensContrastTest","id":"CSSTokensContrastTest"})
 p({"class":"foam.u2.test.ColorParseTest","id":"ColorParseTest"})
 p({"class":"foam.u2.test.CSSTokensContrastPairsTest","id":"CSSTokensContrastPairsTest"})

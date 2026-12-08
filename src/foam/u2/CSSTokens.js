@@ -160,22 +160,21 @@ foam.CLASS({
     { name: 'success', value: '#34CF56', variants: { dark: { value: '$green200' } } },
 
     // HINTS
-    { name: 'hintBackground',         value:'#d9f6ff', variants: { dark: { value: '#0F2A3A' } } },
-    { name: 'hintBorder',             value:'#a8ceef', variants: { dark: { value: '#1E4D6B' } } },
-    { name: 'hintText',               value:'#2170b5', variants: { dark: { value: '#7CC0F0' } } },
-    { name: 'hintImportantBackground', value:'#efe6ff', variants: { dark: { value: '#2A1A3F' } } },
-    { name: 'hintImportantBorder',    value:'#c9b1ef', variants: { dark: { value: '#4D2E7A' } } },
-    { name: 'hintImportantText',      value:'#6e3fb8', variants: { dark: { value: '#C4A4F5' } } },
-    { name: 'hintWarningBackground',  value:'#fff2d9', variants: { dark: { value: '#3A2A0F' } } },
-    { name: 'hintWarningBorder',      value:'#efc7a8', variants: { dark: { value: '#6B4D1E' } } },
-    { name: 'hintWarningText',        value:'#875e17', variants: { dark: { value: '#F0C87C' } } },
-    { name: 'hintDangerBackground',   value:'#ffd9d9', variants: { dark: { value: '#3A1414' } } },
-    { name: 'hintDangerBorder',       value:'#efa8a8', variants: { dark: { value: '#6B2626' } } },
-    { name: 'hintDangerText',         value:'#a52222', variants: { dark: { value: '#F08C8C' } } },
-    { name: 'hintSuccessBackground',  value:'#daffd9', variants: { dark: { value: '#123A14' } } },
-    { name: 'hintSuccessBorder',      value:'#a8efa8', variants: { dark: { value: '#226B26' } } },
-    { name: 'hintSuccessText',        value:'#227218', variants: { dark: { value: '#8CE08C' } } },
-
+    { name: 'hintBackground',         value:'#d9f6ff', variants: { dark: { value: '#0F2A3A' } }, description: 'Info hint fill: Info banners.' },
+    { name: 'hintBorder',             value:'#a8ceef', variants: { dark: { value: '#1E4D6B' } }, description: 'Info hint border: Info banners.' },
+    { name: 'hintText',               value:'#2170b5', variants: { dark: { value: '#7CC0F0' } }, description: 'Info hint text: Info banners.' },
+    { name: 'hintImportantBackground', value:'#efe6ff', variants: { dark: { value: '#2A1A3F' } }, description: 'Important hint fill: Banners for notes that need attention.' },
+    { name: 'hintImportantBorder',    value:'#c9b1ef', variants: { dark: { value: '#4D2E7A' } }, description: 'Important hint border: Banners for notes that need attention.' },
+    { name: 'hintImportantText',      value:'#6e3fb8', variants: { dark: { value: '#C4A4F5' } }, description: 'Important hint text: Banners for notes that need attention.' },
+    { name: 'hintWarningBackground',  value:'#fff2d9', variants: { dark: { value: '#3A2A0F' } }, description: 'Warning hint fill: Warning banners.' },
+    { name: 'hintWarningBorder',      value:'#efc7a8', variants: { dark: { value: '#6B4D1E' } }, description: 'Warning hint border: Warning banners.' },
+    { name: 'hintWarningText',        value:'#875e17', variants: { dark: { value: '#F0C87C' } }, description: 'Warning hint text: Warning banners.' },
+    { name: 'hintDangerBackground',   value:'#ffd9d9', variants: { dark: { value: '#3A1414' } }, description: 'Danger hint fill: Error banners.' },
+    { name: 'hintDangerBorder',       value:'#efa8a8', variants: { dark: { value: '#6B2626' } }, description: 'Danger hint border: Error banners.' },
+    { name: 'hintDangerText',         value:'#a52222', variants: { dark: { value: '#F08C8C' } }, description: 'Danger hint text: Error banners.' },
+    { name: 'hintSuccessBackground',  value:'#daffd9', variants: { dark: { value: '#123A14' } }, description: 'Success hint fill: Success banners.' },
+    { name: 'hintSuccessBorder',      value:'#a8efa8', variants: { dark: { value: '#226B26' } }, description: 'Success hint border: Success banners.' },
+    { name: 'hintSuccessText',        value:'#227218', variants: { dark: { value: '#8CE08C' } }, description: 'Success hint text: Success banners.' },
     // SEMANTIC TOKENS
     // For semantic tokens we use the term brand instead of primary for two reasons:
     // 1. Default, secondary, and tertiary are three variations of the semantic tokens so primary might cause confusion
@@ -185,80 +184,68 @@ foam.CLASS({
     // Dark surfaces are dark grey, not black, and get lighter the higher they sit
     // (default < secondary < tertiary/hover). Pure black halos light text and
     // hides elevation; see NN/g, "Dark Mode: How Users Think About It".
-    { name: 'backgroundDefault', value: '$white', variants: { dark: { value: '$black200' } } },
-    { name: 'backgroundSecondary', value: '$grey50', variants: { dark: { value: '$black100' } } },
-    { name: 'backgroundTertiary', value: '$grey100', variants: { dark: { value: '$black50' } } },
-    { name: 'backgroundHover', value: '$backgroundTertiary' },
-
-    { name: 'backgroundBrand', value: '$primary400', variants: { dark: { value: '$primary300' } } },
-    { name: 'backgroundBrandSecondary', value: '$primary600', variants: { dark: { value: '$primary200' } } },
-    { name: 'backgroundBrandTertiary', value: '$primary50', variants: { dark: { value: '$primary500' } } },
-
+    { name: 'backgroundDefault', value: '$white', variants: { dark: { value: '$black200' } }, description: 'Page background: Behind everything.' },
+    { name: 'backgroundSecondary', value: '$grey50', variants: { dark: { value: '$black100' } }, description: 'Subtle background: Panels, table headers, the sidebar.' },
+    { name: 'backgroundTertiary', value: '$grey100', variants: { dark: { value: '$black50' } }, description: 'Raised background: Cards and controls that sit one step up.' },
+    { name: 'backgroundHover', value: '$backgroundTertiary', description: 'Hover background: Rows and menu items under the pointer.' },
+    { name: 'backgroundBrand', value: '$primary400', variants: { dark: { value: '$primary300' } }, description: 'Brand fill: Primary buttons, checked boxes, active markers.' },
+    { name: 'backgroundBrandSecondary', value: '$primary600', variants: { dark: { value: '$primary200' } }, description: 'Strong brand fill: Pressed and emphasised brand areas.' },
+    { name: 'backgroundBrandTertiary', value: '$primary50', variants: { dark: { value: '$primary500' } }, description: 'Soft brand fill: Selected rows and menu items.' },
     // Inverse surfaces step toward the page: default is the strongest contrast
     // against backgroundDefault, secondary a step back. Light runs
     // $black700 < $grey500; dark runs $grey300 (light grey, not near-white,
     // same reason the dark surfaces are not pure black) > $grey400.
-    { name: 'backgroundInverse', value: '$black700', variants: { dark: { value: '$grey300' } } },
-    { name: 'backgroundInverseSecondary', value: '$grey500', variants: { dark: { value: '$grey400' } } },
-    { name: 'backgroundInverseTertiary', value: '$grey400', variants: { dark: { value: '$grey500' } } },
-
+    { name: 'backgroundInverse', value: '$black700', variants: { dark: { value: '$grey300' } }, description: 'Inverse background: Tooltips and dark-on-light chips.' },
+    { name: 'backgroundInverseSecondary', value: '$grey500', variants: { dark: { value: '$grey400' } }, description: 'Inverse, softer: Secondary inverse areas.' },
+    { name: 'backgroundInverseTertiary', value: '$grey400', variants: { dark: { value: '$grey500' } }, description: 'Inverse, softest: Tertiary inverse areas.' },
     // Destructive buttons keep the light ramp in dark. textOnDestructive is
     // $white in both modes and white on $destructive300 is 3.99:1, under the
     // 4.5:1 AA floor; $destructive400 gives 4.83:1 with white and 3.37:1
     // against $black200, so unlike backgroundBrand (blue400 is 2.18:1 against
     // the dark surface, hence its step to primary300) red needs no lighter step.
-    { name: 'backgroundDestructive', value: '$destructive400' },
-    { name: 'backgroundDestructiveSecondary', value: '$destructive500' },
-    { name: 'backgroundDestructiveTertiary', value: '$destructive50', variants: { dark: { value: '$destructive700' } } },
-
+    { name: 'backgroundDestructive', value: '$destructive400', description: 'Danger fill: Delete buttons.' },
+    { name: 'backgroundDestructiveSecondary', value: '$destructive500', description: 'Strong danger fill: Pressed delete buttons.' },
+    { name: 'backgroundDestructiveTertiary', value: '$destructive50', variants: { dark: { value: '$destructive700' } }, description: 'Soft danger fill: Error banners and rows.' },
     // TEXT
-    { name: 'textDefault', value: '$black', variants: { dark: { value: '$neutral100' } } },
-    { name: 'textSecondary', value: '$grey700', variants: { dark: { value: '$neutral300' } } },
-    { name: 'textTertiary', value: '$grey500', variants: { dark: { value: '$neutral400' } } },
+    { name: 'textDefault', value: '$black', variants: { dark: { value: '$neutral100' } }, description: 'Main text: Headings and body copy.' },
+    { name: 'textSecondary', value: '$grey700', variants: { dark: { value: '$neutral300' } }, description: 'Secondary text: Labels and supporting copy.' },
+    { name: 'textTertiary', value: '$grey500', variants: { dark: { value: '$neutral400' } }, description: 'Quiet text: Placeholders, hints, timestamps.' },
     { name: 'dropdownIcon', value: 'currentColor'},
 
-    { name: 'textBrand', value: '$primary400', variants: { dark: { value: '$primary200' } } },
-    { name: 'textBrandSecondary', value: '$primary700', variants: { dark: { value: '$primary50' } } },
-    { name: 'textBrandTertiary', value: '$primary50', variants: { dark: { value: '$primary500' } } },
-
-    { name: 'textDestructive', value: '$destructive400', variants: { dark: { value: '$destructive200' } } },
-
-    { name: 'textOnBrand', value: '$white' },
-
-    { name: 'textOnInverse', value: '$white', variants: { dark: { value: '$black' } } },
-
-    { name: 'textOnDestructive', value: '$white' },
-
-    { name: 'link', value: '$blue200', variants: { dark: { value: '$blue100' } } },
-
+    { name: 'textBrand', value: '$primary400', variants: { dark: { value: '$primary200' } }, description: 'Brand text: Selected items, active tabs.' },
+    { name: 'textBrandSecondary', value: '$primary700', variants: { dark: { value: '$primary50' } }, description: 'Strong brand text: Brand text on soft brand fills.' },
+    { name: 'textBrandTertiary', value: '$primary50', variants: { dark: { value: '$primary500' } }, description: 'Soft brand text: Brand text on strong brand fills.' },
+    { name: 'textDestructive', value: '$destructive400', variants: { dark: { value: '$destructive200' } }, description: 'Error text: Validation messages.' },
+    { name: 'textOnBrand', value: '$white', description: 'Text on brand: Labels on primary buttons.' },
+    { name: 'textOnInverse', value: '$white', variants: { dark: { value: '$black' } }, description: 'Text on inverse: Text in tooltips.' },
+    { name: 'textOnDestructive', value: '$white', description: 'Text on danger: Labels on delete buttons.' },
+    { name: 'link', value: '$blue200', variants: { dark: { value: '$blue100' } }, description: 'Links: Inline links.' },
     // STATUS (enum pills, badges, chips): one text/background pair per meaning.
     // Light is ink on a tint (700 on 50); dark inverts the pair on the ramp,
     // with text at 100 where 200 fell under 4.5:1 (warn 4.61:1, danger 6.10:1).
-    { name: 'statusSuccessText',       value: '$success700',     variants: { dark: { value: '$success200' } } },
-    { name: 'statusSuccessBackground', value: '$success50',      variants: { dark: { value: '$success700' } } },
-    { name: 'statusWarnText',          value: '$warn700',        variants: { dark: { value: '$warn100' } } },
-    { name: 'statusWarnBackground',    value: '$warn50',         variants: { dark: { value: '$warn700' } } },
-    { name: 'statusDangerText',        value: '$destructive500', variants: { dark: { value: '$destructive100' } } },
+    { name: 'statusSuccessText',       value: '$success700',     variants: { dark: { value: '$success200' } }, description: 'Success pill text: Published, done, active.' },
+    { name: 'statusSuccessBackground', value: '$success50',      variants: { dark: { value: '$success700' } }, description: 'Success pill fill: Published, done, active.' },
+    { name: 'statusWarnText',          value: '$warn700',        variants: { dark: { value: '$warn100' } }, description: 'Warning pill text: Needs review, pending.' },
+    { name: 'statusWarnBackground',    value: '$warn50',         variants: { dark: { value: '$warn700' } }, description: 'Warning pill fill: Needs review, pending.' },
+    { name: 'statusDangerText',        value: '$destructive500', variants: { dark: { value: '$destructive100' } }, description: 'Danger pill text: Failed, blocked.' },
     // Same pair as backgroundDestructiveTertiary in both modes; one source.
-    { name: 'statusDangerBackground',  value: '$backgroundDestructiveTertiary' },
-    { name: 'statusInfoText',          value: '$primary400',     variants: { dark: { value: '$primary200' } } },
-    { name: 'statusInfoBackground',    value: '$primary50',      variants: { dark: { value: '$primary700' } } },
-    { name: 'statusNeutralText',       value: '$grey700',        variants: { dark: { value: '$neutral300' } } },
-    { name: 'statusNeutralBackground', value: '$grey100',        variants: { dark: { value: '$neutral700' } } },
-
+    { name: 'statusDangerBackground',  value: '$backgroundDestructiveTertiary', description: 'Danger pill fill: Failed, blocked.' },
+    { name: 'statusInfoText',          value: '$primary400',     variants: { dark: { value: '$primary200' } }, description: 'Info pill text: Running, new.' },
+    { name: 'statusInfoBackground',    value: '$primary50',      variants: { dark: { value: '$primary700' } }, description: 'Info pill fill: Running, new.' },
+    { name: 'statusNeutralText',       value: '$grey700',        variants: { dark: { value: '$neutral300' } }, description: 'Neutral pill text: Draft, archived.' },
+    { name: 'statusNeutralBackground', value: '$grey100',        variants: { dark: { value: '$neutral700' } }, description: 'Neutral pill fill: Draft, archived.' },
     // BORDER COLOR
     // Dark borders use the neutral ramp, one step lighter than the surfaces they
     // sit on (lightest surface is $black50 #373737); grey* has a blue cast that
     // reads as a tint against true-grey surfaces.
-    { name: 'borderXLight', value: '$grey50', variants: { dark: { value: '$neutral700' } } },
-    { name: 'borderLight', value: '$grey200', variants: { dark: { value: '$neutral600' } } },
-    { name: 'borderDefault', value: '$grey400', variants: { dark: { value: '$neutral500' } } },
-    { name: 'borderStrong', value: '$grey700', variants: { dark: { value: '$neutral400' } } },
-
-    { name: 'borderBrandXLight', value: '$primary50', variants: { dark: { value: '$primary700' } } },
-    { name: 'borderBrandLight', value: '$primary100', variants: { dark: { value: '$primary400' } } },
-    { name: 'borderBrand', value: '$primary400', variants: { dark: { value: '$primary200' } } },
-    { name: 'borderBrandStrong', value: '$primary700', variants: { dark: { value: '$primary100' } } }
+    { name: 'borderXLight', value: '$grey50', variants: { dark: { value: '$neutral700' } }, description: 'Faint border: Row dividers.' },
+    { name: 'borderLight', value: '$grey200', variants: { dark: { value: '$neutral600' } }, description: 'Light border: Cards and panels.' },
+    { name: 'borderDefault', value: '$grey400', variants: { dark: { value: '$neutral500' } }, description: 'Border: Inputs and buttons.' },
+    { name: 'borderStrong', value: '$grey700', variants: { dark: { value: '$neutral400' } }, description: 'Strong border: Emphasised outlines.' },
+    { name: 'borderBrandXLight', value: '$primary50', variants: { dark: { value: '$primary700' } }, description: 'Faint brand border: Soft brand outlines.' },
+    { name: 'borderBrandLight', value: '$primary100', variants: { dark: { value: '$primary400' } }, description: 'Light brand border: Hovered brand outlines.' },
+    { name: 'borderBrand', value: '$primary400', variants: { dark: { value: '$primary200' } }, description: 'Brand border: Focused inputs.' },
+    { name: 'borderBrandStrong', value: '$primary700', variants: { dark: { value: '$primary100' } }, description: 'Strong brand border: Pressed brand outlines.' }
   ].map(v => { v.class = 'foam.u2.ColorToken'; return v; }) // Add corresponding ColorToken classes for each token
     // Concat additional tokens that are not ColorTokens
   .concat([

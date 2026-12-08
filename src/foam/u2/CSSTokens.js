@@ -195,9 +195,9 @@ foam.CLASS({
     // against backgroundDefault, secondary a step back. Light runs
     // $black700 < $grey500; dark runs $grey300 (light grey, not near-white,
     // same reason the dark surfaces are not pure black) > $grey400.
-    { name: 'backgroundInverse', value: '$black700', variants: { dark: { value: '$grey300' } }, description: 'Inverse background: Tooltips and dark-on-light chips.' },
-    { name: 'backgroundInverseSecondary', value: '$grey500', variants: { dark: { value: '$grey400' } }, description: 'Inverse, softer: Secondary inverse areas.' },
-    { name: 'backgroundInverseTertiary', value: '$grey400', variants: { dark: { value: '$grey500' } }, description: 'Inverse, softest: Tertiary inverse areas.' },
+    { name: 'backgroundInverse', value: '$black700', variants: { dark: { value: '$grey300' } }, description: 'Inverse background: Tooltips, modal overlays, checked boxes, code snippets.' },
+    { name: 'backgroundInverseSecondary', value: '$grey500', variants: { dark: { value: '$grey400' } }, description: 'Inverse, softer: Dialog buttons in MDDetailView, rule editor keys.' },
+    { name: 'backgroundInverseTertiary', value: '$grey400', variants: { dark: { value: '$grey500' } }, description: 'Inverse, softest: Chips, popups, the date picker.' },
     // Destructive buttons keep the light ramp in dark. textOnDestructive is
     // $white in both modes and white on $destructive300 is 3.99:1, under the
     // 4.5:1 AA floor; $destructive400 gives 4.83:1 with white and 3.37:1

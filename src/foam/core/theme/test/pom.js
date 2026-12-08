@@ -10,6 +10,9 @@ foam.POM({
     { name: "CSSAuditRule",                         flags: "js|java" },
     { name: "CSSAuditRuleTest",                     flags: "js&test|java&test" },
     { name: "CSSAuditTest",                         flags: "js|java" },
-    { name: "ThemesFinishedRequestTest",            flags: "js&test|java&test" }
+    { name: "ThemesFinishedRequestTest",            flags: "js&test|java&test" },
+    { name: "TokenColumnsJSTest",                   flags: "js&test|java&test" },
+    { name: "TokenOverrideVariantsJSTest",          flags: "js&test|java&test" },
+    { name: "DesignTokensViewJSTest",               flags: "js&test|java&test" }
   ]
 });

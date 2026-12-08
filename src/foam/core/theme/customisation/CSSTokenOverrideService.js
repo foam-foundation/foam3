@@ -31,6 +31,11 @@ foam.CLASS({
       documentation: "A map of theme id's to maps of source id's to targets."
     },
     {
+      class: 'Map',
+      name: 'variantKeys_',
+      documentation: 'Token name to the variant keys its cached rows give it, each once, in the order first seen (variantsOf).'
+    },
+    {
       name: 'initLatch',
       documentation: 'Latch to denote cache has been loaded and service is ready',
       factory: function() { return this.Latch.create(); }
@@ -76,9 +81,16 @@ foam.CLASS({
         if ( token.variants ) {
           Object.entries(token.variants).forEach(([variant, value]) => {
             this.themeMap(token.theme)[token.source + '-' + variant] = value;
+            var keys = this.variantKeys_[token.source] || ( this.variantKeys_[token.source] = [] );
+            if ( keys.indexOf(variant) === -1 ) keys.push(variant);
           });
         }
       }).then(() => this.initLatch.resolve());
+    },
+
+    function variantsOf(tokenName) {
+      /** The variant keys (dark, compact, ...) that the cached rows of the live theme and of no theme give tokenName. */
+      return this.variantKeys_[tokenName] || [];
     },
 
     function themeMap(theme) {
@@ -101,6 +113,7 @@ foam.CLASS({
       code: function() {
         this.initLatch = this.Latch.create();
         this.clearProperty('tokenCache');
+        this.clearProperty('variantKeys_');
         this.clearProperty('cached_');
         this.loadTokenCache();
         return this.initLatch;

@@ -46,6 +46,7 @@ foam.POM({
     { name: "parse/test/CSSParserJavaTest",                       flags: "js&test|java&test" },
     { name: "test/CSSTokensJSTest",                               flags: "js&test|java&test" },
     { name: "test/CSSStatusTokensJSTest",                         flags: "js&test|java&test" },
+    { name: "test/CSSTokenDescriptionsJSTest",                    flags: "js&test|java&test" },
     { name: "test/ContrastPair",                                  flags: "js&test|java&test" },
     { name: "test/CSSTokensContrastTest",                         flags: "js&test|java&test" },
     { name: "test/ColorParseTest",                                flags: "js&test|java&test" },

@@ -42,6 +42,8 @@ It implements **`KeyStoreAware`**, which gives every credential:
   file; see [Secret files: resolveKeyStore](#secret-files-resolvekeystore).
 
 `KeyStoreAware` is not specific to credentials: any class with a secret to read can implement it.
+`foam.core.notification.email.EmailServiceConfig` does, so the SMTP, IMAP and Microsoft Graph agents
+read their password or client secret with `getPasswordSecret(x)`.
 Credentials are where secrets are most often kept, so the base class implements it for all of them.
 
 A credential type decides which of its properties are *potential* secrets, by giving each one a

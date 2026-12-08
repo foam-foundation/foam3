@@ -11,7 +11,8 @@ foam.CLASS({
   implements: [
     'foam.core.auth.EnabledAware',
     'foam.core.auth.LastModifiedAware',
-    'foam.core.auth.LastModifiedByAware'
+    'foam.core.auth.LastModifiedByAware',
+    'foam.core.security.KeyStoreAware'
   ],
 
   imports: [
@@ -76,7 +77,8 @@ foam.CLASS({
     {
       name: 'password',
       class: 'Password',
-      value: null
+      value: null,
+      documentation: 'The password, or its alias in vault when vault is set. Read it with getPasswordSecret(x).'
     },
     {
       name: 'authenticate',
@@ -146,6 +148,15 @@ foam.CLASS({
       name: 'initialDelay',
       class: 'Int',
       value: 60000
+    }
+  ],
+
+  methods: [
+    {
+      name: 'getPasswordSecret',
+      type: 'String',
+      args: 'Context x',
+      javaCode: 'return resolveSecret(x, getPassword());'
     }
   ],
 

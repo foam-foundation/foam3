@@ -59,7 +59,7 @@ id,firstName,lastName,email,phone.number,address.city,address.postalCode,lastLog
         class: 'foam.u2.HTMLView',
         nodeName: 'pre'
       },
-      visibiliy: 'RO'
+      visibility: 'RO'
     }
   ],
   actions: [

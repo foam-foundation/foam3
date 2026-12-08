@@ -20,7 +20,7 @@ foam.CLASS({
   name: 'SystemNotificationServiceServer',
   implements: [ 'foam.core.so.SystemNotificationService' ],
 
-  documentations: `Retrieve SystemNotifications defined by SystemOutages with SystemNotificiationTasks. SystemNotifications are optionally filtered by context Theme and argument 'key'. The message itself is also goes through translation.`,
+  documentation: `Retrieve SystemNotifications defined by SystemOutages with SystemNotificiationTasks. SystemNotifications are optionally filtered by context Theme and argument 'key'. The message itself is also goes through translation.`,
 
   javaImports: [
     'foam.lang.X',

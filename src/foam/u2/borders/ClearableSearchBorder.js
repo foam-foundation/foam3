@@ -10,16 +10,18 @@ foam.CLASS({
   extends: 'foam.u2.Element',
 
   documentation: `
-    Wraps a search field and renders an accessible clear (X) button over its
-    right edge. The native WebKit ::-webkit-search-cancel-button is suppressed
-    because it is non-standard (Chrome/Safari only), absent from the
-    accessibility tree and unreachable by keyboard; the real <button> rendered
-    here replaces it.
+    Renders an accessible clear (X) button over a search field's right edge. The
+    native ::-webkit-search-cancel-button is suppressed: Chrome/Safari only,
+    absent from the accessibility tree, unreachable by keyboard.
+
+    Low-level primitive. To wrap a plain SearchField use
+    foam.u2.ClearableSearchField - same pairing, already assembled, with the
+    property-view plumbing. Use this directly when the field is not a SearchField
+    or its visible text is not data, as in TextSearchView (SmartView's preview).
 
     Callers supply:
       textSlot - slot of the visible text; the button shows only when non-empty
-      onClear  - called when the button is activated; must clear the text and
-                 return focus to the field
+      onClear  - clears the text and returns focus to the field
   `,
 
   messages: [
@@ -33,24 +35,24 @@ foam.CLASS({
   ],
 
   css: `
-  ^ {
+  << {
     display: flex;
     position: relative;
   }
 
-  ^ > *:first-child {
+  << > *:first-child {
     flex: 1;
   }
 
-  ^ input[type="search"] {
+  << input[type="search"] {
     padding-right: 36px;
   }
 
-  ^ input[type="search"]::-webkit-search-cancel-button {
+  << input[type="search"]::-webkit-search-cancel-button {
     -webkit-appearance: none;
   }
 
-  ^clear {
+  <<clear {
     align-items: center;
     background: transparent;
     border: none;
@@ -68,17 +70,17 @@ foam.CLASS({
     width: 24px;
   }
 
-  ^:hover ^clear {
+  <<:hover <<clear {
     background: $grey100;
     outline: 1px dashed $borderStrong;
     outline-offset: 2px;
   }
 
-  ^clear:hover {
+  <<clear:hover {
     background: $grey200;
   }
 
-  ^clear:focus-visible {
+  <<clear:focus-visible {
     background: $grey100;
     outline: 2px solid $blue400;
     outline-offset: 2px;

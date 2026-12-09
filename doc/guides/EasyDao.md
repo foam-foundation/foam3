@@ -1,3 +1,4 @@
+<flow name="EasyDao" category="DOC/GUIDE" spid="foam" description="Explains EasyDAO as a one-stop DAO configurator: storage type, caching, ID assignment, synchronization, journaling, authorization." keywords="easydao,dao,journal,caching,seqno,guid,knowledge"/>
 
 # EasyDAO: One-stop shop for data source configuration
 
@@ -31,8 +32,8 @@ or specify the actual DAO class to use:
 
     foam.dao.EasyDAO.create({ daoType: foam.dao.NullDAO });
 
-Note that if you enable server-synchronization or journalling, the extra
-DAOs created to support those features will be of the same type.
+Note that if you enable server-synchronization, the extra DAO created to
+store sync records will be of the same type.
 
 ## Caching
 
@@ -42,9 +43,8 @@ set up an MDAO as an indexed, in-memory cache.
 
     foam.dao.EasyDAO.create({ cache: true });
 
-Note that if caching is enabled, `autoIndex` can be enabled to automatically
-generate indexes as queries are made. The `addIndex()` method can be
-used to manually add indexes.
+The `addIndex()` and `addPropertyIndex()` methods can be used to manually
+add indexes to the cache.
 
 ## ID Assignment
 
@@ -62,6 +62,18 @@ or
 You can't use both at once, and they are optional if your objects already
 have unique identifiers.
 
+`seqNo`, `guid` and `fuid` are mutually exclusive (`src/foam/dao/EasyDAO.js:441`),
+but only the JS build checks it, and only for `seqNo` with `guid`
+(`EasyDAO.js:1279`). The Java build checks nothing: `fuid` silently wins over
+`seqNo` (`EasyDAO.js:195-197`), and `guid` is applied on top of either. Pick one.
+
+`seqProperty` exists only in JS (`generateJava: false`, `EasyDAO.js:469-470`).
+From Java, and so from a `services.jrl` `serviceScript`, name the property with
+`.setSeqPropertyName("seq")`; it defaults to `id` (`EasyDAO.js:464`) and applies to
+`seqNo` and `fuid` only. A Java `guid` always fills `id`, because the builder
+creates `GUIDDAO` without a property (`EasyDAO.js:205-206`) and its `property`
+defaults to `id` (`src/foam/dao/GUIDDAO.js:43-44`).
+
 ## Special Features
 
 ### String Deduplication
@@ -73,15 +85,12 @@ that duplicate string values don't eat up a lot of memory.
 
 ### Journalling
 
-To record a complete journal of all writes to your EasyDAO, you can
-enable `journal` to keep a history.
+To record a journal of all writes to your EasyDAO, set `journal` to a
+`foam.dao.Journal` instance. EasyDAO then wraps the DAO in a `JDAO`, which
+replays the journal on load and writes each `put()` and `remove()` to it.
 
-    foam.dao.EasyDAO.create({ journal: true });
-
-Note that this history is stored in the same type of DAO as your
-EasyDAO (IndexedDB, MDAO, etc.) and will be **very large** if your DAO
-has a lot of activity. The **complete state** of each object may be stored on
-each `put()` or `remove()` operation.
+On the server (Java), choose a journal with `journalType` instead, for example
+`foam.dao.JournalType.SINGLE_JOURNAL`.
 
 ### Contextutalizing
 
@@ -106,29 +115,26 @@ And for benchmarking, timing of DAO operations is enabled with `timing`
 ## Synchronization between multiple Clients and Server
 
 Turn on `syncWithServer` to activate synchronization with a server.
-Specify `serverUri` and `syncProperty` as well.
+Specify `serverBox` and `syncProperty` as well.
 
 `syncProperty` indicates the property to synchronize on. This is typically
 an integer property indicating the version last seen on the remote server.
 Use an actual property reference (such as `example.MyClass.MY_PROPERTY`)
 not the string name of the property.
 
-`serverUri` specifies the URI of the server to use. If sockets is true, this
-will use a web socket, otherwise HTTP to contact the server-side DAO. On your
+`serverBox` is the Box used to contact the server-side DAO. On your
 server, use an EasyDAO with `isServer: true` to provide the other end
 of the connection.
 
-Setting `syncPolling` to true activates polling, periodically checking in with
-the server. If sockets are used, polling is optional as the server
-can push changes to this client.
+`syncPolling` (true by default) activates polling, periodically checking in
+with the server.
 
     foam.dao.EasyDAO.create({
       ...
       syncWithServer: true,
       syncProperty: foo.myModel.VERSION,
-      serverUri: 'localhost:7000',
-      syncPolling: true,
-      sockets: false
+      serverBox: myServerBox,
+      syncPolling: true
     });
 
 

@@ -28,6 +28,10 @@ foam.CLASS({
       value: '$foam.core.menu.VerticalMenu.menuBackground'
     },
     {
+      name: 'topNavHeight',
+      value: '64px'
+    },
+    {
       name: 'borderSize',
       value: '2px solid'
     },
@@ -39,46 +43,43 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       align-items: center;
       background-color: $topNavBackground;
       border-bottom: $borderSize;
       border-color: $borderColor;
       display: flex;
-      min-height: 64px;
+      min-height: $topNavHeight;
       justify-content: space-between;
       padding: 8px 16px;
       position: relative;
       width: 100%;
     }
-    ^components-container {
+    <<components-container {
       flex: 1;
       display: grid;
       grid-template-columns: auto 1fr;
       align-items: center;
     }
-    ^components-container^logo-adjust {
+    <<components-container<<logo-adjust {
       gap: 16px;
     }
-    ^menuControl.foam-u2-view-NavigationButton {
-      justify-content: flex-start;
-    }
-    ^logo {
+    <<logo {
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
     }
 
     @media (min-width: /*%DISPLAYWIDTH.MD%*/ 768px) {
-      ^components-container {
+      <<components-container {
         display: flex;
         flex: 1;
         gap: 8px;
       }
-      ^right {
+      <<right {
         justify-content: flex-end;
       }
-      ^logo {
+      <<logo {
         position: static;
         left: auto;
         transform: none;
@@ -145,6 +146,7 @@ foam.CLASS({
                 buttonStyle: 'UNSTYLED'
               }).show(notifications).end();
             }))
+            .tag({ class: 'foam.u2.theme.ColorSchemeToggle' })
             .add(self.slot(function(hasLanguagePerm) {
               // Only render the LanguageChoiceView if the user has the correct permission(s)
               if ( hasLanguagePerm ) {

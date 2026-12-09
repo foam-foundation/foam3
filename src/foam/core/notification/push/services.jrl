@@ -51,7 +51,7 @@ p({
   "lazyClient":false,
   "serve":true,
   "authenticate":false,
-  "client":"{ \"class\": \"foam.core.notification.push.PushNotificationClickAgent\" }"
+  "client":"""{ "class": "foam.core.notification.push.PushNotificationClickAgent" }"""
 })
 
 p({
@@ -60,13 +60,14 @@ p({
   "lazyClient":false,
   "serve":true,
   "authenticate":false,
-  "client":"{ \"class\": \"foam.core.notification.push.PushRegistryAgent\" }"
+  "client":"""{ "class": "foam.core.notification.push.PushRegistryAgent" }"""
 })
 
 p({
   class: "foam.core.boot.CSpec",
   name: "pushNotificationThreadPool",
   lazy: false,
+  lazyOrder: -1,
   serve: false,
   serviceScript: """
     return new foam.lang.TimeoutAgency(

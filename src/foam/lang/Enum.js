@@ -111,7 +111,7 @@
  * // Methods can be called on the enum values.
  * // outputs "Fixed is not considered open."
  * console.log(IssueStatus.FIXED.foo());
- * 
+ *
  * // The INVALID enum value overrides foo() with its own implementation
  * // outputs "Invalid issues require special handling!"
  * console.log(IssueStatus.INVALID.foo());
@@ -322,7 +322,7 @@ foam.CLASS({
       final: true
     },
     {
-      class: 'String',
+      class: 'I18NString',
       name: 'label',
       transient: true,
       factory: function() {
@@ -408,6 +408,13 @@ foam.CLASS({
     },
     function classes() {
       return this.extraClasses.concat(foam.String.cssClassize(this.cls_.id) + '-' + this.name);
+    },
+    function compareTo(other) {
+      // Values of one enum sort by ordinal, as Java enums sort by declaration order.
+      // FObject.compareTo compares property by property, so an enum's own
+      // properties (and its documentation) decided the order before the ordinal.
+      if ( other && other.cls_ === this.cls_ ) return foam.Number.compare(this.ordinal, other.ordinal);
+      return this.SUPER(other);
     },
     function toString() { return this.name; }
   ]

@@ -12,12 +12,12 @@ foam.CLASS({
   mixins: [ 'foam.u2.TextInputCSS' ],
 
   css: `
-    ^:disabled {
+    <<:disabled {
       appearance: none;
       -moz-appearance: none;
       -webkit-appearance: none;
     }
-    ^ {
+    << {
       appearance: none;
       -moz-appearance: none;
       -webkit-appearance: none;
@@ -35,12 +35,13 @@ foam.CLASS({
       text-overflow: ellipsis;
       width: 100%;
     }
-    ^ option {
+    << option {
       padding: 4px;
       width: 100%;
     }
-    ^.expanded {
+    <<.expanded {
       background: none;
+      height: auto;
       padding: 0;
     }
   `,
@@ -119,8 +120,6 @@ foam.CLASS({
         .enableClass('expanded', this.size != 0 )
         .attrs({ role: 'combobox' })
         .attrSlot().linkFrom(this.data$);
-
-      if ( this.size ) this.style({height: 'auto'});
 
       this.add(this.dynamic(function(choices, placeholder, header, data, disabledData) {
         if ( header ) {

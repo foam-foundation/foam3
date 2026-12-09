@@ -11,6 +11,11 @@ foam.CLASS({
   requires: ['foam.u2.CSSToken'],
   documentation: 'SubClass of CSS tokens that installs convenience tokens for different states',
 
+  constants: {
+    // The states that get a derived token each ($name$hover), and a foreground of their own ($name$hover$foreground).
+    STATES: [ 'hover', 'active', 'disabled' ]
+  },
+
   properties: [
     {
       class: 'String',
@@ -45,10 +50,15 @@ foam.CLASS({
   ],
 
   methods: [
+    function forms() {
+      /** The suffixes of every token installInClass derives from this one: $name$<form>. */
+      return this.STATES.concat([ 'foreground' ], this.STATES.map(s => s + '$foreground'));
+    },
+
     function installInClass(cls) {
       this.SUPER(cls);
       let ax = this;
-      ['hover', 'active', 'disabled'].forEach(a => {
+      this.STATES.forEach(a => {
         let n = `${ax.name}$${a}`;
         Object.defineProperty(
           cls,
@@ -64,7 +74,7 @@ foam.CLASS({
           }
         );
       });
-      ['', 'hover', 'active', 'disabled'].forEach(a => {
+      [ '' ].concat(this.STATES).forEach(a => {
         let n = a ? `${ax.name}$${a}$foreground` : ax.name + '$foreground';
         Object.defineProperty(
           cls,

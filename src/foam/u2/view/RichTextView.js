@@ -32,20 +32,20 @@ foam.CLASS({
   ],
 
   css: `
-    ^{
+    <<{
       display: flex;
       flex-direction: column;
     }
-    ^editor:empty:before{
+    <<editor:empty:before{
       content: attr(placeholder);
       pointer-events: none;
       display: block;
       color: $textTertiary;
     }
-    ^ > * + * {
+    << > * + * {
       margin-top: 4px;
     }
-    ^editor {
+    <<editor {
       border: 1px solid $borderDefault;
       border-radius: 4px;
       height: unset;
@@ -54,35 +54,35 @@ foam.CLASS({
       position: relative;
       width: 100%;
     }
-    ^dragged{
+    <<dragged{
       background: $backgroundBrandTertiary;
       border: 2px dashed $borderBrand;
     }
-    ^dragged::after{
+    <<dragged::after{
       content: "Drop Here";
       font-weight: bold;
       left: 50%;
       position: absolute;
       top: 50%;
       transform: translate(-50%, -50%);
-      z-index: 100;
+      z-index: $z-10;
     }
-    ^ButtonToolbar {
+    <<ButtonToolbar {
       display: flex;
       gap: 8px;
       width: 100%;
       flex-wrap: wrap;
     }
-    ^ButtonToolbar > button + button {
+    <<ButtonToolbar > button + button {
       margin-left: 0 !important;
     }
-    ^seperator{
-      background: $backgroundSecondary0;
+    <<seperator{
+      background: $backgroundSecondary;
       width: 1px;
       height: 2em;
       align-self: center;
     }
-    ^tool.foam-u2-ActionView {
+    <<tool.foam-u2-ActionView {
       padding: 6px 10px;
       max-height: unset;
     }
@@ -430,14 +430,14 @@ foam.CLASS({
         'foam.u2.md.OverlayDropdown',
       ],
       css: `
-        ^ {
+        << {
           display: flex;
           flex-direction: column;
         }
-        ^ > * + * {
+        << > * + * {
           margin-top: 8px;
         }
-        ^insert {
+        <<insert {
           align-self: flex-end;
         }
       `,
@@ -538,7 +538,15 @@ foam.CLASS({
           attributes: []
         },
         {
+          name: 'STRONG',
+          attributes: []
+        },
+        {
           name: 'I',
+          attributes: []
+        },
+        {
+          name: 'EM',
           attributes: []
         },
         {
@@ -608,7 +616,25 @@ foam.CLASS({
         },
       ];
 
+      // A link may only point to a web page or an email address. A substring
+      // test for "javascript:" misses "java&#9;script:alert(1)": the attribute
+      // reads back as "java\tscript:", and the browser drops the tab when the
+      // link is followed. URL parses the value the same way the browser does,
+      // so its protocol is the one that would run.
+      function isSafeHref(href) {
+        try {
+          var protocol = new URL(href, document.baseURI).protocol;
+          return protocol === 'http:' || protocol === 'https:' || protocol === 'mailto:';
+        } catch ( e ) {
+          return false;
+        }
+      }
+
       function copyNodes(parent, node) {
+        // Local to each call. As a global, the copy of a nested element
+        // replaced it, and the text after that element was appended inside it:
+        // <p><b>x</b> tail</p> became <p><b>x tail</b></p>.
+        var newNode;
         for ( var i = 0; i < allowedElements.length; i++ ) {
           if ( allowedElements[i].name === node.nodeName ) {
             if ( allowedElements[i].clone ) {
@@ -621,8 +647,10 @@ foam.CLASS({
                   // Validate attr data
                   var attr = node.getAttribute(currAttr);
                   attr = attr.trim();
-                  // Is this safe? Should we look for ascii chars too?
-                  if ( ! ( attr.toLowerCase().includes('javascript:') || attr.toLowerCase().includes('url(') || attr.toLowerCase().includes('eval(') ) ){
+                  var safe = currAttr === 'href' ?
+                    isSafeHref(attr) :
+                    ! ( attr.toLowerCase().includes('javascript:') || attr.toLowerCase().includes('url(') || attr.toLowerCase().includes('eval(') );
+                  if ( safe ) {
                     newNode.setAttribute(currAttr,node.getAttribute(currAttr));
                   }
                 }
@@ -651,18 +679,17 @@ foam.CLASS({
         }
       }
 
-      var frame = this.document.createElement('iframe');
-      frame.sandbox = 'allow-same-origin';
-      frame.style.display = 'none';
-      this.document.body.appendChild(frame);
-      frame.contentDocument.body.innerHTML = text;
+      // DOMParser builds a document with no window, so nothing in the text
+      // runs or loads while it is read: no script, no onerror, no image fetch.
+      // It replaces a hidden iframe that was added to the page and removed on
+      // every call, one per cell in a table of SafeHTMLViews.
+      var body = new DOMParser().parseFromString(text, 'text/html').body;
 
       var sanitizedContent = new DocumentFragment();
-      for ( var i = 0; i < frame.contentDocument.body.childNodes.length; i++ ) {
-        copyNodes(sanitizedContent, frame.contentDocument.body.childNodes[i]);
+      for ( var i = 0; i < body.childNodes.length; i++ ) {
+        copyNodes(sanitizedContent, body.childNodes[i]);
       }
 
-      this.document.body.removeChild(frame);
       return sanitizedContent;
     }
   ]

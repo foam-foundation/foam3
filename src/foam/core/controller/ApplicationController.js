@@ -33,6 +33,7 @@ foam.CLASS({
 
   requires: [
     'foam.log.LogLevel',
+    'foam.core.auth.resetPassword.ResetPasswordByToken',
     'foam.core.client.ClientBuilder',
     'foam.core.controller.AppStyles',
     'foam.core.controller.Fonts',
@@ -473,6 +474,12 @@ foam.CLASS({
         self.setPrivate_('__subContext__', { name: 'ApplicationControllerProxy', __proto__: client.__subContext__});
         self.subject = self.client.initSubject;
         self.initSubject = true;
+
+        // Source runs only: live reload and the watch loop's notices. The
+        // class is built under dev&web, so a foam-bin build has no such
+        // class and maybeLookup, not requires:, is the right question.
+        var LiveReload = foam.maybeLookup('foam.u2.LiveReload');
+        if ( LiveReload ) self.onDetach(LiveReload.create({ root: self }, self.__subContext__));
         // For testing purposes only. Do not use in code.
         globalThis.x     = self.__subContext__;
         globalThis.MLang = foam.mlang.Expressions.create();
@@ -480,7 +487,7 @@ foam.CLASS({
         // Rebuild Stack in correct context
         self.stack = self.Stack.create({}, self.__subContext__).copyFrom({ ...self.stack, __subSubContext__: undefined });
         self.breadcrumbs = self.BreadcrumbManager.create({}, self.__subContext__).copyFrom({ ...self.breadcrumbs, __subSubContext__: undefined });
-        self.fetchTheme();
+        await self.fetchTheme();
         foam.locale = localStorage.getItem('localeLanguage') || self.theme?.defaultLocaleLanguage || foam.locale;
 
         client.translationService.initLatch.then(() => {
@@ -492,16 +499,10 @@ foam.CLASS({
         // group required for loginVariables before initMenu
         await self.fetchGroup();
 
-        let isAnonymous = false;
-        try {
-          isAnonymous = await client.auth.isAnonymous();
-        } catch (e) {
-          // NO-OP
-          // This is expected to fail if the an anonymous user is not available
-        }
+        let anonymous = await self.isAnonymous();
 
         // show oauth_exception toast notification when failed to link SSO user to existing user in the app
-        if ( isAnonymous ) {
+        if ( anonymous ) {
           const searchParams = new URLSearchParams(location.search);
           const oauthException = searchParams.get('oauth_exception');
           if ( oauthException ) {
@@ -510,14 +511,15 @@ foam.CLASS({
           }
         }
 
-        // For anonymous users, we shouldn't reinstall the language
-        // because the user's language setting isn't meaningful.
+        // An anonymous session keeps the language picked on page load (saved browser
+        // choice, else Theme.defaultLocaleLanguage). The anonymous user's stored
+        // language is not applied, so a 'fr' theme shows a French login page.
+
         // onUserAgentAndGroupLoaded() routes to the initial menu itself; only
         // fall back to initMenu() when that path is skipped, otherwise the route
         // is pushed twice and the first (superseded) render poisons document-global
         // one-shot CSS installs (e.g. reflow Layout) with an unthemed context.
-        if ( self?.subject?.realUser && ! isAnonymous ) {
-          await self.maybeReinstallLanguage(self.client);
+        if ( self?.subject?.realUser && ! anonymous ) {
           await self.onUserAgentAndGroupLoaded();
         } else {
           await self.initMenu();
@@ -564,8 +566,8 @@ foam.CLASS({
       this.__subContext__.__proto__ = this.client.__subContext__;
       // TODO: find a better way to resub on client reloads
       this.subToNotifications();
-      this.fetchGroup();
-      this.fetchTheme();
+      await this.fetchTheme();
+      await this.fetchGroup();
       this.onDetach(this.__subContext__.cssTokenOverrideService?.cacheUpdated.sub(() => { foam.u2.CSS.reloadStyles(this.__subContext__) }));
       this.subject = this.client.initSubject;
     },
@@ -600,9 +602,20 @@ foam.CLASS({
       }
     },
 
+    async function isAnonymous() {
+      try {
+        return await this.client?.auth.isAnonymous();
+      } catch (e) {
+        // NO-OP
+        // This is expected to fail if the an anonymous user is not available
+      }
+      return false;
+    },
+
     async function maybeReinstallLanguage(client) {
-      // Is only called if the user exists and isn't the SPID's anonymousUser
+      /** Returns true when the page is reloading into the user's language. */
       if ( this.subject.realUser.language.toString() != foam.locale ) {
+        let oldLocale = foam.locale;
         let languages = (await client.languageDAO
           .where(foam.mlang.predicate.Eq.create({
             arg1: foam.core.auth.Language.ENABLED,
@@ -610,8 +623,6 @@ foam.CLASS({
           })).select()).array;
 
         let userPreferLanguage = languages.find(e => e.id.compareTo(this.subject.realUser.language) === 0);
-        // TODO: don't update language setting for anonymous users
-        // Can tell if a user is anonymous if their id === their spid's.anonymousUser
         if ( ! userPreferLanguage ) {
           foam.locale = this.defaultLanguage.toString();
           let user = this.subject.realUser;
@@ -620,10 +631,21 @@ foam.CLASS({
         } else if ( foam.locale != userPreferLanguage.toString() ) {
           foam.locale = userPreferLanguage.toString();
         }
-        client.translationService.maybeReload();
-        await client.translationService.initLatch;
-        this.installLanguage();
+
+        // Switching language reloads the page rather than patching the classes
+        // already built. A class built under the old locale keeps text that
+        // installLanguage() cannot reach: a subclass that overrides an inherited
+        // property copies the parent's label as it was at build time, so a
+        // 'Case Number' column built on a 'fr' login page stays 'Numéro de
+        // Affaire' after switching to 'en'. Saving localeLanguage makes the
+        // reloaded page start in the new locale.
+        if ( foam.locale != oldLocale ) {
+          localStorage.setItem('localeLanguage', foam.locale);
+          this.reload();
+          return true;
+        }
       }
+      return false;
     },
 
     async function fetchGroup() {
@@ -654,12 +676,12 @@ foam.CLASS({
           throw new Error('Authentication required');
         }
 
-        this.fetchGroup();
+        await this.fetchGroup();
       } catch (err) {
         if ( ! promptLogin || authResult ) return;
         await this.clientPromise;
         await this.requestLogin();
-        return await this.fetchSubject();
+        await this.fetchSubject();
       } finally {
         this.initSubject = true;
       }
@@ -768,10 +790,24 @@ foam.CLASS({
 
     async function findDefaultMenu(dao) {
       var menu;
-      var menuArray = this.theme?.defaultMenu.concat(this.theme?.unauthenticatedDefaultMenu);
-      if ( ! menuArray || ! menuArray.length ) return null;
-      for ( menuId in menuArray ) {
-        menu = await dao.find(menuArray[menuId]);
+      // Pick menus appropriate to the current auth state: unauthenticatedDefaultMenu
+      // is the pre-login landing menu, defaultMenu is the post-login one. Previously
+      // both were always concatenated (defaultMenu first), so a logged-out user would
+      // attempt the authenticated menu and be denied before ever reaching the
+      // unauthenticated one. unauthenticatedDefaultMenu is a single Reference, so wrap
+      // it in an array; filter(Boolean) drops an unset ('') reference.
+      var menuArray = this.loginSuccess
+        ? ( this.theme?.defaultMenu || [] ).concat(this.theme?.unauthenticatedDefaultMenu || [])
+        : [ this.theme?.unauthenticatedDefaultMenu ];
+      menuArray = menuArray.filter(Boolean);
+      if ( ! menuArray.length ) return null;
+      for ( var menuId of menuArray ) {
+        try {
+          menu = await dao.find(menuId);
+        } catch (e) {
+          // Not authorized to read this menu in the current auth state; try the next.
+          menu = null;
+        }
         if ( menu ) break;
       }
       return menu;
@@ -782,6 +818,11 @@ foam.CLASS({
       // arg(dao) passed in cause context handled in calling function
       var maybeMenu = await this.findDefaultMenu(dao);
       if ( maybeMenu ) return maybeMenu;
+      // Falling back to "the first menu that exists" only makes sense once the
+      // user is authenticated. An unauthenticated user has no readable menus
+      // here, so return null and let the caller route them to login instead of
+      // selecting an arbitrary (or empty) menu and rendering a blank screen.
+      if ( ! this.loginSuccess ) return null;
       return await dao.orderBy(foam.core.menu.Menu.ORDER).limit(1)
         .select().then(a => a.array.length && a.array[0])
         .catch(e => console.error(e.message || e));
@@ -799,6 +840,12 @@ foam.CLASS({
         }
         return defaultMenu;
       }
+      // No landing menu resolved. If the user isn't authenticated, send them to
+      // the login screen rather than leaving a blank page. Once authenticated,
+      // fall through to the normal subject check.
+      if ( ! this.loginSuccess ) {
+        return await this.requestLogin();
+      }
       await this.fetchSubject();
     },
 
@@ -815,10 +862,12 @@ foam.CLASS({
       };
 
       // don't go to log in screen if going to reset password screen
-      if ( location.hash && location.hash === '#reset' ) {
+      // A login page in front of the app can drop the #reset fragment on its way back, so ?resetPasswordToken= also opens the form.
+      if ( location.hash === '#reset' || new URLSearchParams(location.search).has(this.ResetPasswordByToken.TOKEN_PARAM) ) {
         view = {
           class: 'foam.core.auth.ChangePasswordView',
-          modelOf: 'foam.core.auth.resetPassword.ResetPasswordByToken'
+          modelOf: 'foam.core.auth.resetPassword.ResetPasswordByToken',
+          viewMode: 'STANDALONE'
         };
       }
 
@@ -845,13 +894,16 @@ foam.CLASS({
 
     function notify(toastMessage, toastSubMessage, severity, transient=true, icon) {
       if ( transient ) {
-        this.add(this.NotificationMessage.create({
+        // From __subContext__, where a theme's registrations are: a requires looks in __context__ and misses them.
+        this.add(this.__subContext__.lookup('foam.u2.dialog.NotificationMessage').create({
           err: toastMessage.exception,
-          message: toastMessage.exception ? '' : toastMessage,
+          // A plain Java exception arrives as a RemoteException with no exception set: show its text.
+          message: toastMessage.exception ? '' :
+            foam.box.RemoteException.isInstance(toastMessage) ? toastMessage.message : toastMessage,
           description: toastSubMessage,
           type: severity,
           icon: icon
-        }));
+        }, this.__subContext__));
       } else {
         var notification = this.Notification.create();
         notification.userId = this.subject && this.subject.realUser ?
@@ -873,12 +925,12 @@ foam.CLASS({
         let toastExpiration = new Date();
         toastExpiration.setHours(toastExpiration.getHours() + this.NOTIFICATION_TOAST_TTL);
         if ( obj.created < toastExpiration ) {
-          this.add(this.NotificationMessage.create({
+          this.add(this.__subContext__.lookup('foam.u2.dialog.NotificationMessage').create({
             message: obj.toastMessage,
             type: obj.severity,
             description: obj.toastSubMessage,
             icon: obj.icon
-          }));
+          }, this.__subContext__));
         }
         if ( ! obj.transient ) {
           var clonedNotification = obj.clone();
@@ -902,6 +954,11 @@ foam.CLASS({
       this.loginSuccess = true;
       let check = await this.checkGeneralCapability();
       if ( ! check ) return;
+      // Switch to the user's language before any menu or table is drawn. An
+      // 'en' user logging in from a 'fr' login page reloads here; the session
+      // survives the reload, and the reloaded page comes back through this
+      // method already in 'en'.
+      if ( await this.maybeReinstallLanguage(this.client) ) return;
       await this.fetchTheme();
       var hash = this.route;
       if ( ! hash || hash == 'null' /* How does it even get set to null? */ ) {
@@ -1004,7 +1061,7 @@ foam.CLASS({
       this.lastMenuLaunched = m;
     },
 
-    function fetchTheme() {
+    async function fetchTheme() {
       /**
        * Get the most appropriate Theme object from the server and use it to
        * customize the look and feel of the application.

@@ -1270,7 +1270,7 @@ foam.CLASS({
     function testFractionalSeconds(x) {
       let parser = this.DateParser.create();
 
-      // Test fractional seconds with 1-6 digits (milliseconds and microseconds)
+      // Test fractional seconds with 1-9 digits (milli, micro and nanoseconds)
       // All formats should normalize to milliseconds (first 3 digits)
       let fractionalTests = [
         // YYYY-MM-DD format with microseconds
@@ -1280,6 +1280,9 @@ foam.CLASS({
         { input: '2025-01-15 14:30:45.1', year: 2025, month: 0, day: 15, hour: 14, minute: 30, second: 45, millisecond: 100 },
         { input: '2025-01-15 14:30:45.12', year: 2025, month: 0, day: 15, hour: 14, minute: 30, second: 45, millisecond: 120 },
         { input: '2025-01-15 14:30:45.999999', year: 2025, month: 0, day: 15, hour: 14, minute: 30, second: 45, millisecond: 999 },
+        // 7 digits (SQL Server datetime2) and 9 digits (nanoseconds)
+        { input: '2026-09-10 13:57:13.0000000', year: 2026, month: 8, day: 10, hour: 13, minute: 57, second: 13, millisecond: 0 },
+        { input: '2025-01-15T14:30:45.123456789', year: 2025, month: 0, day: 15, hour: 14, minute: 30, second: 45, millisecond: 123 },
         // Single-digit YYYY-MM-DD with fractional seconds
         { input: '2025-1-5 10:15:30.500', year: 2025, month: 0, day: 5, hour: 10, minute: 15, second: 30, millisecond: 500 },
         { input: '2025/7/2T14:30:45.123', year: 2025, month: 6, day: 2, hour: 14, minute: 30, second: 45, millisecond: 123 },
@@ -1860,7 +1863,7 @@ foam.CLASS({
           format: 'ddmmyyyy',
           expected: {
             dateOnly: { year: 2025, month: 0, day: 18 },  // parseString ignores time
-            local: { year: 2025, month: 0, day: 18, hour: 0, minute: 15, second: 30 },  // Local time after TZ conversion
+            local: this.localFields_(new Date(Date.UTC(2025, 0, 18, 4, 15, 30))),
             utc: { year: 2025, month: 0, day: 18, hour: 4, minute: 15, second: 30 }  // UTC time
           }
         },
@@ -2067,6 +2070,11 @@ foam.CLASS({
      * Returns array of 3 results: [dateResult, dateTimeResult, dateTimeUTCResult]
      * Each result is { pass: boolean, message: string, method: string }
      */
+    /** The date and time fields of an instant, read in the browser's own timezone. */
+    function localFields_(d) {
+      return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() };
+    },
+
     function testAllParseMethods(parser, dateStr, expected, opt_name) {
       let results = [];
 
@@ -2536,17 +2544,17 @@ foam.CLASS({
 
       // Test parseString (returns Date at noon UTC for date-only, or with time for datetime)
       let parseStringCases = [
-        { input: 'Tue Apr 01 05:17:59 GMT 2025', year: 2025, month: 3, day: 1 }
+        { input: 'Tue Apr 01 05:17:59 GMT 2025', year: 2025, month: 3, day: 1, utc: Date.UTC(2025, 3, 1, 5, 17, 59) }
       ];
 
       parseStringCases.forEach((testCase, i) => {
         try {
           let result = parser.parseString(testCase.input);
-          // parseString with time should keep time in local time
+          let expected = this.localFields_(new Date(testCase.utc));
           let pass = result &&
-                     result.getFullYear() === testCase.year &&
-                     result.getMonth() === testCase.month &&
-                     result.getDate() === testCase.day;
+                     result.getFullYear() === expected.year &&
+                     result.getMonth() === expected.month &&
+                     result.getDate() === expected.day;
           x.test(pass, `UnixDate-parseString Test${i + 1}: ${testCase.input}`);
         } catch (e) {
           x.test(false, `UnixDate-parseString Test${i + 1}: ${testCase.input} - ${e.message}`);
@@ -2895,6 +2903,10 @@ foam.CLASS({
       // 4-digit: Uses sliding window based on current year
       // ============================================================
       let juliandateTestCases = [
+        // 7-digit format (YYYYDDD) - 4-digit year, no pivot
+        { input: '2025216', year: 2025, month: 7, day: 4, desc: '7-digit: day 216 of 2025 = Aug 4, 2025' },
+        { input: '2024366', year: 2024, month: 11, day: 31, desc: '7-digit: day 366 of leap year 2024 = Dec 31, 2024' },
+        { input: '1999001', year: 1999, month: 0, day: 1, desc: '7-digit: day 1 of 1999 = Jan 1, 1999' },
         // 5-digit format (YYDDD) - uses fixed pivot
         { input: '25216', year: 2025, month: 7, day: 4, desc: '5-digit: day 216 of 2025 = Aug 4, 2025' },
         { input: '24341', year: 2024, month: 11, day: 6, desc: '5-digit: day 341 of 2024 = Dec 6, 2024' },

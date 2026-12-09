@@ -23,10 +23,37 @@
     'foam.core.auth.User'
   ],
 
+  constants: [
+    {
+      name: 'TOKEN_PARAM',
+      documentation: 'Query parameter that carries the token in the reset password link.',
+      type: 'String',
+      value: 'resetPasswordToken'
+    }
+  ],
+
   messages: [
-    { name: 'INVALID_TOKEN', message: 'Invalid token' },
-    { name: 'TOKEN_ALREADY_USED', message: 'Token already used' },
-    { name: 'TOKEN_EXPIRED', message: 'Token expired' }
+    {
+      name: 'INVALID_TOKEN',
+      messageMap: {
+        en: 'Invalid token',
+        fr: 'Jeton invalide'
+      }
+    },
+    {
+      name: 'TOKEN_ALREADY_USED',
+      messageMap: {
+        en: 'Token already used',
+        fr: 'Jeton déjà utilisé'
+      }
+    },
+    {
+      name: 'TOKEN_EXPIRED',
+      messageMap: {
+        en: 'Token expired',
+        fr: 'Jeton expiré'
+      }
+    }
   ],
 
   properties: [
@@ -35,7 +62,7 @@
       name: 'token',
       factory: function() {
         const searchParams = new URLSearchParams(location.search);
-        return searchParams.get('token');
+        return searchParams.get(this.TOKEN_PARAM);
       },
       hidden: true
     }
@@ -53,7 +80,7 @@
   actions: [
     {
       name: 'resetPassword',
-      label: 'Confirm',
+      label: { en: 'Confirm', fr: 'Confirmer' },
       buttonStyle: 'PRIMARY',
       section: 'resetPasswordSection',
       isEnabled: function(errors_) {

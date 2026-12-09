@@ -310,11 +310,11 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileDr
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.CAN_BE_REMOVED.label",target:"pode ser removido"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileDropZone.ON_FILES_CHANGED.label",target:"no filtro alterado"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.CAN_BE_REMOVED.value",target:"verdade"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.INDEX.label",target:"index pt"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.INDEX.label",target:"Índice"})
 
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileDropZone.ON_FILES_CHANGED.documentation",target:"Quando um arquivo for selecionado / alterado / removido, esta função será chamada. (OPCIONAL)"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.REMOVE_FILE_X.label",target:"removeFileX pt"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FilePreview.FILE_SRC.label",target:"fileSrc pt"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileCard.REMOVE_FILE_X.label",target:"Remover arquivo"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FilePreview.FILE_SRC.label",target:"Origem do arquivo"})
 //p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileDropZone.MAX_SIZE.value",target:"15"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.fs.fileDropZone.FileDropZone.MAX_SIZE.documentation",target:"Dita o tamanho máximo do arquivo em MB (Megabyte)."})
 
@@ -505,11 +505,22 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.SE
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.UPDATE_PASSWORD_TITLE",target:"Atualize sua senha"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.UPDATE_PASSWORD_SUBTITLE",target:"Crie uma nova senha para sua conta"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.ORIGINAL_PASSWORD_MISSING",target:"Por favor insira a senha original"})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.PASSWORD_LENGTH_10_ERROR",target:"A senha deve ter pelo menos 10 caracteres"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.PASSWORD_NOT_MATCH",target:"As senhas não coincidem"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.SHOULD_BE_LEAST",target:"deve ser pelo menos"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.SHOULD_BE_MOST",target:"deve ser no máximo"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.CHARACTER",target:"caractere"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.lang.String.CHARACTERS",target:"caracteres"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password must be at least ${minLength} characters long.",target:"A senha deve ter pelo menos ${minLength} caracteres."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password must contain at least ${minDigits} digit(s).",target:"A senha deve conter pelo menos ${minDigits} dígito(s)."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password must contain at least ${minLetters} letter(s).",target:"A senha deve conter pelo menos ${minLetters} letra(s)."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password is weak.",target:"A senha é muito fraca."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password must be different from previous ${count} passwords.",target:"A senha deve ser diferente das ${count} senhas anteriores."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Invalid Email",target:"E-mail inválido"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password Required",target:"Senha obrigatória"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.This reset link is invalid or has expired",target:"Este link de redefinição é inválido ou expirou"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Password fields cannot be blank",target:"Os campos de senha não podem ficar em branco"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.Old password is incorrect",target:"A senha antiga está incorreta"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.userfeedback.UserFeedback.message.New password must be different",target:"A nova senha deve ser diferente"})
 
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.ORIGINAL_PASSWORD.label",target:"Senha original"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.UpdatePassword.UPDATE_PASSWORD.label",target:"Atualizar senha"})
@@ -686,7 +697,6 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.u2.PropertyModal.OPTIONAL",
 
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.DAOBrowseControllerView.CREATE.label",target:"Crio"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.DAOBrowseControllerView.VIEW_ALL",target:"Ver tudo "})
-p({class:"foam.i18n.Locale",locale:"pt",source:"foam.comics.v2.DAOBrowseControllerView.ACTIONS",target:"Ações"})
 
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.User.SECTION_USER_INFORMATION.title",target:"Usuário Informação"})
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.auth.User.SECTION_BUSINESS_INFORMATION.title",target:"Negócios Informação"})
@@ -1061,3 +1071,6 @@ p({class:"foam.i18n.Locale",locale:"pt",source:"foam.core.approval.ApprovalReque
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.dashboard.view.DashboardView.TITLE",target:"Painel"})
 
 p({class:"foam.i18n.Locale",locale:"pt",source:"foam.net.web.HTTPRequest.GENERAL_ERROR",target:"Erro de rede, verifique sua conexão e tente novamente."})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.units.days",target:"dias"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.units.years",target:"anos"})
+p({class:"foam.i18n.Locale",locale:"pt",source:"foam.units.seconds",target:"segundos"})

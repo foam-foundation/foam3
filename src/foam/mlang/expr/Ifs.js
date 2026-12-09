@@ -7,6 +7,7 @@
 foam.CLASS({
   package: 'foam.mlang.expr',
   name: 'IfsClause',
+  implements: [ 'foam.mlang.PropertyAuthorizable' ],
 
   documentation: 'An Ifs clause.',
 
@@ -22,8 +23,18 @@ foam.CLASS({
   ],
 
   methods: [
-    function toString() {
-      return this.cond + ' => ' + this.expr;
+    {
+      name: 'toString',
+      code: function() {
+        return this.cond + ' => ' + this.expr;
+      },
+      javaCode: 'return getCond().toString() + " => " + getExpr().toString();'
+    },
+    {
+      // A clause is an FObject but not an Expr, so without this the property
+      // walk in Ifs would stop at the clause and never check its cond or expr.
+      name: 'authorize',
+      javaCode: 'foam.mlang.AbstractExpr.authorizeProperties(x, of, this);'
     }
   ]
 });
@@ -35,6 +46,10 @@ foam.CLASS({
   extends: 'foam.mlang.AbstractExpr',
 
   documentation: 'Excel "ifs" or Lisp "cond" like expression for multi-part if statements.',
+
+  javaImports: [
+    'foam.util.StringUtil'
+  ],
 
   properties: [
     {
@@ -71,7 +86,7 @@ foam.CLASS({
       code: function() {
         return foam.String.constantize(this.cls_.name) + '(' + this.clauses.join(', ') + ')';
       },
-      javaCode: 'return String.format("Ifs");'
+      javaCode: 'return StringUtil.constantize(getClass().getSimpleName()) + "(" + StringUtil.join(getClauses(), ", ") + ")";'
     }
   ]
 });

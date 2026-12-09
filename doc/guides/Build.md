@@ -1,3 +1,5 @@
+<flow name="Build" category="DOC/GUIDE" spid="foam" description="The FOAM Pom-O-Matic build system: POM file types, the three build phases, and command-line flag styles." keywords="build,pom-o-matic,flags,tooling,compilation,knowledge"/>
+
 # FOAM Build
 **Pom-O-Matic**
 Solve your Build troubles with Pom-O-Matic!
@@ -42,7 +44,7 @@ There are **three** distinct build **phases**:
           JAVA_RELEASE = 21;
         },
         function buildJavaOpts() {
-          JAVA_OPTS += `` -DGO_HOME=${APP_HOME}``;
+          JAVA_OPTS += ` -DGO_HOME=${APP_HOME}`;
         }
     ```
 1. **Task** - the build processes the command line arguments, for options added during the Tooling phase, and prepares a set of **tasks** which are then executed.  The **tasks** themselves, act on the Build POMs.
@@ -124,13 +126,16 @@ TODO
     ...
     version: '1.0.0',
 ```
-- projects -  (and flags  -   test)
-- files -
-- javaFiles -
-- journalFiles - 
+- projects - child POMs, each `{ name, flags }`. A sub-directory that has its own pom is built only when listed here. See [POM](./POM.md#projects).
+- files - FOAM classes, as `{ name, flags }` without the `.js`. The table of which key and flag each file type takes is in [POM](./POM.md#files).
+- javaFiles - hand-written `.java` files, without the extension.
+- journalFiles - not a list of journals to load. Every `.jrl` beside a loaded pom is loaded already; this list only marks journals flagged `test` so a build without `test` drops them (`tools/JournalMaker.js:178-185`).
 - flowDocFiles - (FUTURE) 
 - tasks - (project defined tasks)
-- copy - (build provided tasks)
+- copy - files to copy into the build directory, `{ source, target }` or `{ source, targetDir }`. Without either, the file lands in `journals/` (`tools/CopyMaker.js:23-36`), which a browser cannot fetch, so a client test that reads a data file needs a `target` under `webroot/`:
+```
+  copy: [ { source: '../data/matrix.jrl', target: 'webroot/my-test/matrix.jrl' } ]   // fetch('/my-test/matrix.jrl')
+```
 - Tooling specific - java, javaDependencies, javaFiles (above)
 
 ### Creating a Build POM Tasks
@@ -150,7 +155,7 @@ The build looks for tooling poms in:
 - `tools/`
 - `foam3/tools/`
 
-For example, **Custom** tooling located in tools/CustomTooling.pom can be added into the build with: 
+For example, **Custom** tooling located in tools/CustomTooling.js can be added into the build with: 
 
     -T+Custom
 
@@ -172,14 +177,19 @@ Option **--flags:test** will include all source and configuration flagged as `te
 # Options and Tasks of interest
 
 - **--nop:option** - The No-Op option takes a comman seperated list of task names not to execute. For example if you are dealing with pure .java files, then issuing --nop:genJS will speed your build times.
+- **-N / --app-name** and **-W / --web-port** - To run two applications side by side, give each its own `-N<name>`, which sets the deployment directory `/opt/<name>` and so its journals, and its own `-W<port>` (`tools/StandardTooling.js:11-12`, `tools/JavaTooling.js:64`). A test run ignores `-N`: it always uses `APP_NAME=test` under `/tmp` (`tools/JavaTooling.js:628-631`), so two test runs at once share `/tmp/test/journals`.
+- **-l / --live-reload** - Source runs only: watches the `.js` files under the project root and pushes each save to the open browser, which reloads the changed class in place. See `doc/guides/LiveReload.md`.
+
+- **--hot-swap, --swap** (with `-T+HotSwap`) and **--server-java-home** - Java hot swap for local source runs: change Java, see it in the running server, no restart. It needs a JetBrains Runtime (a free JDK from JetBrains, not the IntelliJ editor), so it is not in the default tooling: add `-T+HotSwap` to every build line that uses it (or put it in your own wrapper script). Get the runtime once with `./build.sh -T+HotSwap installJbr`: it downloads the newest JetBrains Runtime SDK for this machine from JetBrains' GitHub releases into `~/jbr`, checked against its SHA-512 (nothing to do when `~/jbr` has one). Start the server with `-T+HotSwap --hot-swap`; it runs on the runtime in `~/jbr`, or on the one `--server-java-home:<folder>` names (adds `-XX:+AllowEnhancedClassRedefinition` and a JDWP debug port on 127.0.0.1, `-D`, default 8000, so a second hot swap server needs its own `-D`; `-s` still makes it wait for a debugger; `start-core` and `start-core-async` only, not on Windows; a test, jar, tar or benchmark run with `--hot-swap` is refused). Then run the same build line with `--swap`: javac writes into `build/classes-swap`, the classes whose bytes changed move into `build/classes` and are added to `build/swap-manifest`, and the manifest is sent into the server. The manifest keeps a class until a swap exits 0, so a refused or failed swap (or one made before the server was up) is tried again by the next `--swap`. Every swap ends with one result line with the time of the whole run, such as `swapped 3 classes in 4.1 s` (`swapped 3 classes, 2 not loaded yet, in 4.1 s`) or `nothing to swap: no class changed (3.4 s)`; a refusal ends with `restart needed (why)`. Exit code: 0 swapped or nothing waiting, 1 build failed, 2 the JVM refused or a restart is needed, 3 cannot attach, 4 helper failed, 5 timed out. Limits: on the JetBrains Runtime new methods and instance fields are live at once (a new field starts at null, 0 or false in objects that already exist), but static initializers do not run again. So a swap that adds or removes a static field (a new model property adds one) ends with `restart needed (new or removed static fields in <classes>)`, and one that changes a static value (a model message, any `static final`) with `restart needed (static values changed in <classes>)`, each followed by `: the code is built but not live; restart the server` (exit 0). A build without `--swap` (for example `-o`) between swaps changes classes the list does not know: the next `--swap` says so and exits 2, restart the server (a start clears it). Any process on this machine can attach to the debug port (no login). The JVM must run the class version `--java-release` writes (checked at start) and be a JDK with `jdk.jdi` and `jdk.compiler` (the swap helper). Code: `tools/HotSwapTooling.js` (it plugs into `tools/JavaTooling.js` through same-named tasks: `serverJvmArgs` fills `SERVER_JVM_ARGS`, `javacParameters` adds to `JAVA_MAKER_ARGS`), `tools/HotSwap.java`, `tools/JavacMaker.js`.
+- **--watch** (with `-T+HotSwap`) - One command for editing a running server: it builds, starts CORE under a watch loop (`tools/HotSwapLoop.js`) and keeps it current. Each save, after 500 ms of quiet: a `.js` change reaches open browsers (live reload, as `-l`) and a `--swap` build runs; a save of only `.java` files skips the model step (`swapped 1 classes in 2.2 s (Java only)`). A source `pom.js` save runs the swap build, and a class it adds loads on first use. A `.jrl` save, a `pom.js` under `deployment/` or one that declares `javaDependencies` (a new jar), and a refused swap say `restart needed (why)` in the terminal and in a banner in the page, with the command to copy and a **Restart server** button (admins only); a failed build or swap is a red banner until the next good one. Keys: `r` swap now, `R` restart, `q` quit. Each key is also a command, for agents and scripts: `--swap` (asks the running loop; exit code as above), `hotRestart`, `stopWatch`, `swapStatus` (exit 0 nothing needed, 2 restart needed, 1 no loop). Implies `--hot-swap` and `-l`; needs the JetBrains Runtime above; `start-core` only (`start-core-async` refuses it). It hooks into `tools/JavaTooling.js` through two envs: `CORE_LAUNCHER` (start-core runs CORE through the loop) and `JAVA_MAKERS` (a Java-only swap drops the Java maker). To skip typing `-T+HotSwap`, keep a two-line wrapper such as `bin/build`: `#!/bin/sh` and `exec ./build.sh -T+HotSwap "$@"`. Guide: [Tools](Tools.md), "Edit a running server"; what reloads and what needs a restart: [LiveReload](LiveReload.md#with---watch-what-reloads-and-what-needs-a-restart).
 
 # Additional Tooling
 
 - **Project** tooling provides tasks for creating a new FOAM based project, complete with an example Model and Test case.  The task will create the default directory layout along with required poms, and initial journal configuration for logging in and mananging the new Model.
     ```
   ./build.sh -T+setup/Project --appName:example --package:com.foamdev --adminPassword:badpassword
-  # then build with
-  ./build.sh deployment/demo/run.sh
+  # then build and run with
+  deployment/demo/run.sh
   # login with demo user - username: demo, password: demopassword
   # or admin user - username: admin, password: badpassword
   #
@@ -194,7 +204,7 @@ Option **--flags:test** will include all source and configuration flagged as `te
   ./build.sh -ckJhttps
 
   # deploy to remote host
-  ./build.sh -TStandard,Java,RemoteInstall --user:foam user-id:3636 --backup:false --remote-hostname:moosehead
+  ./build.sh -TStandard,Java,RemoteInstall --user:foam --user-id:3626 --backup:false --remote-hostname:moosehead
     ```
 - **ESLint** Linting support
     - see `eslint.md`
@@ -218,7 +228,7 @@ Example:
     foam.POM({
       name: 'ThirdParty',
       javaFiles: [
-        { '../ThirdParty/src/main/java/*' }
+        { name: '../ThirdParty/src/main/java/*' }
       ],
       copy: [
         { source: '../ThirdParty/src/main/resources' }
@@ -257,7 +267,7 @@ Java Preview Features can be specified as such in a pom:
       ...
     
       tasks: [
-        function buildJavaOps() {
+        function buildJavaOpts() {
           JAVA_OPTS += ` --add-modules jdk.incubator.vector --enable-preview`;
         }
       ],

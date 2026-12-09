@@ -9,7 +9,7 @@ foam.CLASS({
   name: 'Info',
   extends: 'foam.core.reflow.cmd.Command',
 
-  imports: [ 'appConfig', 'flow', 'group', 'subject', 'theme' ],
+  imports: [ 'appConfig', 'flow', 'group', 'subject', 'theme', 'window' ],
 
   properties: [
     [ 'description', 'Info about the system' ]
@@ -39,7 +39,7 @@ Flow:            ${flow.name || 'Untitled'} v${flow.version || ''}
 Hostname:        ${health.hostname}
 Application:     ${health.appName}
 Version:         ${health.version}
-Address:         ${window.location.origin}
+Address:         ${x.window.location.origin}
 Port:            ${health.port}
 Processors:      ${health.availableProcessors}
 Runtime:         ${health.runtime}
@@ -63,6 +63,7 @@ Memory Total:    ${(health.memoryTotal / 1024 / 1024).toFixed(1)} MB
 Memory Free:     ${(health.memoryFree / 1024 / 1024).toFixed(1)} MB
 Memory Used:     ${(health.memoryUsed / 1024 / 1024).toFixed(1)} MB
 Memory Used %:   ${health.memoryUsedPercent.toFixed(1)}%
+Memory Live %:   ${health.memoryLiveEstimatePercent.toFixed(1)}% (estimate)
 Client Memory:   ${navigator.deviceMemory} GB
 Active Alarms:   ${health.alarms}
 `;

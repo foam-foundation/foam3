@@ -28,7 +28,7 @@ foam.CLASS({
 
   css: `
 
-    ^rows {
+    <<rows {
       gap: 10px;
     }
 
@@ -36,13 +36,13 @@ foam.CLASS({
       color: $textTertiary;
     }
 
-    ^actionDiv {
+    <<actionDiv {
       justify-content: end;
     }
-    ^grid.foam-u2-layout-Grid {
+    <<grid.foam-u2-layout-Grid {
       grid-gap: 16px 12px;
     }
-    ^collapsable-title {
+    <<collapsable-title {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -208,7 +208,8 @@ foam.CLASS({
             })
             .add(this.slot(function(loadLatch, collapsed) {
               if ( ! loadLatch || ! section.properties.length ) return;
-              var view = this.E().style({ display: 'contents' })
+              // The outer element is never attached: the Grid is what is returned.
+              var view = this.E()
                 .start(self.Grid, {})
                 .hide(section.collapsable$.and(self.collapsed$))
                 .addClass(self.myClass('grid'));

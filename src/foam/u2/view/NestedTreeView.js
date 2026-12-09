@@ -16,9 +16,12 @@ foam.CLASS({
       extends: 'foam.u2.view.TreeViewRow.LabelView',
       css: `
 
-        ^select-level {
+        <<select-level {
           justify-content: flex-start;
           gap: 8px;
+        }
+        <<toggle-icon {
+          transform: rotate(180deg);
         }
       `,
 
@@ -30,7 +33,6 @@ foam.CLASS({
              addClass(self.myClass('select-level'))
             .start(self.Image, { glyph: 'next' })
             .addClass(self.myClass('toggle-icon'))
-            .style({ 'transform': 'rotate(180deg)' })
             .end()
             .callIfElse(row.rowConfig?.[row.data.id],
               function() {
@@ -89,6 +91,10 @@ foam.CLASS({
           startContext({ data: self }).
             start(self.ON_CLICK_FUNCTIONS, {
               buttonStyle: 'UNSTYLED',
+              // Every heading shares the same action, so the button's DOM name
+              // would be 'onClickFunctions' for all of them; use the menu id so
+              // recorders/tests get a stable, unique selector per heading.
+              name: self.data.id,
               label: { class: 'foam.u2.view.TreeViewHeading.LabelView', row: self },
               ariaLabel: labelString,
               size: 'SMALL'
@@ -147,7 +153,6 @@ foam.CLASS({
                   relationship: self.relationship,
                   expanded:     self.startExpanded,
                   formatter:    self.formatter,
-                  query:        self.query,
                   onClickAddOn: self.back,
                   level:        1
                 })
@@ -158,15 +163,18 @@ foam.CLASS({
               self.selection = obj;
               isFirstSet = true;
             }
+            // Unless specified, stop nesting after one level
+            let drillsIn = this.continueNesting || ! currentRoot;
             let t = {
               class:        foam.u2.view.TreeViewRow,
               data:         obj,
               relationship: self.relationship,
               expanded:     self.startExpanded,
               formatter:    self.formatter,
-              query:        self.query,
-              // Unless specified, stop nesting after one level
-              onClickAddOn: this.continueNesting || ! currentRoot ? self.onClickAddOn1 : self.onClickAddOn,
+              onClickAddOn: drillsIn ? self.onClickAddOn1 : self.onClickAddOn,
+              // A drill-in row replaces the list on click, so it is not a
+              // disclosure and TreeViewRow leaves aria-expanded off it.
+              drillsIn:     drillsIn,
               level:        1
             }
             this.tag(t);

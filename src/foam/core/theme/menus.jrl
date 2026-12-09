@@ -41,3 +41,14 @@ p({
   },
   "parent":"admin"
 })
+
+p({
+  "class":"foam.core.menu.Menu",
+  "id":"admin.design-tokens",
+  "label":"Design tokens",
+  "handler":{
+    "class":"foam.core.menu.ViewMenu",
+    "view":{ "class":"foam.core.theme.DesignTokensView" }
+  },
+  "parent":"admin"
+})

@@ -34,11 +34,11 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       display: flex;
     }
 
-    ^container-selection {
+    <<container-selection {
       display: flex;
       justify-content: center;
       align-items: center;
@@ -53,11 +53,11 @@ foam.CLASS({
       border-radius: 3px 0 0 3px;
     }
 
-    ^container-selection p {
+    <<container-selection p {
       margin: 0;
     }
 
-    ^container-input {
+    <<container-input {
       box-sizing: border-box;
       flex: 1;
       height: 30px;
@@ -67,6 +67,10 @@ foam.CLASS({
       border-radius: 0 3px 3px 0;
 
       width: 100%;
+    }
+
+    <<row {
+      display: flex;
     }
   `,
 
@@ -136,7 +140,7 @@ foam.CLASS({
       this.addClass()
         .add(this.slot(function(mode, currency) {
           if ( mode === foam.u2.DisplayMode.RW ) {
-            return this.E().style({ 'display': 'flex' }).start().addClass(self.myClass('container-selection'))
+            return this.E().addClass(self.myClass('row')).start().addClass(self.myClass('container-selection'))
               .start('p').addClass(self.myClass('label-currency'))
                 .add(currency ? `${currency.id} ${currency.symbol}` : '--')
               .end()

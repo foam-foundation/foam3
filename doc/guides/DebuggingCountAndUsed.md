@@ -1,3 +1,5 @@
+<flow name="DebuggingCountAndUsed" category="DOC/GUIDE" spid="foam" description="Explains cls.count_ (instance creation count per class) and foam.USED (registry of instantiated classes this session)." keywords="debugging,count,used,unused,classes,knowledge"/>
+
 # FOAM3 Debugging: `count_` and `foam.USED`
 
 This document explains two important debugging mechanisms in FOAM3 for tracking class usage and object instantiation in JS.
@@ -41,7 +43,7 @@ console.log(myClass.id, myClass.count_);
 ## `foam.USED` - Registry of Used Classes
 
 ### What is it?
-`foam.USED` is an object (dictionary/map) that stores references to all FOAM models that have been actually instantiated/used in the current session.
+`foam.USED` is an object (dictionary/map) that stores references to all FOAM models whose class has been built in the current session: the first lookup, `requires` or `extends` of a class builds it, even if no instance is ever created. Refinements are added as soon as the class they refine is defined. Classes defined during boot, before `foam.USED` exists (such as `foam.lang.FObject`), are not listed.
 
 ### Where is it defined?
 In `foam/lang/EndBoot.js:295`:
@@ -51,9 +53,9 @@ foam.UNUSED = {};
 ```
 
 ### How are classes added to `foam.USED`?
-When a class is first looked up/created, it moves from `foam.UNUSED` to `foam.USED`:
+When a class is first looked up (and so built), it moves from `foam.UNUSED` to `foam.USED`:
 ```javascript
-// From EndBoot.js:331-335
+// From EndBoot.js:337-346
 var f = foam.Function.memoize0(function() {
   delete foam.UNUSED[m.id];
   try {
@@ -70,7 +72,7 @@ var f = foam.Function.memoize0(function() {
 ### Usage Example
 ```javascript
 // Get all used class IDs
-Object.keys(foam.USED);  // ['foam.lang.FObject', 'foam.u2.Element', ...]
+Object.keys(foam.USED);  // ['foam.u2.Element', ...]
 
 // Check if a specific class has been used
 if (foam.USED['com.example.MyModel']) {
@@ -80,6 +82,17 @@ if (foam.USED['com.example.MyModel']) {
 // Get the model definition
 var modelDef = foam.USED['com.example.MyModel'];
 ```
+
+**The value is the raw spec, not a built model.** `foam.USED[id]` holds the plain object literal that was passed to `foam.CLASS` (`src/foam/lang/EndBoot.js:322`, `:341`), before any adapt ran. So `mixins`, `requires` and `properties` are still in their shorthand forms: a mixin is the string `'foam.u2.memento.Memorable'`, not a `foam.lang.Mixin` with a `path` (that object is only made when the class is built, `src/foam/lang/Mixin.js:44-52`). A filter on `mx.path` silently matches nothing:
+
+```javascript
+// always [] : mixins are strings here
+Object.values(foam.USED).filter(m => (m.mixins || []).some(mx => mx.path === id));
+// works for both shapes
+Object.values(foam.USED).filter(m => (m.mixins || []).some(mx => (mx.path || mx) === id));
+```
+
+For built metadata, look the class up and read its model: `foam.lookup(id).model_`.
 
 ---
 
@@ -133,10 +146,10 @@ Object.keys(foam.USED).forEach(k => {
 
 ## Related: `foam.UNUSED`
 
-`foam.UNUSED` contains models that are defined but not yet instantiated. When a class is first used, it moves from `foam.UNUSED` to `foam.USED`.
+`foam.UNUSED` contains models that are defined but whose class has not been built yet. When a class is first looked up, it moves from `foam.UNUSED` to `foam.USED`.
 
 ```javascript
-// Check what classes are defined but never used
+// Check what classes are defined but never looked up
 Object.keys(foam.UNUSED);
 ```
 

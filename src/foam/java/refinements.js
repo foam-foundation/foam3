@@ -206,6 +206,20 @@ foam.CLASS({
       }
     },
     {
+      name: 'javaFieldType',
+      factory: function() {
+        return this.javaType
+      }
+    },
+    {
+      class: 'String',
+      name: 'javaFieldInitializer',
+      documentation: `Initial value of the backing field. Needed when
+        javaFieldType is a primitive whose Java default is a legal value of the
+        property rather than its absence, so the field has to start at whatever
+        the property reserves for "no value".`
+    },
+    {
       class: 'String',
       name: 'javaJSONParser',
       // Set to the String literal 'null' if no JSONParser desired
@@ -348,6 +362,24 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
       class: 'String',
       name: 'javaFormatJSON',
       value: null
+    },
+    {
+      class: 'String',
+      name: 'javaObjToJSON',
+      documentation: `Body of PropertyInfo.objToJSON, the Outputter counterpart
+        of javaFormatJSON. Both are handed the object rather than a value, so a
+        property can serialize itself without the caller materializing it.`,
+      value: null
+    },
+    {
+      class: 'String',
+      name: 'javaInnerGetter',
+      factory: function() { return `return ${this.name}_;`; }
+    },
+    {
+      class: 'String',
+      name: 'javaInnerSetter',
+      factory: function() { return `${this.name}_ = val;`; }
     }
   ],
 
@@ -420,7 +452,7 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
       if ( this.javaPostSet && this.javaPostSet.indexOf('oldVal') != -1 ) {
         setter += `${this.javaType} oldVal = ${this.name}_;\n`;
       }
-      setter += `${this.name}_ = val;\n`;
+      setter += this.javaInnerSetter + '\n';
       setter += `${this.name}IsSet_ = true;\n`;
 
       // add post-set function
@@ -447,12 +479,18 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
       var isSet       = this.name + 'IsSet_';
       var factoryName = capitalized + 'Factory_';
 
+      // An empty initializer can't be passed through: CodeProperty adapts the
+      // empty string into a Code object, which Field then reads as truthy and
+      // emits as a bare '='.
+      var privateField = {
+        name: privateName,
+        type: this.javaFieldType,
+        visibility: 'protected'
+      };
+      if ( this.javaFieldInitializer ) privateField.initializer = this.javaFieldInitializer;
+
       cls.
-        field({
-          name: privateName,
-          type: this.javaType,
-          visibility: 'protected'
-        }).
+        field(privateField).
         field({
           name: isSet,
           type: 'boolean',
@@ -468,9 +506,8 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
           body: this.javaGetter || ('if ( ! ' + isSet + ' ) {\n' +
             ( this.javaFactory ?
                 '  set' + capitalized + '(' + factoryName + '());\n' :
-                ' return ' + this.javaValue + ';\n' ) +
-            '}\n' +
-            'return ' + privateName + ';')
+                ' return ' + this.javaValue + ';\n' ) + '}\n' + this.javaInnerGetter )
+
         }).
         method({
           name: 'set' + capitalized,
@@ -1270,6 +1307,7 @@ foam.CLASS({
 
           cls.name          = this.model_.name;
           cls.package       = this.model_.package;
+          cls.source        = this.model_.source;
           cls.documentation = this.model_.documentation;
           cls.implements    = (this.implements || [])
             .concat(this.model_.javaExtends || []);
@@ -1565,6 +1603,7 @@ foam.CLASS({
 
           cls.name       = this.name;
           cls.package    = this.package;
+          cls.source     = this.model_.source;
           cls.extends    = this.extends;
           cls.values     = this.VALUES;
           cls.implements = [ 'foam.lang.FEnum' ];
@@ -1690,6 +1729,8 @@ foam.CLASS({
 
   properties: [
     ['javaType',        'java.util.Date' ],
+    ['javaFieldType',   'long' ],
+    ['javaFieldInitializer', 'Long.MIN_VALUE;'],
     ['javaInfoType',    'foam.lang.AbstractDatePropertyInfo'],
     ['javaJSONParser',  'foam.lib.json.DateParser.instance()'],
     ['sqlType',         'TIMESTAMP WITHOUT TIME ZONE'],
@@ -1699,6 +1740,7 @@ foam.CLASS({
   methods: [
     function createJavaPropertyInfo_(cls) {
       var info = this.SUPER(cls);
+
       var m = info.getMethod('cast');
       m.body = `
         try {
@@ -1711,7 +1753,8 @@ foam.CLASS({
           return (java.util.Date) o;
         } catch ( Throwable t ) {
           throw new RuntimeException(t);
-        }`;
+        }
+      `;
 
       return info;
     }
@@ -1728,6 +1771,8 @@ foam.CLASS({
 
   properties: [
     ['javaType',        'java.util.Date' ],
+    ['javaFieldType',   'long' ],
+    ['javaFieldInitializer', 'Long.MIN_VALUE;'],
     ['javaInfoType',    'foam.lang.AbstractDatePropertyInfo'],
     ['javaJSONParser',  'foam.lib.json.DateParser.instance()'],
     ['sqlType',         'DATE'],
@@ -1746,17 +1791,66 @@ foam.CLASS({
         }
       }
      `
-    ]
+    ],
+    ['javaFormatJSON', `
+      if ( isSet(obj) && ! foam.util.DateUtil.isNullDateLong(get__(obj)) ) {
+        formatter.output(get__(obj));
+        return;
+      }
+      formatter.output(get_(obj))
+    `],
+    ['javaObjToJSON', `
+      if ( ! isSet(obj) ) {
+        toJSON(outputter, get(obj));
+        return;
+      }
+      long millis = get__(obj);
+      if ( foam.util.DateUtil.isNullDateLong(millis) ) {
+        outputter.output(null);
+        return;
+      }
+      outputter.outputDateValue(millis)
+    `],
+    {
+      name: 'javaInnerGetter',
+      factory: function() { return `return foam.util.DateUtil.longToNullableDate(${this.name}_);`; }
+    },
+    {
+      name: 'javaInnerSetter',
+      factory: function() { return `${this.name}_ = foam.util.DateUtil.nullableDateToLong(val);`; }
+    },
   ],
 
   methods: [
     function createJavaPropertyInfo_(cls) {
       var info = this.SUPER(cls);
+
+      // The index and the comparators read the long behind the property
+      // through get__ so they never allocate a Date. The field only carries
+      // the value once the getter has set it: a javaFactory or a caching
+      // javaGetter fills it on first read, a value: stands in while it is
+      // unset. So read the field when it is set, and ask the getter otherwise;
+      // a getter that sets the field on the way makes every later read a
+      // field read again.
+      var obj   = '((' + cls.id + ') o)';
+      var isSet = obj + '.' + this.name + 'IsSet_';
+      var field = obj + '.' + this.name + '_';
+      info.method({
+        name: 'get__',
+        type: 'long',
+        visibility: 'public',
+        args: [{ name: 'o', type: 'Object' }],
+        body: 'if ( ' + isSet + ' ) return ' + field + ';\n' +
+          'java.util.Date d = ' + obj + '.get' + foam.String.capitalize(this.name) + '();\n' +
+          'return ' + isSet + ' ? ' + field + ' : foam.util.DateUtil.nullableDateToLong(d);'
+      });
+
       // TODO: cast isn't called on setter
       var m = info.getMethod('cast');
       m.body = `
         return foam.util.DateUtil.adapt(o);
       `;
+
 
       return info;
     }
@@ -1996,6 +2090,63 @@ foam.CLASS({
 
   properties: [
     ['javaType',       'int[]']
+  ]
+});
+
+
+foam.CLASS({
+  package: 'foam.java',
+  name: 'FloatArrayJavaRefinement',
+  refines: 'foam.lang.FloatArray',
+
+  properties: [
+    ['javaType',       'float[]'],
+    ['javaInfoType',   'foam.lang.AbstractArrayPropertyInfo'],
+    ['javaJSONParser', 'foam.lib.json.ArrayParser.instance()'],
+    ['javaFactory',    'return new float[0];']
+  ],
+
+  methods: [
+    function createJavaPropertyInfo_(cls) {
+      var info = this.SUPER(cls);
+
+      info.method({
+        name: 'of',
+        visibility: 'public',
+        type: 'String',
+        body: 'return "Float";'
+      });
+
+      var cast = info.getMethod('cast');
+      cast.body = `
+        if ( o instanceof float[] ) return (float[]) o;
+        Object[] arr = (Object[]) o;
+        if ( arr == null ) return new float[0];
+        float[] ret = new float[arr.length];
+        for ( int i = 0; i < arr.length; i++ ) ret[i] = ((Number) arr[i]).floatValue();
+        return ret;
+      `;
+
+      var compare = info.getMethod('compare');
+      compare.body = `
+        float[] v1 = get_(o1);
+        float[] v2 = get_(o2);
+        if ( v1 == null && v2 == null ) return 0;
+        if ( v2 == null ) return  1;
+        if ( v1 == null ) return -1;
+        if ( v1.length != v2.length ) return v1.length - v2.length;
+        for ( int i = 0; i < v1.length; i++ ) {
+          int c = Float.compare(v1[i], v2[i]);
+          if ( c != 0 ) return c;
+        }
+        return 0;
+      `;
+
+      var isDefaultValue = info.getMethod('isDefaultValue');
+      if ( isDefaultValue ) isDefaultValue.body = 'return java.util.Arrays.equals(get_(o), null);';
+
+      return info;
+    }
   ]
 });
 
@@ -2980,6 +3131,7 @@ foam.CLASS({
   ]
 });
 
+
 foam.CLASS({
   package: 'foam.java',
   name: 'CurrencyCodeJavaRefinement',
@@ -3004,6 +3156,7 @@ foam.CLASS({
     }
   ]
 });
+
 
 foam.CLASS({
   package: 'foam.java',

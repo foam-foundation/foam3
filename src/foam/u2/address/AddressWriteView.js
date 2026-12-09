@@ -33,16 +33,19 @@ foam.CLASS({
     'data.countryId as currentCountry'
   ],
   css: `
-    ^{
+    <<{
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
 
-    ^third-line {
+    <<third-line {
       display: flex;
       grid-gap: 8px;
       align-items: start;
+    }
+    <<region {
+      display: contents;
     }
   `,
 
@@ -59,14 +62,17 @@ foam.CLASS({
       ],
 
       css: `
-        ^two-column {
+        <<two-column {
           display: grid;
           grid-template-columns: 1fr;
           grid-gap: 8px;
           align-items: start;
         }
-        ^two-column.lg {
+        <<two-column.lg {
           grid-template-columns: 2fr 1fr;
+        }
+        <<secondLine {
+          display: contents;
         }
       `,
       methods: [
@@ -91,7 +97,7 @@ foam.CLASS({
           .end()
           .add(self.slot(function(data$structured) {
             if ( data$structured ) console.warn('Using autocompleter with structured addresses may cause validation issues');
-            return this.E().style({ display: 'contents' })
+            return this.E().addClass(self.myClass('secondLine'))
             .tag(data$structured ? self.data.SUITE.__ : self.data.ADDRESS2.__)
           }))
         .end();
@@ -154,7 +160,7 @@ foam.CLASS({
       properties: ['data'],
 
       css:`
-        ^two-column {
+        <<two-column {
           align-items: start;
           gap: 8px;
         }
@@ -268,7 +274,7 @@ foam.CLASS({
           .style({ 'flex-direction': this.inlineSize$.map(v => v >= this.DisplayWidth.MD.minWidth ? 'row' : 'column') })
           .tag(this.data.CITY.__)
           .add(this.slot(function(data) {
-            return this.E().style({display: 'contents'})
+            return this.E().addClass(this.myClass('region'))
               .tag(data.REGION_ID.__, { 
                 config: {
                   view: {

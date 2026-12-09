@@ -1,3 +1,5 @@
+<flow name="Relationships" category="DOC/GUIDE" spid="foam" description="Covers FOAM Relationships (1:many, many:many): foam.RELATIONSHIP syntax, generated FK properties, filtered DAOs, junction models." keywords="relationship,foreign key,junction,dao,cardinality,knowledge"/>
+
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
 **Table of Contents**  *generated with [DocToc](https://github.com/thlorenz/doctoc)*
@@ -116,7 +118,7 @@ foam.RELATIONSHIP({
 | Feature | Reference | Relationship |
 |---------|-----------|--------------|
 | Direction | One-way | Bidirectional |
-| Code generated | None | Properties + methods on both models |
+| Code generated | A `<name>$find` accessor | Properties + methods on both models |
 | Collection access | Manual query | Automatic (`source.targets` returns DAO) |
 | Inverse navigation | Not available | Automatic (`target.source` property) |
 | Junction tables | Manual | Automatic for `*:*` |
@@ -294,7 +296,8 @@ await professor.courses.put(newCourse);
 // newCourse.professor is now set to professor.id
 
 // Navigate from course back to professor
-var prof = await courseDAO.find(course.professor);
+var prof = await professorDAO.find(course.professor);
+// or: var prof = await course.professor$find;
 ```
 
 The `RelationshipDAO` is a filtered view of the target DAO that:

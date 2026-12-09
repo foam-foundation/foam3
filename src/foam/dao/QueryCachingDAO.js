@@ -98,15 +98,16 @@ foam.CLASS({
     // RemoveAll invalidates cache and is forwarded to the source.
     function removeAll_(x, skip, limit, order, predicate) {
       this.purgeCache();
-      this.delegate.removeAll_(x, skip, limit, order, predicate);
+      return this.delegate.removeAll_(x, skip, limit, order, predicate);
     },
 
     function cmd_(x, obj) {
       if ( foam.dao.DAO.PURGE_CMD === obj ) {
         this.purgeCache();
+        return this.SUPER(x, obj) || true;
       }
 
-      this.SUPER(x, obj);
+      return this.SUPER(x, obj);
     },
 
     function fillCache_(key, requestStartIdx, requestEndIdx, x, sink, order, predicate) {

@@ -32,8 +32,9 @@ foam.INTERFACE({
       ]
     },
     {
+      // deprecated; key files belong in the vault as base64, see KeyStoreAware.resolveKeyStore
       name: 'loadKey',
-      documentation: 'Loads a key from the KeyStore.',
+      documentation: 'Loads a key from the KeyStore. DEPRECATED: store key files in the vault as base64 and load them with KeyStoreAware.resolveKeyStore.',
       javaType: 'java.security.KeyStore.Entry',
       javaThrows: [
         'java.security.UnrecoverableEntryException',
@@ -43,8 +44,9 @@ foam.INTERFACE({
       args: 'String alias',
     },
     {
+      // deprecated; key files belong in the vault as base64, see KeyStoreAware.resolveKeyStore
       name: 'loadKey_',
-      documentation: 'Loads a key from the KeyStore using additional protection parameter.',
+      documentation: 'Loads a key from the KeyStore using additional protection parameter. DEPRECATED: store key files in the vault as base64 and load them with KeyStoreAware.resolveKeyStore.',
       protected: true,
       javaType: 'java.security.KeyStore.Entry',
       javaThrows: [
@@ -58,8 +60,9 @@ foam.INTERFACE({
       `
     },
     {
+      // deprecated; key files belong in the vault as base64, see KeyStoreAware.resolveKeyStore
       name: 'storeKey',
-      documentation: 'Stores a new key.',
+      documentation: 'Stores a new key. DEPRECATED: store key files in the vault as base64 and load them with KeyStoreAware.resolveKeyStore.',
       javaThrows: [
         'java.security.KeyStoreException'
       ],
@@ -69,8 +72,9 @@ foam.INTERFACE({
       `
     },
     {
+      // deprecated; key files belong in the vault as base64, see KeyStoreAware.resolveKeyStore
       name: 'storeKey_',
-      documentation: 'Stores a new key using additional protection parameter.',
+      documentation: 'Stores a new key using additional protection parameter. DEPRECATED: store key files in the vault as base64 and load them with KeyStoreAware.resolveKeyStore.',
       protected: true,
       javaThrows: [
         'java.security.KeyStoreException'

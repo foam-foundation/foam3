@@ -284,16 +284,16 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.auth.User',
       name: 'actingUser',
-      writepermissionrequired: true,
-      readpermissionrequired: true,
+      writePermissionRequired: true,
+      readPermissionRequired: true,
       section: 'dugInfo'
     },
     {
       class: 'Boolean',
       name: 'actAsUser',
       section: 'dugInfo',
-      writepermissionrequired: true,
-      readpermissionrequired: true,
+      writePermissionRequired: true,
+      readPermissionRequired: true,
       value: true
     },
     {

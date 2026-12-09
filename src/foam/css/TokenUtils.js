@@ -24,6 +24,7 @@ foam.CLASS({
   ]
 });
 
+
 foam.CLASS({
   package: 'foam.css',
   name: 'LightenExpr',
@@ -57,6 +58,7 @@ foam.CLASS({
   ]
 });
 
+
 foam.CLASS({
   package: 'foam.css',
   name: 'AdjustAlphaExpr',
@@ -89,6 +91,7 @@ foam.CLASS({
     }
   ]
 });
+
 
 foam.CLASS({
   package: 'foam.css',
@@ -132,6 +135,7 @@ foam.CLASS({
     }
   ]
 });
+
 
 foam.CLASS({
   package: 'foam.css',

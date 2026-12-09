@@ -34,6 +34,7 @@ foam.CLASS({
     'java.io.InputStream',
     'java.io.IOException',
     'java.io.PrintStream',
+    'java.net.InetAddress',
     'java.net.URI',
     'java.net.URL',
     'java.nio.file.Paths',
@@ -48,30 +49,33 @@ foam.CLASS({
     'jakarta.servlet.ServletContext',
     'org.apache.commons.io.IOUtils',
     'org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory',
+    'org.eclipse.jetty.compression.gzip.GzipCompression',
+    'org.eclipse.jetty.compression.server.CompressionConfig',
+    'org.eclipse.jetty.compression.server.CompressionHandler',
+    'org.eclipse.jetty.ee11.proxy.ProxyServlet',
+    'org.eclipse.jetty.ee11.proxy.ProxyServlet.Transparent',
+    'org.eclipse.jetty.ee11.servlet.ServletContextHandler',
+    'org.eclipse.jetty.ee11.servlet.ServletHolder',
+    'org.eclipse.jetty.ee11.websocket.server.JettyServerUpgradeResponse',
+    'org.eclipse.jetty.ee11.websocket.server.JettyServerUpgradeRequest',
+    'org.eclipse.jetty.ee11.websocket.server.JettyWebSocketCreator',
+    'org.eclipse.jetty.ee11.websocket.server.config.JettyWebSocketServletContainerInitializer',
+    'org.eclipse.jetty.ee11.websocket.server.config.JettyWebSocketServletContainerInitializer.Configurator',
+    'org.eclipse.jetty.ee11.websocket.server.JettyWebSocketServerContainer',
     'org.eclipse.jetty.io.ConnectionStatistics',
     'org.eclipse.jetty.http.pathmap.ServletPathSpec',
     'org.eclipse.jetty.http2.HTTP2Cipher',
     'org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory',
-    'org.eclipse.jetty.proxy.ProxyServlet',
-    'org.eclipse.jetty.proxy.ProxyServlet.Transparent',
     'org.eclipse.jetty.server.AllowedResourceAliasChecker',
     'org.eclipse.jetty.server.*',
     'org.eclipse.jetty.server.handler.InetAccessHandler',
-    'org.eclipse.jetty.server.handler.gzip.GzipHandler',
     'org.eclipse.jetty.server.handler.StatisticsHandler',
-    'org.eclipse.jetty.servlet.ServletContextHandler',
-    'org.eclipse.jetty.servlet.ServletHolder',
     'org.eclipse.jetty.util.component.Container',
     'org.eclipse.jetty.util.resource.Resource',
+    'org.eclipse.jetty.util.resource.ResourceFactory',
     'org.eclipse.jetty.util.ssl.SslContextFactory',
     'org.eclipse.jetty.util.thread.QueuedThreadPool',
     'org.eclipse.jetty.util.thread.ThreadPool',
-    'org.eclipse.jetty.websocket.server.JettyServerUpgradeResponse',
-    'org.eclipse.jetty.websocket.server.JettyServerUpgradeRequest',
-    'org.eclipse.jetty.websocket.server.JettyWebSocketCreator',
-    'org.eclipse.jetty.websocket.server.config.JettyWebSocketServletContainerInitializer',
-    'org.eclipse.jetty.websocket.server.config.JettyWebSocketServletContainerInitializer.Configurator',
-    'org.eclipse.jetty.websocket.server.JettyWebSocketServerContainer',
   ],
 
   properties: [
@@ -94,6 +98,12 @@ foam.CLASS({
       `
     },
     {
+      class: 'String',
+      name: 'bindAddress',
+      documentation: "The one address to listen on, for example 127.0.0.1 so only this machine can connect. Empty listens on every address (Jetty's setHost is not called). A value that does not resolve stops the server. The system property http.bindAddress sets the default.",
+      javaFactory: `return System.getProperty("http.bindAddress", "");`
+    },
+    {
       class: 'Boolean',
       name: 'enableHttps'
     },
@@ -102,6 +112,12 @@ foam.CLASS({
       of: 'foam.core.http.HttpVersion',
       name: 'httpVersion',
       value: 'V2'
+    },
+    {
+      class: 'Int',
+      name: 'headerCacheSize',
+      documentation: `Nodes in the header cache Jetty keeps for each HTTP/1.1 connection that makes a second request. Each node is 48 chars, so 512 holds 49 KB of heap per connection, half of Jetty's own default of 1024. 0 turns the cache off.`,
+      value: 512
     },
     {
       class: 'Boolean',
@@ -145,7 +161,7 @@ foam.CLASS({
     {
       class: 'StringArray',
       name: 'excludedGzipPaths',
-      documentation: 'Jetty style paths to exclude from gzipping: https://eclipse.dev/jetty/javadoc/jetty-12/org/eclipse/jetty/server/handler/gzip/GzipHandler.html#addExcludedPaths(java.lang.String...)',
+      documentation: 'Jetty style paths to exclude from gzipping: a leading ^ makes a Java regex, otherwise a Servlet url-pattern. https://javadoc.jetty.org/jetty-12.1/org/eclipse/jetty/compression/server/CompressionConfig.Builder.html#compressExcludePath(java.lang.String)',
       javaFactory: 'return new String[] { "^.*/manifest.json", "^.*/logo.svg", "^.*/favicon*" };' // java regex format
     },
     {
@@ -215,21 +231,22 @@ foam.CLASS({
       args: [
         {
           name: 'handler',
-          javaType: 'org.eclipse.jetty.servlet.ServletContextHandler'
+          javaType: 'org.eclipse.jetty.ee11.servlet.ServletContextHandler'
         }
       ],
       javaCode: `
+        ResourceFactory resourceFactory = ResourceFactory.of(handler);
         String root = System.getProperty("core.webroot");
-        if ( ! SafetyUtil.isEmpty(root) ) return handler.newResource(root);
+        if ( ! SafetyUtil.isEmpty(root) ) return resourceFactory.newResource(root);
 
         // Get webroot from the binary JAR
         URL webrootURL = this.getClass().getResource("/webroot/");
-        if ( webrootURL != null ) return handler.newResource(webrootURL.toURI());
+        if ( webrootURL != null ) return resourceFactory.newResource(webrootURL.toURI());
 
         URL errorURL = this.getClass().getResource("/webroot/error.html");
         if ( errorURL == null ) throw new RuntimeException("Missing /webroot resources");
 
-        return handler.newResource(errorURL.toURI().resolve("."));
+        return resourceFactory.newResource(errorURL.toURI().resolve("."));
       `
     },
     {
@@ -238,7 +255,7 @@ foam.CLASS({
       args: [
         {
           name: 'handler',
-          javaType: 'org.eclipse.jetty.servlet.ServletContextHandler'
+          javaType: 'org.eclipse.jetty.ee11.servlet.ServletContextHandler'
         }
       ],
       javaCode: `
@@ -248,9 +265,45 @@ foam.CLASS({
       `
     },
     {
+      name: 'resolveBindAddress',
+      type: 'InetAddress',
+      javaThrows: ['java.net.UnknownHostException'],
+      documentation: 'Resolves bindAddress now, because Jetty only stores the string and fails inside server.start(), which would leave the process up with no HTTP listener. Answers null when bindAddress is empty. Throws UnknownHostException for an address that cannot be parsed.',
+      javaCode: `
+      return SafetyUtil.isEmpty(getBindAddress()) ? null : InetAddress.getByName(getBindAddress());
+      `
+    },
+    {
+      name: 'startListening',
+      type: 'Boolean',
+      javaThrows: ['java.lang.Exception'],
+      args: [ { name: 'server', type: 'org.eclipse.jetty.server.Server' } ],
+      documentation: 'Starts the Jetty server. Answers false when bindAddress is set and this machine cannot listen on it: Jetty throws an IOException caused by a BindException from start(), which would otherwise be logged and leave the process up with no HTTP listener. Any other failure, and any failure with an empty bindAddress, is thrown as before.',
+      javaCode: `
+      try {
+        server.start();
+      } catch ( Exception e ) {
+        // Jetty wraps the BindException: look down the cause chain.
+        Throwable cause = e;
+        while ( cause != null && ! ( cause instanceof java.net.BindException ) ) cause = cause.getCause();
+        if ( cause == null || SafetyUtil.isEmpty(getBindAddress()) ) throw e;
+        getLogger().error("bindAddress " + getBindAddress() + " cannot be bound: " + cause.getMessage());
+        return false;
+      }
+      return true;
+      `
+    },
+    {
       name: 'start',
       javaCode: `
       clearLogger();
+
+      try {
+        resolveBindAddress();
+      } catch ( java.net.UnknownHostException e ) {
+        getLogger().error("bindAddress is not a valid address: " + getBindAddress(), e);
+        System.exit(1);
+      }
 
       try {
         int port = getPort();
@@ -285,11 +338,13 @@ foam.CLASS({
           ForwardedRequestCustomizer forwarded = new ForwardedRequestCustomizer();
           config.addCustomizer(forwarded);
           config.setSendServerVersion(false);
+          config.setHeaderCacheSize(getHeaderCacheSize());
 
           ServerConnector connector = new ServerConnector(
             server,
             new HttpConnectionFactory(config));
           connector.setPort(port);
+          if ( ! SafetyUtil.isEmpty(getBindAddress()) ) connector.setHost(getBindAddress());
           connector.addBean(stats);
           server.addConnector(connector);
         }
@@ -297,10 +352,6 @@ foam.CLASS({
         statisticsHandler.setServer(server);
 
         ServletContextHandler handler = new ServletContextHandler();
-
-        if ( getEnableWebsockets() ) {
-          org.eclipse.jetty.websocket.server.config.JettyWebSocketServletContainerInitializer.configure(handler, null);
-        }
 
         configureWebrootBaseResource(handler);
         handler.setWelcomeFiles(getWelcomeFiles());
@@ -336,8 +387,8 @@ foam.CLASS({
           holder.setInitParameter("prefix",  mapping.getPrefix());
         }
 
-        org.eclipse.jetty.servlet.ErrorPageErrorHandler errorHandler =
-          new org.eclipse.jetty.servlet.ErrorPageErrorHandler();
+        org.eclipse.jetty.ee11.servlet.ErrorPageErrorHandler errorHandler =
+          new org.eclipse.jetty.ee11.servlet.ErrorPageErrorHandler();
 
         for ( foam.core.servlet.ErrorPageMapping errorMapping : getErrorMappings() ) {
           if ( errorMapping.getErrorCode() != 0 ) {
@@ -348,7 +399,7 @@ foam.CLASS({
         }
 
         for ( foam.core.servlet.FilterMapping mapping : getFilterMappings() ) {
-          org.eclipse.jetty.servlet.FilterHolder holder =
+          org.eclipse.jetty.ee11.servlet.FilterHolder holder =
             handler.getServletHandler().addFilterWithMapping(
               mapping.getFilterClass(),
               mapping.getPathSpec(),
@@ -401,26 +452,37 @@ foam.CLASS({
         // initialilize
         ipAccessDAO.select(new IPAccessAddSink(ipAccessHandler));
 
-        // Install GzipHandler to transparently gzip .js, .svg and .html files
-        GzipHandler gzipHandler = new GzipHandler();
-        gzipHandler.addIncludedMimeTypes(
+        // Install a CompressionHandler to transparently gzip .js, .svg and .html files.
+        // Jetty 12.1 deprecated GzipHandler for removal in favour of CompressionHandler.
+        // Gzip is registered explicitly. Otherwise CompressionHandler serves every
+        // compression jar it finds in lib/, so adding a brotli jar for some other
+        // reason would quietly start sending brotli responses.
+        CompressionConfig.Builder compressionConfig = CompressionConfig.builder();
+        for ( String mimeType : new String[] {
           "application/javascript",
           "application/json",
           "application/json;charset=utf-8",
           "image/svg+xml",
           "text/html",
           "text/javascript"
-        );
-        gzipHandler.addExcludedPaths(getExcludedGzipPaths());
-        gzipHandler.addIncludedMethods("GET", "POST");
-        gzipHandler.setInflateBufferSize(1024*64); // ???: What size is ideal?
-        gzipHandler.setHandler(ipAccessHandler);
+        } ) {
+          compressionConfig.compressIncludeMimeType(mimeType);
+        }
+        for ( String path : getExcludedGzipPaths() ) {
+          compressionConfig.compressExcludePath(path);
+        }
+        compressionConfig.compressIncludeMethod("GET");
+        compressionConfig.compressIncludeMethod("POST");
 
-        server.setHandler(gzipHandler);
+        CompressionHandler compressionHandler = new CompressionHandler(ipAccessHandler);
+        compressionHandler.putCompression(new GzipCompression());
+        compressionHandler.putConfiguration("/", compressionConfig.build());
+
+        server.setHandler(compressionHandler);
 
         this.configHttps(server);
 
-        server.start();
+        if ( ! startListening(server) ) System.exit(1);
         setServer(server);
       } catch(Exception e) {
         getLogger().error(e);
@@ -531,6 +593,7 @@ foam.CLASS({
           ForwardedRequestCustomizer forwarded = new ForwardedRequestCustomizer();
           config.addCustomizer(forwarded);
           config.setSendServerVersion(false);
+          config.setHeaderCacheSize(getHeaderCacheSize());
 
           SecureRequestCustomizer src = new SecureRequestCustomizer();
           src.setSniHostCheck(!getDisableSNIHostCheck());
@@ -572,6 +635,7 @@ foam.CLASS({
               http11);
           }
           connector.setPort(port);
+          if ( ! SafetyUtil.isEmpty(getBindAddress()) ) connector.setHost(getBindAddress());
           connector.addBean(new ConnectionStatistics());
 
           server.addConnector(connector);

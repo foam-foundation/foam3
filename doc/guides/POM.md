@@ -1,3 +1,5 @@
+<flow name="POM" category="DOC/GUIDE" spid="foam" description="Reference for POM file attributes: name and version, multi-stage JS loading, flags expressions, JSLibs, sub-projects." keywords="pom,build,flags,jslibs,sub-projects,knowledge"/>
+
 # POM - Project Object Model
 
 ## Purpose
@@ -75,7 +77,7 @@ Flags can be set which will control which files are included and excluded.
 The top-most setFlags: takes precedence over lower-level setFlags: from
 sub-POMs. This allows the top-level POM to override sub-POM defaults.
 ```
-  setFlags: [ u3: true, sql: false ]
+  setFlags: { u3: true, sql: false }
 ```
 
 ### projects
@@ -87,8 +89,30 @@ a POM in the files section in the required position.
 Like with files, individual projects can include flags: information which determines
 when the project is and isn't loaded. (See below.)
 
+Each entry is an object, `{ name: 'test/pom', flags: 'test' }`. A bare string such as
+`'test/pom'` has no `name`, so it loads nothing and reports nothing: the loader reads
+`f.name` and `f.flags` (`src/foam.js:233-243`) and `require` returns early on an empty name
+(`src/foam_node.js:38`).
+
+**A sub-directory with its own `pom.js` is skipped by the parent's directory walk**, sources and
+`.jrl` files alike (`tools/pmake.js:82`), unless the parent lists that pom here. A directory
+without a pom is walked as part of its parent, so either give the sub-directory a pom and add
+`{ name: 'parsers/pom' }` to `projects:`, or leave it without one and list its files
+path-prefixed in the parent: `{ name: 'parsers/MyThing', flags: 'js' }`.
+
 ### files
-List of source files to be loaded.
+List of source files to be loaded, without the `.js` extension.
+
+| File | Key | flags |
+|---|---|---|
+| FOAM class, JS and Java | `files:` | `js\|java` |
+| FOAM class, JS only | `files:` | `js` |
+| hand-written `.java` | `javaFiles:` | none; a name ending in `*` takes a whole tree (`tools/JavacMaker.js:40-51`) |
+| class with a separate `.js` and `.java` | both | `js` in `files:`, plus the `javaFiles:` entry |
+
+Never list a `.jrl` here. Every entry is loaded as `<name>.js` (`src/foam_node.js:43`), so a
+journal entry fails the build with `Cannot find module .../tests.js`; a `.jrl` beside a loaded
+pom is picked up without an entry (see [Journals](./Journals.md)).
 
 #### flags
 
@@ -115,8 +139,9 @@ defaultFlags: {
 }
 ```
 
-When not running from a packaged foam-bin (ie. not including -u in your build command line)
-then you can specify flags on either the command-line or in the `script` tag that loads foam.js.
+**`dev` is only set when running from source.** `foam.js` defaults `dev: true` for the browser (`src/foam.js:18`), but the build's own flag set (`src/foam_node.js:9-21`) has no `dev`, and a test run only adds `test` to it (`tools/JavaTooling.js:631`). So, unless you pass `dev` in the build flags yourself, an entry flagged `dev&web` is left out of every built `foam-bin.js`, **including the one a client test runs against**, and the test cannot find the class. For a dev-only browser class that has a client test, use `dev&web|web&test`: source runs and test builds include it, a production build does not (live example: `ViewReloader` in `src/foam/u2/pom.js:126`).
+
+When running from source rather than a packaged foam-bin, you can specify flags on either the command-line or in the `script` tag that loads foam.js.
 
 Allow flags to be set in loading script tag"
 Ex.: `<script language="javascript" src="../../../foam.js" flags="u3,-debug"></script>`
@@ -155,13 +180,12 @@ existing tasks and defining before and after tasks.
 
 ### JSLib
 
-Like adding a JSLib Axiom. Is read by POM() in foam.js in development mode and by the VirtualHostRoutingServlet when running from foam-bin.js.
-TODO: Add support to VirtualHostRoutingServlet for loading JSLibs.
+Like adding a JSLib Axiom. Is read by POM() in foam.js (`foam.loadJSLibs`) in development mode. It is not loaded when running from foam-bin.js.
 Warning: May be removed in famour of just using JSLib axioms in your models.
 Ex.:
 ```
 axioms: [
-  foam.u2.JsLib.create({src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js'})
+  foam.u2.JsLib.create({src: 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.9.6/ace.js'})
 ]
 ```
 The advantage of using the JsLib axiom is that it defers the loading of the library until
@@ -217,9 +241,9 @@ foam.POM({
     { name: 'acme/src/someotherpackage/pom' }
   ],
   files: [
-    { name: "acme.app.Foo",  flags: "js" },
-    { name: "acme.app.Bar",  flags: "js|java" },
-    { name: "acme.app.Demo", flags: "demo&ava" }
+    { name: "acme/app/Foo",  flags: "js" },
+    { name: "acme/app/Bar",  flags: "js|java" },
+    { name: "acme/app/Demo", flags: "demo&java" }
   ],
   javaDependencies: [
     'commons-net:commons-net:3.6',

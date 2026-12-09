@@ -8,7 +8,7 @@ foam.CLASS({
   package: 'foam.core.cm',
   name: 'DatasetCMItem',
   extends: 'foam.core.cm.CM',
-  documeentation:  `
+  documentation:  `
     The model is use to hold x-axis in DatasetCM.
   `,
 

@@ -245,7 +245,8 @@ foam.CLASS({
         requires: [
           'foam.parse.SimpleQueryParser',
           'foam.mlang.predicate.And',
-          'foam.u2.qa.RankedOutcome'
+          'foam.u2.qa.RankedOutcome',
+          ...( model.requires || [] )
         ],
 
         constants: [
@@ -262,11 +263,11 @@ foam.CLASS({
         ],
 
         methods: [
-          {
-            name: 'outcomeFormatter',
-            code: function(outcome) { return outcome.name; }
-          },
-          // After so that the models can override it
+          // Default formatter, dropped when the model declares its own: two
+          // methods of the same name in one model is an axiom-name conflict.
+          ...( model.methods.some(function(m) { return m.name === 'outcomeFormatter'; })
+            ? []
+            : [ { name: 'outcomeFormatter', code: function(outcome) { return outcome.name; } } ] ),
           ...model.methods,
           /**
            * Lazily compile an outcome's predicate string into mlang terms.

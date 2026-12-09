@@ -64,8 +64,7 @@ p({
   },
   "parent":"admin"
 })
-p({"class":"foam.core.menu.Menu","id":"admin.menus","label":"Menus","handler":{"class":"foam.core.menu.DAOMenu","daoKey":"menuDAO","title":"Menus","summaryView":{"class":"foam.core.menu.TreeAltView","relationship":"foam.core.menu.MenuMenuChildrenRelationship"}},"parent":"admin"})
-//p({"class":"foam.core.menu.Menu","id":"admin.menus","label":"Menus","handler":{"class":"foam.core.menu.DAOMenu2","config":{"class":"foam.comics.v2.DAOControllerConfig","daoKey":"menuDAO"}},"parent":"admin"})
+p({"class":"foam.core.menu.Menu","id":"admin.menus","label":"Menus","handler":{"class":"foam.core.menu.DAOMenu2","config":{"class":"foam.comics.v2.DAOControllerConfig","daoKey":"menuDAO","summaryView":{"class":"foam.core.menu.TreeAltView","relationship":"foam.core.menu.MenuMenuChildrenRelationship"}}},"parent":"admin"})
 p({
   "class":"foam.core.menu.Menu",
   "id":"admin.nspec",
@@ -174,8 +173,7 @@ p({
       class: 'foam.core.auth.ChangePasswordView',
       modelOf: 'foam.core.auth.UpdatePassword',
       showHeader: false,
-      isHorizontal: true,
-      popup: false
+      isHorizontal: true
     }
   },
   "order":3,
@@ -195,8 +193,6 @@ p({
   "parent":"settings"
 })
 
-// hidden
-p({"class":"foam.core.menu.Menu","id":"dashboard-demo","handler":{"class":"foam.core.menu.ViewMenu","view":{"class":"foam.core.dashboard.Demo"}},"parent":"hidden"})
 p({
   "class":"foam.core.menu.Menu",
   "id":"notifications",

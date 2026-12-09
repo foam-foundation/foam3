@@ -15,7 +15,10 @@ foam.CLASS({
   ],
 
   css:`
-    ^centered > * {
+    <<section {
+      display: contents;
+    }
+    <<centered > * {
       align-self: center;
     }
   `,
@@ -48,8 +51,8 @@ foam.CLASS({
             .start(self.Rows)
               .forEach(sections, function(s) {
                 var slot = s.createIsAvailableFor(self.data$, self.__subContext__.controllerMode$).map(function(isAvailable) {
-                  if ( ! isAvailable ) return self.E().style({ display: 'none' });
-                  return self.E().style({ display: 'contents' }).enableClass(self.myClass('centered'), self.centered$).start(s.view, {
+                  if ( ! isAvailable ) return self.E().hide();
+                  return self.E().addClass(self.myClass('section')).enableClass(self.myClass('centered'), self.centered$).start(s.view, {
                     data$: self.data$,
                     of$: self.of$,
                     section: s,

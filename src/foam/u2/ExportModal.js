@@ -12,9 +12,11 @@ foam.CLASS({
   documentation: 'Export Modal',
 
   imports: [
+    'document',
     'exportDriverRegistryDAO',
     'filteredTableColumns',
-    'serviceName'
+    'serviceName',
+    'window'
   ],
 
   requires: [
@@ -24,40 +26,42 @@ foam.CLASS({
   ],
 
   css: `
-    ^{
+    <<{
       width: 448px;
       margin: auto;
     }
-    ^ > *, ^ .foam-u2-layout-Grid {
+    << > *, << .foam-u2-layout-Grid {
       gap: 12px;
     }
-    ^ .foam-u2-TextInputCSS {
+    << .foam-u2-TextInputCSS {
       border: 1px solid $borderLight;
 
     }
-    ^ .foam-u2-TextInputCSS option {
+    << .foam-u2-TextInputCSS option {
       padding: 10px;
     }
-    ^datatype-group {
+    <<datatype-group {
       display: flex;
       align-items: center;
       gap: 5px;
     }
-    ^dimmed-text {
+    <<dimmed-text {
       color: $textSecondary;
     }
-    ^datatype-text {
+    <<datatype-text {
       font-weight: bold;
       color: $textSecondary;
     }
-    ^divided-sec {
+    <<divided-sec {
       border-top: 1px solid $borderDefault;
       padding-top: 10px;
     }
-    ^ .foam-u2-borders-ExpandableBorder-container {
+    << .foam-u2-borders-ExpandableBorder-container {
       padding: 10px;
     }
-
+    <<typeOptions {
+      display: contents;
+    }
   `,
 
   properties: [
@@ -190,7 +194,7 @@ foam.CLASS({
            }))
           .end()
           .start()
-            .style({ display: 'contents' })
+            .addClass(this.myClass('typeOptions'))
             .show(this.isDataTypeSelected$)
             .start(this.NOTE.__).end()
             .start().addClass(this.myClass('divided-sec'))
@@ -278,7 +282,7 @@ foam.CLASS({
             result = await this.exportDriver.exportFObject(this.__context__, this.exportObj);
           }
           if ( result ) {
-            var link = document.createElement('a');
+            var link = this.document.createElement('a');
             var href = '';
             if ( this.exportDriverReg.mimeType && this.exportDriverReg.mimeType.length != 0 ) {
               var blob = new Blob([result], { type: this.exportDriverReg.mimeType });
@@ -290,12 +294,12 @@ foam.CLASS({
             }
             link.setAttribute('href', href);
             link.setAttribute('download', ( `${this.exportData?.of?.name}_Export_${(new Date()).toDateString().replaceAll(' ', '_')}.` || 'data.') + this.exportDriverReg.extension);
-            document.body.appendChild(link);
+            this.document.body.appendChild(link);
             link.click();
 
             // Cleanup data blob and link
             if ( blob ) URL.revokeObjectURL(link.href);
-            document.body.removeChild(link);
+            this.document.body.removeChild(link);
           }
         } catch (e) {
           console.error('Export failed:', e);
@@ -328,7 +332,7 @@ foam.CLASS({
             await this.exportDriver.exportFObject(this.__context__, this.exportObj);
 
           if ( url && url.length > 0 ) {
-            window.location.replace(url);
+            this.window.location.replace(url);
           } else {
             this.parentNode.close();
           }

@@ -31,6 +31,11 @@ foam.CLASS({
       documentation: "A map of theme id's to maps of source id's to targets."
     },
     {
+      class: 'Map',
+      name: 'variantKeys_',
+      documentation: 'Token name to the variant keys its cached rows give it, each once, in the order first seen (variantsOf).'
+    },
+    {
       name: 'initLatch',
       documentation: 'Latch to denote cache has been loaded and service is ready',
       factory: function() { return this.Latch.create(); }
@@ -76,9 +81,16 @@ foam.CLASS({
         if ( token.variants ) {
           Object.entries(token.variants).forEach(([variant, value]) => {
             this.themeMap(token.theme)[token.source + '-' + variant] = value;
+            var keys = this.variantKeys_[token.source] || ( this.variantKeys_[token.source] = [] );
+            if ( keys.indexOf(variant) === -1 ) keys.push(variant);
           });
         }
       }).then(() => this.initLatch.resolve());
+    },
+
+    function variantsOf(tokenName) {
+      /** The variant keys (dark, compact, ...) that the cached rows of the live theme and of no theme give tokenName. */
+      return this.variantKeys_[tokenName] || [];
     },
 
     function themeMap(theme) {
@@ -101,6 +113,7 @@ foam.CLASS({
       code: function() {
         this.initLatch = this.Latch.create();
         this.clearProperty('tokenCache');
+        this.clearProperty('variantKeys_');
         this.clearProperty('cached_');
         this.loadTokenCache();
         return this.initLatch;
@@ -120,19 +133,24 @@ foam.CLASS({
          * fullString = cls.id + tokenName eg. "foam.somePackage.someClass.token1"
          * variantToCheck = current active variant for the variantKey of the token
          */
-        var args = [
-          [themeID, fullString],
-          [themeID, tokenName],
-          ['', fullString],
-          ['', tokenName]
-        ];
-        if ( variantToCheck) {
-          args = [
-            [themeID, fullString + '-' + variantToCheck],
-            [themeID, tokenName + '-' + variantToCheck],
-            ...args
-          ];
-        }
+        // Theme is the primary axis, variant the secondary: every row the
+        // current theme wrote for itself, with or without a variant value,
+        // outranks every theme-less ('') row. Within one theme the variant
+        // row (source-dark, from variants: { dark }) beats the plain row.
+        // The '' variant rows were not looked up at all before this: the loop
+        // never asked for ['', 'token-dark'], so a global dark override did
+        // nothing.
+        var scopes = themeID ? [themeID, ''] : [''];
+        var args   = [];
+        scopes.forEach(scope => {
+          if ( variantToCheck ) {
+            args.push(
+              [scope, fullString + '-' + variantToCheck],
+              [scope, tokenName + '-' + variantToCheck]
+            );
+          }
+          args.push([scope, fullString], [scope, tokenName]);
+        });
         for ( var i = 0 ; i < args.length && ! result ; i ++) {
           result = this.tokenValueHelper.apply(self, args[i]);
           if ( result ) {

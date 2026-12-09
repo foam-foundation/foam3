@@ -1,0 +1,91 @@
+p({
+  class:"foam.core.reflow.Flow",
+  name:"ShowAllCSSTokens",
+  category:"DOC/GUIDE",
+  description:"Show all available CSS Tokens.",
+  status:"PASSED: flow successfully saved to source file doc/guides/ShowAllCSSTokens.flow",
+  source:"doc/guides/ShowAllCSSTokens.flow",
+  keywords:[
+    "css tokens","cssTokens","ColorToken","theme","CSSTokenOverride","spacing scale","knowledge"
+  ],
+  createdByAgent:42,
+  spid:"foam",
+  version:15,
+  script:[{
+      "flowName":"script1",
+      "cmd":"script",
+      "value":{
+        "class":"foam.core.reflow.Script",
+        "code":
+"""let tokens = foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken);
+let map   = {};
+tokens.forEach(t => map[t.name] = t);
+
+// Follow $references to the final value; stop on a missing token or a cycle.
+function resolve(t, seen = {}) {
+  let v = String(t.value);
+  while ( v.startsWith('$') ) {
+    let ref = v.substring(1);
+    if ( seen[ref] || ! map[ref] ) return null;
+    seen[ref] = true;
+    v = String(map[ref].value);
+  }
+  return v;
+}
+
+function kind(t, v) {
+  let n = t.name;
+  if ( CSS.supports('color', v) ) return 'Colours';
+  if ( n.startsWith('shadow') )   return 'Shadows';
+  if ( n.startsWith('radius') )   return 'Radii';
+  if ( n.startsWith('space') )    return 'Spacing';
+  if ( n.startsWith('font') )     return 'Fonts';
+  if ( n.startsWith('header') || n.startsWith('body') ) return 'Font sizes';
+  return 'Other';
+}
+
+let groups = {};
+tokens.forEach(t => {
+  let v = resolve(t);
+  if ( v === null ) return;
+  let k = kind(t, v);
+  (groups[k] = groups[k] || []).push([t, v]);
+});
+
+function sample(k, t, v) {
+  let box = { width: '48px', height: '24px', border: '1px solid #ccc' };
+  switch ( k ) {
+    case 'Colours': return { style: { ...box, background: v } };
+    case 'Shadows': return { style: { ...box, border: 'none', margin: '8px', background: '#fff', boxShadow: v } };
+    case 'Radii':   return { style: { ...box, background: '#ddd', borderRadius: v } };
+    case 'Spacing': return { style: { height: '12px', width: v, background: '#6795EE' } };
+    case 'Fonts':   return { text: 'The quick brown fox', style: t.name === 'font1' ? { fontFamily: v } : { fontWeight: v } };
+    case 'Font sizes': return { text: 'Aa Sample', style: { fontSize: v } };
+  }
+  return null;
+}
+
+['Colours', 'Spacing', 'Radii', 'Shadows', 'Fonts', 'Font sizes', 'Other'].forEach(k => {
+  if ( ! groups[k] ) return;
+  this.start('h3').add(k, ' (', groups[k].length, ')').end();
+  groups[k].forEach(([t, v]) => {
+    let row = this.start().style({ display: 'flex', alignItems: 'center', gap: '12px', padding: '2px 0' });
+    let s   = sample(k, t, v);
+    if ( s ) row.start().style({ flex: '0 0 auto'}).style(s.style).add(s.text || '').end();
+    row.start().style({ fontFamily: 'monospace' })
+      .add(t.name, ': ', String(t.value), String(t.value) === v ? '' : '  →  ' + v)
+    .end();
+    row.end();
+  });
+});
+""",
+        "autoRun":true
+      },
+      "border":{"oldTitleStyle_":"h300"},
+      "padding_st":"0 8px"
+    }],
+  created:1796653068483,
+  createdBy:42,
+  lastModified:1796657104372,
+  lastModifiedBy:42
+})

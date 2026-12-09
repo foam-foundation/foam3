@@ -10,3 +10,11 @@ p({
   class: "foam.core.notification.test.UserNotificationDAOTest",
   id: "UserNotificationDAOTest"
 })
+p({
+  class: "foam.core.notification.test.NotificationLocaleTemplateTest",
+  id: "NotificationLocaleTemplateTest"
+})
+p({
+  class: "foam.core.notification.test.EmailSettingBodyTest",
+  id: "EmailSettingBodyTest"
+})

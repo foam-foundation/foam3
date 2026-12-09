@@ -30,7 +30,7 @@ foam.CLASS({
       visibility: 'RO'
     },
     {
-      docementation: `Set on event creation to the class name of the Script - Script, Cron, Test, for example.`,
+      documentation: `Set on event creation to the class name of the Script - Script, Cron, Test, for example.`,
       name: 'scriptType',
       label: 'Type',
       class: 'String',

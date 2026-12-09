@@ -13,7 +13,7 @@ foam.CLASS({
 
   imports: ['wizardlet'],
   css: `
-    ^ {
+    << {
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -22,8 +22,11 @@ foam.CLASS({
       margin: 2rem 0;
       gap: 2rem;
     }
-    ^image img{
+    <<image img{
       width: 8rem;
+    }
+    <<logo {
+      display: contents;
     }
   `,
 
@@ -52,7 +55,7 @@ foam.CLASS({
         .addClass(this.myClass())
         .startContext({ data: this })
           .add(this.slot(function(logoSpec) {
-            return this.E().style({ display: 'contents' })
+            return this.E().addClass(self.myClass('logo'))
               .start(logoSpec)
                 .addClass(self.myClass('image'))
               .end();

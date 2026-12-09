@@ -11,6 +11,7 @@ foam.CLASS({
   extends: 'foam.u2.View',
 
   implements: [
+    'foam.core.menu.MenuSearch',
     'foam.mlang.Expressions'
   ],
 
@@ -28,8 +29,7 @@ foam.CLASS({
     'foam.core.menu.Menu',
     'foam.core.menu.VerticalMenu',
     'foam.dao.ArraySink',
-    'foam.u2.SearchField',
-    'foam.u2.borders.ClearableSearchBorder'
+    'foam.u2.ClearableSearchField'
   ],
 
   messages: [
@@ -59,11 +59,11 @@ foam.CLASS({
   ],
 
   css: `
-  ^ input[type="search"] {
+  << input[type="search"] {
     width: 100%;
   }
 
-  ^ {
+  << {
     background: $menuBackground;
     border-right: $borderSize;
     border-right-color: $borderLight;
@@ -78,26 +78,26 @@ foam.CLASS({
     width: 100%;
   }
 
-  ^ .side-nav-view,
-  ^ .side-nav-view .foam-u2-view-TreeViewRow  {
+  << .side-nav-view,
+  << .side-nav-view .foam-u2-view-TreeViewRow  {
     width: 100%;
   }
 
-  ^search {
+  <<search {
     box-sizing: border-box;
     padding: 0 8px 8px 8px;
     text-align: center;
     width: 100%;
   }
 
-  ^menuList {
+  <<menuList {
     flex: 1;
     height: 100%;
   }
 
   @media only screen and (min-width: 768px) {
-    ^ .side-nav-view,
-    ^ .side-nav-view .foam-u2-view-TreeViewRow  {
+    << .side-nav-view,
+    << .side-nav-view .foam-u2-view-TreeViewRow  {
       width: 240px;
     }
   }
@@ -121,10 +121,10 @@ foam.CLASS({
       class: 'String',
       name: 'menuSearch',
       view: {
-        class: 'foam.u2.SearchField',
+        class: 'foam.u2.ClearableSearchField',
         onKey: true,
         ariaLabel: 'Menu Search',
-        autocomplete: false
+        autocomplete: 'off'
       },
       value: ''
     },
@@ -153,8 +153,8 @@ foam.CLASS({
           class: 'foam.u2.view.TreeView',
           data: self.dao_,
           relationship: foam.core.menu.MenuMenuChildrenRelationship,
-          startExpanded: true,
-          query: self.menuSearch$,
+          startExpanded: false,
+          searchPredicate$: self.menuSearchPredicate_$,
           onClickAddOn: function(data, hasChildren) { self.openMenu(data, hasChildren); },
           selection$: self.currentMenu$.map(m => m),
           formatter: function(data) {
@@ -171,28 +171,17 @@ foam.CLASS({
     },
 
     function renderSearch(parentEl) {
-      // Menu search wrapped in ClearableSearchBorder. Kept as its own method
-      // so subclasses reuse it instead of copying the block.
-      var self = this;
-      var searchField = this.SearchField.create({
-        data$: this.menuSearch$,
-        onKey: true,
-        ariaLabel: this.MENU_SEARCH_LABEL,
-        autocomplete: false
-      }).attrs({ name: 'menuSearch' });
+      // Kept as its own method so subclasses reuse it instead of copying the block.
       parentEl
         .start()
         .show(this.searchShown_$)
         .addClass(this.myClass('search'))
-          .start(this.ClearableSearchBorder, {
-            textSlot: this.menuSearch$,
-            onClear: function() {
-              self.menuSearch = '';
-              searchField.focus();
-            }
+          .tag(this.ClearableSearchField, {
+            data$:        this.menuSearch$,
+            ariaLabel:    this.MENU_SEARCH_LABEL,
+            autocomplete: 'off',
+            inputName:    'menuSearch'
           })
-            .add(searchField)
-          .end()
         .end();
     },
 

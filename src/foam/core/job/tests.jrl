@@ -1,0 +1,2 @@
+p({"class":"foam.core.job.test.JobTest","id":"JobTest"})
+p({"class":"foam.core.job.test.JobClientTest","id":"JobClientTest","description":"A Job a browser puts through the served jobDAO carries the id the browser made, so a resend is the same Job","language":0})

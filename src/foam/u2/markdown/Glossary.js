@@ -85,7 +85,7 @@ foam.CLASS({
 
   documentation: `
     Defines a glossary term. Renders nothing visible but registers itself
-    in the shared term registry on init.
+    in the shared term registry when its term is set.
 
     Usage: <def term="API" definition="Application Programming Interface." source="Optional citation"></def>
 
@@ -102,7 +102,9 @@ foam.CLASS({
       class: 'String',
       name: 'term',
       attribute: true,
-      required: true
+      required: true,
+      // MarkdownView sets attributes after init, so register once the term has its name
+      postSet: function(_, n) { if ( n ) this.addTerm(this); }
     },
     {
       class: 'String',
@@ -115,12 +117,6 @@ foam.CLASS({
       name: 'source',
       attribute: true,
       documentation: 'Optional source or reference for the definition.'
-    }
-  ],
-
-  methods: [
-    function init() {
-      this.addTerm(this);
     }
   ]
 });
@@ -135,9 +131,11 @@ foam.CLASS({
     Displays a hyperlinked term that shows a popup definition on click.
     Looks up the term from the shared glossary registry.
 
-    Usage: <term term="API"></term>
+    Usage: <term term="API"></term> or <term term="API">APIs</term>
 
-    The term text is displayed with a dotted underline. Clicking shows a
+    The text between the tags is displayed with a dotted underline, or the
+    term itself when there is none. Writing the text keeps the sentence whole
+    in markdown viewers that drop unknown tags. Clicking shows a
     popup with the term name, definition, and optional source. The popup
     closes when clicking outside or on the X button.
 
@@ -147,14 +145,14 @@ foam.CLASS({
 
   mixins: [ 'foam.u2.markdown.GlossaryMixin' ],
 
-  imports: [ 'document' ],
+  imports: [ 'document', 'window' ],
 
   css: `
-    ^ {
+    << {
       display: inline;
     }
 
-    ^term {
+    <<term {
       color: $textBrand;
       text-decoration: underline;
       text-decoration-style: dotted;
@@ -162,13 +160,13 @@ foam.CLASS({
       position: relative;
     }
 
-    ^term:hover {
+    <<term:hover {
       color: $primary500;
     }
 
-    ^popup {
+    <<popup {
       position: absolute;
-      z-index: 1000;
+      z-index: $z-popup;
       background: $white;
       border: 1px solid $borderDefault;
       border-radius: 6px;
@@ -180,7 +178,7 @@ foam.CLASS({
       line-height: 1.5;
     }
 
-    ^popup-header {
+    <<popup-header {
       font-weight: $font-medium;
       color: $textDefault;
       margin-bottom: 8px;
@@ -188,18 +186,18 @@ foam.CLASS({
       border-bottom: 1px solid $borderLight;
     }
 
-    ^popup-definition {
+    <<popup-definition {
       color: $textSecondary;
     }
 
-    ^popup-source {
+    <<popup-source {
       margin-top: 8px;
       font-size: 12px;
       color: $textTertiary;
       font-style: italic;
     }
 
-    ^popup-close {
+    <<popup-close {
       position: absolute;
       top: 8px;
       right: 10px;
@@ -209,7 +207,7 @@ foam.CLASS({
       line-height: 1;
     }
 
-    ^popup-close:hover {
+    <<popup-close:hover {
       color: $textDefault;
     }
   `,
@@ -226,6 +224,11 @@ foam.CLASS({
       class: 'String',
       name: 'term',
       attribute: true
+    },
+    {
+      class: 'String',
+      name: 'text',
+      documentation: 'The words shown, from between the tags; the term when empty.'
     },
     {
       class: 'String',
@@ -263,7 +266,7 @@ foam.CLASS({
         addClass().
         start('span').
           addClass(this.myClass('term')).
-          add(this.term$).
+          add(this.slot(function(text, term) { return text || term; })).
           on('click', this.togglePopup).
         end().
         add(this.slot(function(showPopup) {
@@ -293,14 +296,24 @@ foam.CLASS({
         }));
     },
 
+    function add() {
+      // MarkdownView hands the text between <term> and </term> to add() as one string
+      if ( arguments.length == 1 && foam.String.isInstance(arguments[0]) ) {
+        this.text = arguments[0].trim();
+        return this;
+      }
+
+      return this.SUPER.apply(this, arguments);
+    },
+
     function positionPopup() {
       /** Adjust popup position if it would overflow the viewport. */
       if ( ! this.popupE_?.el_() ) return;
 
       var popup = this.popupE_.el_();
       var rect = popup.getBoundingClientRect();
-      var viewportWidth = window.innerWidth;
-      var viewportHeight = window.innerHeight;
+      var viewportWidth = this.window.innerWidth;
+      var viewportHeight = this.window.innerHeight;
 
       if ( rect.right > viewportWidth ) {
         popup.style.left = 'auto';
@@ -366,10 +379,10 @@ foam.CLASS({
   mixins: [ 'foam.u2.markdown.GlossaryMixin' ],
 
   css: `
-    ^entry { margin-bottom: 16px; }
-    ^entry dt { font-weight: $font-medium; color: $textDefault; }
-    ^entry dd { margin-left: 0; margin-top: 4px; color: $textSecondary; }
-    ^source { font-size: 0.9em; color: $textTertiary; font-style: italic; }
+    <<entry { margin-bottom: 16px; }
+    <<entry dt { font-weight: $font-medium; color: $textDefault; }
+    <<entry dd { margin-left: 0; margin-top: 4px; color: $textSecondary; }
+    <<source { font-size: 0.9em; color: $textTertiary; font-style: italic; }
   `,
 
   methods: [

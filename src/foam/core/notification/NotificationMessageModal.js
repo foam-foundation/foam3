@@ -16,19 +16,19 @@ foam.CLASS({
   ],
 
   css: `
-    ^ {
+    << {
       max-width: 60vw;
       max-height: 80vh;
       min-width: 30vw;
       overflow: auto;
     }
-    ^message {
+    <<message {
       white-space: pre-line;
     }
-    ^container {
+    <<container {
       width: 100%;
     }
-    ^ > ^container + ^container {
+    << > <<container + <<container {
       margin-top: 16px;
     }
   `,
@@ -54,10 +54,19 @@ foam.CLASS({
     },
     {
       name: 'description',
-      expression: function(data$body, data$toastMessage, data$toastSubMessage) {
+      expression: function(data$emailArgs, data$body, data$toastMessage, data$toastSubMessage) {
+        var args = data$emailArgs;
+        if ( args["body"] )
+          return args["body"].replaceAll("\\n", "\n");
+
+        if ( args["toastMessage"] )
+          return args["toastMessage"] +
+          ( args["toastSubMessage"] ? "\n" + args["toastSubMessage"] : "" );
+
+        // fallback to legacy
         return data$body ||
           ( data$toastMessage +
-            ( data$toastSubMessage ? "<br>"+data$toastSubMessage : "" ) );
+            ( data$toastSubMessage ? "\n"+data$toastSubMessage : "" ) );
       }
     }
   ],

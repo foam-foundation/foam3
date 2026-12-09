@@ -10,17 +10,36 @@ foam.CLASS({
   name: 'HeaderView',
   extends: 'foam.u2.View',
 
+  // Without explicit sizes an h4 came out smaller than the body text beside
+  // it (1.33em against 1.4em), so a level-4 heading read as a paragraph.
+  // Each level takes a step of the app's header ramp, all above body-md
+  // (1.4rem): h4 is header-xs, 1.6rem. A theme can override any of these.
+  cssTokens: [
+    { name: 'color',  value: '$textDefault' },
+    { name: 'h1Size', value: '$header-lg' },
+    { name: 'h2Size', value: '$header-md' },
+    { name: 'h3Size', value: '$header-sm' },
+    { name: 'h4Size', value: '$header-xs' }
+  ],
+
   css: `
-    ^ h1 {
+    << {
+      color: $color;
+    }
+    << h1 {
+      font-size: $h1Size;
       margin: 12px 0;
     }
-    ^ h2 {
+    << h2 {
+      font-size: $h2Size;
       margin: 8px 0;
     }
-    ^ h3 {
+    << h3 {
+      font-size: $h3Size;
       margin: 6px 0;
     }
-    ^ h4 {
+    << h4 {
+      font-size: $h4Size;
       margin: 4px 0;
     }
   `,
@@ -65,10 +84,11 @@ foam.CLASS({
       displayWidth: 60
     },
     {
+      // Left empty, the heading takes the theme's text colour, so it stays
+      // readable on a dark theme. Set it only to pick a colour on purpose.
       class: 'Color',
       name: 'color',
-      section: 'general',
-      value: '#333'
+      section: 'general'
     }
   ],
 

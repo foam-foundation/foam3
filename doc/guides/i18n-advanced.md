@@ -1,3 +1,5 @@
+<flow name="i18n-advanced" category="DOC/GUIDE" spid="foam" description="Advanced runtime i18n: messageMap/localeDAO sync at boot, Locale rows, and the message-override lifecycle." keywords="i18n,localedao,locale,runtime translation,knowledge"/>
+
 # FOAM i18n — Advanced & Runtime
 
 The companion to the [beginner guide](./i18n.md). The beginner guide covers declaring strings in model code (`messages:`, inline `label: { en, fr }` maps). This guide covers the **runtime translation system**: `Locale` rows in `locales.jrl`/`localeDAO`, the language picker, source-key conventions, automated extraction, the Translation Console, and the message-override lifecycle.
@@ -113,14 +115,22 @@ Common source key shapes are:
 | Message axiom | `Class.MESSAGE_NAME` |
 | Property label | `Class.PROPERTY.label` |
 | Action label | `Class.ACTION.label` |
+| Property `units` suffix (`units: 'days'`) | `foam.units.<units>`, e.g. `foam.units.days`, shared by every property (`foam3/src/foam/u2/view/ValueView.js:58`, `foam3/src/foam/u2/TextField.js:77`) |
+| Other property text | `Class.PROPERTY.placeholder`, `Class.PROPERTY.documentation` |
+| Duration unit words | `foam.time.TimeUnit.<UNIT>.label`, `.plural`, `.shorthand`, e.g. `foam.time.TimeUnit.YEAR.plural` (`foam3/src/foam/lang/Duration.js:35-37`) |
+| Currency name | `<currency id>.name`, e.g. `CAD.name` (`foam3/src/foam/lang/Currency.js:142`) |
+| Country-specific error | `<country id in lower case>.<class>.<PROPERTY>.error`, with a literal `*.` key as the fallback, e.g. `ca.foam.core.auth.Address.POSTAL_CODE.error` then `*.foam.core.auth.Address.POSTAL_CODE.error`. The caller tries both keys itself (`foam3/src/foam/core/auth/Address.js:241-243`); `*` is not a wildcard |
 
 Use the fully qualified model id for class-owned keys. FOAM's extraction scripts (see [Automated String Extraction](#automated-string-extraction)) build these keys with `o.id + '.' + foam.String.constantize(axiom.name)` and append suffixes such as `.label` for properties and actions.
+
+A key must match exactly; nothing resolves a near miss. A class-owned key is walked as a JavaScript path from `globalThis`, and `installLanguage()` skips a path it cannot walk without any message (`foam3/src/foam/core/controller/ApplicationController.js:591-596`). So the member must be the constant name: `com.example.Case.CASE_NUMBER.label` works, while `com.example.Case.caseNumber.label` is a dead row, because the class has no `caseNumber` member.
 
 ## Choosing the Right Pattern
 
 | The string is… | Use | Editable at runtime? |
 |---|---|---|
-| declared on your own model or view | `messages`/`messageMap` (or an inline `label: { en, fr }` map) for the default; add a `Locale` row to override it | Default is code; the `Locale` override is data |
+| declared on your own model or view | `message: '...'` in the base language, plus a `Locale` row per shipped locale keyed `<class id>.<NAME>` — the translation service sends the client only the viewer's locale. Not for a `template: true` message: see [the lifecycle](#message-override-lifecycle) | Yes |
+| needed on the client before any round trip (a boot-time label, a login-page error) | `messageMap: { en, fr }` or an inline `label: { en, fr }` map. Every inline language ships in the client JS for every user, so keep this set small | Default is code; a `Locale` row still overrides it |
 | framework-driven, looked up by a source key — menu label, DAO browse/create title, class action label/tooltip | a `Locale` row in `localeDAO` keyed by that source key | Yes |
 
 ## Menu Internationalization
@@ -142,21 +152,21 @@ p({
 })
 ```
 
-DAO-backed menus also translate controller titles and create buttons with these runtime keys:
+DAO-backed menus also translate controller titles and create buttons with these runtime keys. The create button looks up a menu key first and falls back to a model key, so one model shown under two menus can carry two button labels (`foam3/src/foam/comics/v2/DAOBrowseControllerView.js:282-296`):
 
 | UI String | Source Key |
 |---|---|
 | Menu label | `menuId.label` |
 | DAO browse title | `menuId.browseTitle` |
-| DAO create button/title | `menuId.createTitle` |
-| Custom create controller title | `menuId.handler.createControllerView.view.title` |
+| Create button, default browse view | `menuId.createTitle`; when it has no row, `config.createTitle`, which is `<model id>.CREATE_TITLE.label` (`foam3/src/foam/comics/v2/DAOControllerConfig.js:181-191`) |
+| Create button, menu with a `createControllerView` | `menuId.handler.createControllerView.view.title`; when it has no row, the view's own `title` |
 
 Example:
 
 ```javascript
 p({ class: 'foam.i18n.Locale', locale: 'fr', source: 'users.label', target: 'Utilisateurs' })
 p({ class: 'foam.i18n.Locale', locale: 'fr', source: 'users.browseTitle', target: 'Utilisateurs' })
-p({ class: 'foam.i18n.Locale', locale: 'fr', source: 'users.createTitle', target: 'Nouvel utilisateur' })
+p({ class: 'foam.i18n.Locale', locale: 'fr', source: 'foam.core.auth.User.CREATE_TITLE.label', target: 'Nouvel utilisateur' })
 ```
 
 The standard nav is `ResponsiveTopNav` plus the **side menu (`VerticalMenu`)**, which renders each item through `AbstractMenu.renderMenuItem` → `e.translate(menu.id + '.label', menu.label)`, so labels translate for free. If you write a **custom** menu view, do the same or its `Locale` row won't take: `e.translate(menu.id + '.label', menu.label)` when adding to an element, or `translationService.getTranslation(foam.locale, menu.id + '.label', menu.label)` when the label is a view property.
@@ -170,7 +180,7 @@ FOAM provides scripts in `scripts.jrl` that extract strings from loaded models a
 3. Extracts property labels and values
 4. Creates placeholder translations (e.g., appending ' fr' for French)
 
-Use extracted rows as a starting point, then verify the runtime source key used by the view. The separate menu extraction script emits keys such as `menuId.handler.config.browseTitle`, while the active DAO controller views look up `menuId.browseTitle` and `menuId.createTitle`.
+Use extracted rows as a starting point, then verify the runtime source key used by the view. The separate menu extraction script emits keys such as `menuId.handler.config.browseTitle`, while the active DAO controller views look up `menuId.browseTitle` and `<model id>.CREATE_TITLE.label`.
 
 ## Translation Management
 
@@ -208,6 +218,8 @@ flowchart TD
   D --> E["this.HELLO now returns 'Salut'"]
 ```
 
+**A `template: true` message does not take a `Locale` row.** A template is compiled once, when its class is built, from the text the message has at that moment (`foam3/src/foam/i18n/Messages.js:140-154`). `installLanguage()` reaches the message by walking the row's source path, and walking `com.example.MyView` builds the class (`foam3/src/foam/lang/stdlib.js:1229-1243`) before the translation is assigned. The assignment updates `messageMap`, and `MyView.GREETING` reads the new text, but `this.GREETING({ name })` still returns the coded English. Put a template message's translations in its `messageMap`, which is read when the class is built (by then `foam.locale` already holds the saved language, `foam3/src/foam/lang/Boot.js:199,216`), or translate at the call with `translationService.getTranslation(foam.locale, '<class id>.<NAME>', defaultText, replacementMap)`, which fills the `${}` keys itself (`foam3/src/foam/i18n/ClientCacheTranslationService.js:127-136`).
+
 ## Source References
 
 The load-bearing, non-obvious runtime behavior:
@@ -219,5 +231,5 @@ The load-bearing, non-obvious runtime behavior:
 - `localeDAO` is backed by the `locales` journal: `foam3/src/foam/i18n/services.jrl:22-39`.
 - Client `translationService` is `ClientCacheTranslationService`: `foam3/src/foam/i18n/services.jrl:48-64`.
 - `ClientCacheTranslationService` loads `Locale` rows into `localeEntries`: `foam3/src/foam/i18n/ClientCacheTranslationService.js:93-110`.
-- Application boot calls `installLanguage()` after `translationService.initLatch`: `foam3/src/foam/core/controller/ApplicationController.js:486-488`.
-- `installLanguage()` resolves each `Locale.source` as a global JS path and assigns the translated value: `foam3/src/foam/core/controller/ApplicationController.js:575-597`.
+- Application boot calls `installLanguage()` after `translationService.initLatch`: `foam3/src/foam/core/controller/ApplicationController.js:494-495`.
+- `installLanguage()` resolves each `Locale.source` as a global JS path and assigns the translated value: `foam3/src/foam/core/controller/ApplicationController.js:582-603`.

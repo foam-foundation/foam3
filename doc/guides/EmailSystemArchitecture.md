@@ -245,7 +245,8 @@ Base configuration for email service connections (SMTP/IMAP).
 | host | String | '127.0.0.1' | Mail server hostname |
 | port | String | '587' | Mail server port |
 | username | String | null | Authentication username |
-| password | Password | null | Authentication password |
+| password | Password | null | Authentication password, or its alias in `vault` when `vault` is set; read with `getPasswordSecret(x)` |
+| vault | String | null | Name of a `KeyStoreManager` service that resolves `password` (from `KeyStoreAware`); see `CredentialManagement.md` |
 | authenticate | Boolean | true | Whether to use authentication |
 | starttls | Boolean | true | Whether to use STARTTLS |
 | protocol | String | 'smtp' | Protocol: 'smtp' or 'imaps' |
@@ -263,7 +264,7 @@ Additional properties for Microsoft Graph API authentication.
 |----------|------|-------------|
 | clientId | String | Microsoft Graph API client ID |
 | tenantId | String | Microsoft Graph API tenant ID |
-| password | String | Client secret (uses base class password field) |
+| password | Password | Client secret (the base class `password` field, so it can be a `vault` alias too) |
 
 ### EmailConfig
 

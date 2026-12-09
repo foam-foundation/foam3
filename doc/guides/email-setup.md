@@ -39,6 +39,18 @@ p({
 })
 ```
 
+To keep the password out of the journal, set `vault` to the name of a vault service and put the
+password's alias in `password`; the agents read it through `getPasswordSecret(x)`:
+
+```javascript
+  vault: 'vaultSecrets',
+  password: 'foam/smtp/password',   // alias; the vault holds the real password
+```
+
+With the `vault` deployment, `vaultSecrets` is the file vault, and the line
+`foam/smtp/password=<real password>` goes in `dev-secrets.env`. Vaults are described in
+`CredentialManagement.md`. Without `vault`, `password` is the password itself.
+
 The send rate is not part of this entry: it is set by the `smtpAgentThrottle` service (default 14 TPS, see `foam3/src/foam/core/notification/email/services.jrl`).
 
 **Example from Foam**: See `foam3/deployment/test/emailServiceConfig.jrl` for a test configuration.

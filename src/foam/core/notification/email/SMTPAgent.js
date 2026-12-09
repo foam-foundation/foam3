@@ -116,7 +116,7 @@ foam.CLASS({
         props.setProperty("mail.smtp.port", config.getPort());
         if ( config.getAuthenticate() ) {
           // props.setProperty("mail.smtp.ssl.trust", config.getHost());
-          return Session.getInstance(props, new SMTPAuthenticator(config.getUsername(), config.getPassword()));
+          return Session.getInstance(props, new SMTPAuthenticator(config.getUsername(), config.getPasswordSecret(getX())));
         }
         return Session.getInstance(props);
       `
@@ -135,7 +135,7 @@ foam.CLASS({
         try {
           omLogger.log(this.getClass().getSimpleName(), "transport", "connecting");
           transport = getSession_().getTransport("smtp");
-          transport.connect(config.getUsername(), config.getPassword());
+          transport.connect(config.getUsername(), config.getPasswordSecret(getX()));
           logger.info("transport", "connected");
           omLogger.log(this.getClass().getSimpleName(), "transport", "connected");
           EventRecord er = getEr();

@@ -90,7 +90,7 @@ foam.CLASS({
         return new ClientSecretCredentialBuilder()
           .clientId(config.getClientId())
           .tenantId(config.getTenantId())
-          .clientSecret(config.getPassword())
+          .clientSecret(config.getPasswordSecret(getX()))
           .build();
       `
     },

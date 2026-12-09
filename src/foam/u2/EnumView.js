@@ -29,7 +29,8 @@ foam.CLASS({
       documentation: 'Returns permissioned enum values',
       expression: async function(of, permissioned) {
         var results = [];
-        if ( of && permissioned ) {
+        // auth is gone once a replaced view resumes after render's await.
+        if ( of && permissioned && this.auth ) {
           var model = of.name.toLowerCase();
           for ( var i = 0 ; i < of.VALUES.length ; i++ ) {
             var readPermission = model + '.read.' + of.VALUES[i].label.toLowerCase();
@@ -52,11 +53,13 @@ foam.CLASS({
 
   methods: [
     async function render() {
+      // SUPER is only bound until the first await.
+      var SUPER = this.SUPER;
       if ( this.permissioned && this.auth ) {
-        await this.permissionedResults;
+        await this.permissionResults;
         this.permissionedChoices();
       }
-      this.SUPER();
+      SUPER.call(this);
     },
 
     function fromProperty(p) {

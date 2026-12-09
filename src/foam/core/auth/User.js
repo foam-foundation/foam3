@@ -670,8 +670,7 @@ foam.CLASS({
       p({class:"foam.core.auth.GroupPermissionJunction",sourceId:"basicUser",targetId:"lifecyclestate.read.active"})
       - refine this view in application
       searchView: {
-        class: 'foam.u2.EnumView',
-        of: foam.core.auth.LifecycleState,
+        class: 'foam.u2.filter.properties.EnumFilterView',
         permissioned: true
       }
       `

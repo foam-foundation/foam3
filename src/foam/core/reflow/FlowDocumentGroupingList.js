@@ -22,6 +22,11 @@ foam.CLASS({
   ],
 
   css: `
+    <<group-nav {
+      margin-left: -12px;
+      padding: 0px 0px 12px 0px;
+    }
+    
     <<group-nav-dot {
       width: 0.9rem;
       height: 0.9rem;

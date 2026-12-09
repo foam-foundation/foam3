@@ -76,7 +76,7 @@ foam.CLASS({
       display: inline-block;
       width: 1px;
       height: 30px;
-      background: $backgroundTertiary;
+      background: $borderLight;
       margin: 0 8px;
     }
 

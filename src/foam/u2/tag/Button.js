@@ -353,16 +353,19 @@ foam.CLASS({
     /* Sizes */
 
     <<small {
-      padding: 6px 10px;
+      padding: 6px 12px;
+      border-radius: 26px;
     }
 
     <<medium {
-      padding: 8px 12px;
+      padding: 8px 14px;
+      border-radius: 26px;
     }
 
     <<large {
       min-width: 100px;
-      padding: 12px 12px;
+      padding: 12px 18px;
+      border-radius: 26px;
     }
 
     <<iconOnly{
@@ -371,7 +374,7 @@ foam.CLASS({
     }
 
     <<iconOnly<<small {
-      padding: 4px;
+      padding: 8px;
     }
 
     <<link<<small,

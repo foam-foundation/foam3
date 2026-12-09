@@ -51,16 +51,6 @@ p({
     }
 
     /* TableView Buttons */
-    .foam-u2-ActionView-primary {
-      padding: 13px 24px !important;
-      border-radius: 26px !important;
-    }
-
-    .foam-u2-filter-FilterView-filter-button {
-      padding: 8px 14px !important;
-      border-radius: 20px !important;
-    }
-
     .foam-u2-ButtonGroupActionView-small {
       padding: 8px 14px !important;
       border-radius: 20px !important;
@@ -84,102 +74,61 @@ p({
       border-color: #DD888D;
     }
 
-    .foam-u2-filter-FilterConfigView-tertiary:hover:not(:disabled) {
-      background-color: #F3FCFB !important;
-    }
-
-    .foam-u2-filter-FilterView-filter-button-active {
-      background-color: #FAEFF0 !important;
-      border-color: #DD888D !important;
-    }
-
-  """
-})
-
-p({
-  "class":"foam.core.theme.Theme",
-  "id":"foamREDONLY",
-  "spid":"foam",
-  "name":"foamREDONLY",
-  "registrationGroup":"foam",
-  "appName":"FOAM",
-  "description":"Red only",
-  "topNavigation":"foam.core.u2.navigation.ResponsiveTopNav",
-  "defaultMenu": ["admin.data"],
-  "logo":"/images/FOAM3Logo.svg",
-  "font1": "Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
-  "primaryColor":"#B3333A1",
-  "secondaryColor":"#33B3AC",
-  "secondaryHoverColor":"#288C87",
-  "secondaryDisabledColor":"#CEF1EF",
-  "destructiveColor":"#d9170e",
-  "destructiveHoverColor":"#c4140b",
-  "destructiveDisabledColor":"#f79393",
-  "tableColor":"#f5f7fa",
-  "tableHoverColor":"#3cffa6",
-  "accentColor":"#e5f1fc",
-  "backgroundColor":"#f5f7fa",
-  "headerColor":"#202341",
-  "tertiaryColor":"#5e6061",
-  "tertiaryHoverColor":"#406dea",
-  "tertiaryDisabledColor":"#b4b4b4",
-  "createdBy":1,
-  "createdByAgent":1,
-  "created":"2020-04-29T22:32:52.685Z",
-  "useVariants": true,
-  "headConfig": {
-    "customFonts": [
-      "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">",
-      "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>",
-      "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&amp;family=Roboto:wght@300;400;500;700;900&amp;family=Roboto+Mono:wght@400;500&amp;display=swap\">"
-    ]
-  },
-  "customCSS": """
-    .foam-u2-stack-BreadcrumbView-breadCrumb > *, .foam-core-reflow-FlowDocumentCitationView-keyword {
-        font-family: $font-mono;
-    }
-
-    .h200 {
-      font-weight: $font-regular !important;
-    }
-
-    .h600 {
-      font-family: $font1 !important;
-      font-weight: $font-regular !important;
-    }
-
-    /* TableView Buttons */
-    .foam-u2-ActionView-primary {
-      padding: 13px 24px !important;
-      border-radius: 26px !important;
-    }
-
+    /* Filter Buttons */
     .foam-u2-filter-FilterView-filter-button {
       padding: 8px 14px !important;
       border-radius: 20px !important;
     }
 
-    .foam-u2-ButtonGroupActionView-small {
-      padding: 8px 14px !important;
-      border-radius: 20px !important;
+    .foam-u2-filter-FilterConfigView-tertiary:hover:not(:disabled) {
+      background-color: #F3FCFB !important;
     }
 
-    .foam-u2-ActionView-link, .foam-u2-ActionView-link svg {
-      color: #6B1F23 !important;
-      fill: #6B1F23 !important;
+    .foam-u2-filter-FilterView-filter-button-active {
+      background-color: #F3FCFB !important;
+      border-color: #33B3AC !important;
+      color: #288C87 !important;
     }
 
-    /* Top-Nav Buttons */
-    .foam-u2-view-NavigationMenu:hover:not(:disabled):not(:active):not(.selected), .foam-u2-view-NavigationButton:hover:not(:disabled):not(:active):not(.selected), .foam-u2-view-NavigationOverlayButton:hover:not(:disabled):not(:active):not(.selected) {
-      border-radius: 20px !important;
+    .foam-u2-filter-FilterView-filter-button-active:hover {
+      background-color: #FAEFF0 !important;
+      border-color: #DD888D !important;
+      color: #8F292E !important;
     }
 
-    .foam-u2-view-NavigationMenu-medium {
-      padding: 8px !important;
+    .foam-u2-filter-properties-PropertyFilterView-container-property {
+      background-color: #FFFFFF !important;
+      border-color: rgb(153.0000, 153.0000, 153.0000) !important;
+      color: #494F59 !important;
     }
 
-    .foam-u2-ActionView-secondary:hover:not(:disabled):not(:active), .foam-u2-ButtonGroupActionView-secondary:hover:not(:disabled):not(:active) {
-      border-color: #DD888D;
+    .foam-u2-filter-properties-PropertyFilterView-container-property:hover {
+      background-color: #F3FCFB !important;
+      border-color: #33B3AC !important;
+    }
+
+    .foam-u2-filter-properties-PropertyFilterView-label-property:hover {
+      color: #1D6561 !important;
+    }
+
+    .foam-u2-filter-FilterConfigView-iconOnly:hover {
+      background-color: #F3FCFB !important;
+      border-color: #33B3AC !important;
+    }
+
+    /* Side-Nav Buttons */
+    .foam-core-menu-VerticalMenu .foam-u2-view-NavigationButton:active,
+    .foam-core-menu-VerticalMenu .foam-u2-view-NavigationButton.selected {
+      padding: 8px 8px 8px 12px;
+      border-radius: 20px;
+    }
+
+    .foam-core-menu-VerticalMenu .foam-u2-view-NavigationButton:hover:not(:disabled):not(:active):not(.selected) {
+      padding: 8px 8px 8px 12px;
+    }
+
+    .foam-core-reflow-Layout-header {
+      padding: 5px 10px !important;
     }
   """
 })

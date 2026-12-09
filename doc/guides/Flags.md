@@ -219,7 +219,7 @@ With `test` off, the build also skips:
 - **`dev` is off in every built bundle unless a POM sets it.** The browser defaults `dev` to true,
   but the build doesn't set it at all. An entry flagged `dev&web` is missing from every built
   `foam-bin.js`, including the one client tests run against. For a dev-only browser class that
-  has a client test, use `dev&web|web&test` (example: `ViewReloader`, `src/foam/u2/pom.js:118`).
+  has a client test, use `dev&web|web&test` (example: `ViewReloader`, `src/foam/u2/pom.js:126`).
 - **A model with no flags gets no Java.** An entry with no `flags:` is loaded everywhere, but
   `targetJava` generates Java only when the flags contain `java`
   (`src/foam/java/refinements.js:2778`).

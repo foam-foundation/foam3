@@ -13,7 +13,8 @@ foam.CLASS({
   ],
 
   documentation: `Local-dev KeyStoreManager. Resolves string secrets from a plain
-    KEY=VALUE file (gitignored). NOT for production — production uses AWSSecretsManager.`,
+    KEY=VALUE file kept outside the code tree. NOT for production — in production, register
+    the platform's secrets manager under the same CSpec name.`,
 
   javaImports: [
     'foam.core.logger.Loggers',

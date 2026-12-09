@@ -29,6 +29,7 @@ foam.POM({
     { name: 'foam-bootstrap-3-pom'},
 
     { name: "foam/mlang/pom" },
+    { name: "foam/dao/search/pom" },
     { name: "foam/ai/vector/pom" },
     { name: "foam/ai/llm/pom" },
     { name: "foam/ai/dataset/pom", flags: "ml" },
@@ -41,11 +42,11 @@ foam.POM({
     { name: "foam/doc/pom" },
     { name: "foam/lib/pom" },
     { name: "foam/flow/pom" },
-    { name: "org/chartjs/pom" },
     { name: "foam/dashboard/pom" },
     { name: "foam/comics/pom" },
     { name: "foam/dao/pom" },
-    { name: "foam/u2/pom" }
+    { name: "foam/u2/pom" },
+    { name: "foam/u2/chart/pom" }
   ],
 
   files: [
@@ -202,6 +203,7 @@ foam.POM({
     { name: "foam/lang/test/FSMDAOLifecycleTest",                     flags: "js&test|java&test" },
     { name: "foam/lang/test/NamedPropertyInfoTest",                   flags: "js&test|java&test" },
     { name: "foam/lang/test/EnumCompareJSTest",                       flags: "js&test|java&test" },
+    { name: "foam/lang/test/FunctionArgsJSTest",                      flags: "js&test|java&test" },
     { name: "foam/lang/test/CountingSemaphoreTest",                   flags: "js&test|java&test" }
   ],
 

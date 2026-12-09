@@ -76,7 +76,8 @@ foam.CLASS({
         var drawn = await until(() => nav = list.element_.querySelector('.foam-u2-DAOList-nav'));
         x.test(drawn, 'DAOList: the footer row is drawn');
         if ( drawn ) {
-          x.test(getComputedStyle(nav).justifyContent === 'flex-end',
+          // Chrome 158 reports a computed flex-end as flow-end.
+          x.test([ 'flex-end', 'flow-end' ].includes(getComputedStyle(nav).justifyContent),
             'DAOList: the footer row is packed to the end, over Cols\' own space-between, got ' + getComputedStyle(nav).justifyContent);
           x.test(! nav.getAttribute('style'), 'DAOList: the footer row has no inline style, got ' + nav.getAttribute('style'));
           var counters = nav.querySelector('.foam-u2-DAOList-counterRow');

@@ -26,6 +26,11 @@ foam.POM({
     { name: "customisation/ThemeCustomisationBrowseController", flags: "web" },
     { name: "customisation/ThemeCustomisationView", flags: "web" },
     { name: "customisation/ThemeFacade",            flags: "web" },
-    { name: "customisation/ThemeImageUploadView",   flags: "web" }
+    { name: "customisation/ThemeImageUploadView",   flags: "web" },
+    { name: "TokenGroup",                           flags: "web" },
+    { name: "TokenSample",                          flags: "web" },
+    { name: "TokenLinesView",                       flags: "web" },
+    { name: "TokenRampsView",                       flags: "web" },
+    { name: "DesignTokensView",                     flags: "web" }
   ]
 });

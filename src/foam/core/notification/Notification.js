@@ -57,7 +57,7 @@ foam.CLASS({
       title: 'System Information',
       order: 2,
       permissionRequired: true
-    },
+    }
   ],
 
   axioms: [
@@ -99,7 +99,7 @@ foam.CLASS({
       class: 'String',
       name: 'hostname',
       createVisibility: 'HIDDEN',
-      updteVisibility: 'RO',
+      updateVisibility: 'RO',
       javaFactory: 'return System.getProperty("hostname", "localhost");'
     },
     {

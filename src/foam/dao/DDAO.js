@@ -33,7 +33,7 @@ Use of COREService retains lazy loading until first context request.
       value: 'NONE'
     },
     {
-      documentationn: 'Database DAO',
+      documentation: 'Database DAO',
       name: 'db',
       class: 'foam.dao.DAOProperty'
     },

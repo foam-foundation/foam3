@@ -155,7 +155,30 @@
 
 This tutorial will guide you through the creation of a new project using FOAM. FOAM stands for "Feature-Oriented Active Modeller", and it is a framework converting high-level software specifications, called "models", into useful executable software components, called "features". FOAM is cross-language and cross-platform, meaning that it can be used as JS, Java and Swift, and for both client and server software.
 
-The tutorial will cover the initial setup and the creation of a cooking recipe database application.
+🎬 **New to FOAM?** [Watch this video](https://www.youtube.com/watch?v=-XnI5lV3JUY) for an explanation of what FOAM is and how it works:
+
+[![Watch the video that explains FOAM](https://img.youtube.com/vi/-XnI5lV3JUY/hqdefault.jpg)](https://www.youtube.com/watch?v=-XnI5lV3JUY)
+
+🍳 **What you'll build:** a cooking recipe database, from the initial setup to a working application.
+
+> [!WARNING]
+> **On Windows, use WSL for everything.** FOAM's build tools are bash scripts and
+> don't run in PowerShell or the Command Prompt. Install
+> [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) (`wsl --install`),
+> open its terminal, and run every command in this tutorial there, including
+> `git clone`. Cloning from Windows can give the scripts Windows line endings,
+> which bash can't run. FOAM itself isn't tied to Unix; only its build tools are,
+> for now.
+
+> 🧰 **Before you start**, make sure these are installed:
+>
+> | Tool | What FOAM uses it for |
+> |---|---|
+> | <code>Java</code> | Compiles the Java code generated from your models, and runs the application server |
+> | <code>Node.js</code> | Runs FOAM's build tools (<code>build.sh</code>) |
+> | <code>Maven</code> | Downloads the Java libraries the build needs |
+>
+> On Windows, install them inside WSL. Need to install something? See the [FOAM installation instructions][foam-install].
 
 By the end of this tutorial you will be able to:
 1. Scaffold a working full-stack web application in minutes
@@ -744,11 +767,112 @@ With a DAO you can do everything you might want to do with a collection of data.
 
 Learn more about DAOs in the [Introduction to FOAM Programming][foam-intro] and by inspecting the [model][foam-dao] for the DAO interface. For an in-depth explanation of how DAOs and Sinks work together, see [Source-to-Sink Architecture](#source-to-sink-architecture) in the Appendix.
 
-## Demo User
 
-Going back to the app, Another interesting thing to point out is the presence of the demo user. If you recall in the setup script we only added the admin. The demo user however is only available if you run the application with the option <code>-Jdemo</code>. The `-J` flag instructs the application to load the additional journals relative to the `./deployment` directory, which in this case are journals from `./deployment/demo`, the journals get copied by the build setup script. 
+### Menu Navigation 
 
-(ADD SCREENSHOTS OF RUNNING APP WITH DEMO USER)
+Let's look at one more generated journal file, <code>journals/menus.jrl</code> before we run our application. A **menu** is used to make our entity
+visible in FOAM. Upon initial creation the file should have the following content:
+
+```
+p({
+  "class":"foam.core.menu.Menu",                         // this record defines one navigation menu entry
+  "id":"recipes.recipe",                                 // unique menu id; also the URL hash (#recipes.recipe) used to navigate here
+  "label":"Recipe",                                      // the text shown for this entry in the navigation
+  "authenticate":true,                                   // only show/allow this menu for logged-in users
+  "keywords":[""],                                       // search terms that make this menu findable in the search bar
+  "handler":{                                            // what happens when the menu is opened
+    "class":"foam.core.menu.DAOMenu2",                   // one of several handler types — this one renders a full browse/CRUD screen for a DAO
+    "config":{
+      "class":"foam.comics.v2.DAOControllerConfig",      // configuration for that DAO screen (columns, actions, etc.)
+      "daoKey":"recipeDAO"                               // which service to display — looked up by name in the context (our recipeDAO)
+    }
+  }
+})
+```
+
+The <code>handler</code> is what makes a menu *do* something, and <code>DAOMenu2</code> is
+just one of many. Depending on the handler you choose, the same menu machinery can open all
+sorts of destinations. A few you'll commonly encounter:
+
+| Handler | Opens |
+|---------|-------|
+| <code>foam.core.menu.DAOMenu2</code> | A full browse/CRUD screen for a DAO (what we use here) |
+| <code>foam.core.menu.ViewMenu</code> | An arbitrary custom view — handy for dashboards or landing pages |
+| <code>foam.core.menu.SubMenu</code> | A group of child menu items, i.e. an expandable parent entry |
+| <code>foam.core.menu.LinkMenu</code> | An external URL in a new tab |
+| <code>foam.core.menu.DocumentMenu</code> | An embedded document (e.g. help or terms content) |
+| <code>foam.core.menu.FlowMenu</code> | A flow, such as a Markdown page, shown as a page without REFLOW's editing tools |
+| <code>foam.core.menu.ScriptMenu</code> | Runs a script when selected |
+| <code>foam.core.menu.PredicatedMenu</code> | *Another* handler, chosen at runtime — see below |
+
+The last one is worth a closer look because it's not a destination at all — it's a
+**conditional dispatcher**. A <code>PredicatedMenu</code> holds a list of <code>options</code>,
+each pairing a **predicate** with a handler. When the menu is opened it evaluates each
+option's predicate against the current context <code>X</code>, in order, and the **first one
+that passes** provides the real handler (the final option acts as an unconditional fallback).
+This lets a single menu entry resolve to different screens depending on runtime state — the
+user's group or permissions, a feature flag, or any value carried in the context:
+
+```
+p({
+  "class":"foam.core.menu.Menu",
+  "id":"recipes.recipe",
+  "label":"Recipe",
+  "handler":{
+    "class":"foam.core.menu.PredicatedMenu",
+    "options":[
+      { "predicate":<is-admin-predicate>, "handler":{ /* full admin DAO screen */ } },
+      { "handler":{ /* read-only screen for everyone else */ } }   // fallback, no predicate
+    ]
+  }
+})
+```
+
+The predicates here are FOAM **mLang** expressions — the same query language DAOs use for
+<code>where()</code> — evaluated against the context rather than a database record. mLang is a deep topic in its own right and will be covered in a future [FOAM Foundations](../foundations/README.md) series. For now, the [MLang guide][foam-mlang] and [AutoQueryParser guide][foam-autoquery] are good starting points, and the appendix in this tutorial also covers the predicate basics. The takeaway for now is that menu routing itself can be data-driven and context-aware.
+
+Once we start building custom views later in the tutorial, a handler like
+<code>ViewMenu</code> is how you'd surface one of them from the navigation.
+
+# Running Application
+
+The last step before we can run our application is to assure that the needed helper directories /opt and /opt/recipe directories exist and you are set as the owner:
+
+```
+sudo chown -R $USER /opt
+```
+
+Now we are ready to test our code. From the command line, in your root directory type:
+
+```
+$ deployment/demo/run.sh
+# or
+$ ./build.sh -Jdemo
+```
+
+This will trigger the build and start the server. You can open your application in the web browser at http://localhost:8080/. 
+Use the following credentials at the login screen:
+
+```
+# administrator - full access
+user: admin
+password: badpassword
+
+# regular non-privileged user - can only interact with Recipes
+user: demo
+password: demopassword
+```
+
+> 💡 **Use the admin account throughout this tutorial.** The demo user exists but requires group permissions that are only configured at the very end of the tutorial. Log in as `admin` for now — we will test the demo user once everything is wired up.
+
+Clicking on the Recipe in the left navigation menu should bring you to the Recipe screen:
+
+![app-screen-1][app-screen-1]
+
+Notice how much functionality you already have by just creating a simple model and connecting to the FOAM core. 
+
+Another interesting thing to point out is the presence of the demo user. If you recall in the setup script we only added the admin. The demo user however is only 
+available if you run the application with the option <code>-Jdemo</code>. The `-J` flag instructs the application to load the additional journals relative to the `./deployment` directory, which in this case are journals from `./deployment/demo`, the journals get copied by the build setup script. 
 
 You can create your own journals that you can use this way, by going to the runtime journals directory under /opt and lifting the entries into
 a different file, then including it at startup with the <code>-J</code> option. For more info see the chapter on [Journal Merging](#Journal-Merging).

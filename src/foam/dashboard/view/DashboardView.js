@@ -115,7 +115,7 @@ foam.CLASS({
     },
     {
       class: 'Map',
-      tranient: true,
+      transient: true,
       hidden: true,
       name: 'containerMap'
     },

@@ -11,6 +11,7 @@ foam.CLASS({
 
   javaImports: [
     'foam.core.auth.Credential',
+    'foam.core.notification.email.EmailServiceConfig',
     'foam.core.security.KeyStoreAware',
     'foam.core.security.KeyStoreManager',
     'foam.lang.X'
@@ -45,6 +46,8 @@ foam.CLASS({
         testResolveSecretWithEmptyVault(x);
         testResolveSecretWithVaultNotInContext(x);
         testResolveSecretWithVaultReturnsSecret(x);
+        testEmailServiceConfigPasswordWithNoVault(x);
+        testEmailServiceConfigPasswordFromVault(x);
       `
     },
     {
@@ -99,7 +102,30 @@ foam.CLASS({
         String result = testObj.getPasswordSecret(testX);
         expect(result, "vaultSecret123", "Should return secret from vault when vault service exists");
       `
+    },
+    {
+      name: 'testEmailServiceConfigPasswordWithNoVault',
+      args: 'Context x',
+      javaCode: `
+        var config = new EmailServiceConfig();
+        config.setPassword("smtpPlainPassword");
+
+        expect(config.getPasswordSecret(x), "smtpPlainPassword", "EmailServiceConfig returns the password as is when vault is not set");
+      `
+    },
+    {
+      name: 'testEmailServiceConfigPasswordFromVault',
+      args: 'Context x',
+      javaCode: `
+        var config = new EmailServiceConfig();
+        config.setPassword("foam/smtp/password");
+        config.setVault("mockVault");
+
+        var mockVault = new MockKeyStoreManager();
+        mockVault.setSecretValue("smtpVaultPassword");
+
+        expect(config.getPasswordSecret(x.put("mockVault", mockVault)), "smtpVaultPassword", "EmailServiceConfig resolves the password alias from the vault");
+      `
     }
   ]
 });
-

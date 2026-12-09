@@ -12,6 +12,8 @@ The HealthWebAgent reports the Health Status of an instance, intended to be cons
 
 The heartbeat UDP packet is sent, by default, to multicast address 230.22.41.0 and port 52241.  This address and port must be open on firewalls between instances which use this type of monitoring.
 
+Where multicast is unavailable (for example AWS), the HealthHeartbeatService `mode` can be set to DIRECT: the UDP heartbeat is disabled and HealthHeartbeatMonitor instead polls each peer's `/service/health` over HTTPS to populate the healthDAO. See HeartbeatMode for the available modes.
+
 ## HealthWebAgent
 
 The HealthWebAgent is hosted at

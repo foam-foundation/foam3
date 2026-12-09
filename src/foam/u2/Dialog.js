@@ -54,7 +54,7 @@ foam.CLASS({
     {
       class: 'Boolean',
       name: 'padding',
-      documetation: 'Controls the padding inside the dialog.',
+      documentation: 'Controls the padding inside the dialog.',
       attribute: true,
       value: true
     },

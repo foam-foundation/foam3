@@ -66,7 +66,7 @@ See io/c9/ace/ Editor.js and cspdirectives.jrl
 
   constants: [
     {
-      documenatation: 'Deprecated HttpServer CSPFilter initParameters key.',
+      documentation: 'Deprecated HttpServer CSPFilter initParameters key.',
       name: 'CONTENT_SECURITY_POLICY',
       type: 'String',
       value: 'CONTENT_SECURITY_POLICY'

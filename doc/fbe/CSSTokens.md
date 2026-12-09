@@ -203,6 +203,9 @@ FOAM provides base CSS tokens for theming in `CSSTokens.js`. Most FOAM views ref
 
 Unlike referencing cssTokens from other classes, base tokens can be referenced without the full path — use `$green500` instead of `$foam.u2.CSSTokens.green500`.
 
+Admin, Design tokens shows every base token with its sample and its light and dark value, grouped, with a filter.
+Tag the same screen anywhere with `foam.core.theme.DesignTokensView`.
+
 <example id="base-tokens">
 foam.CLASS({
   name: 'Example5',
@@ -217,38 +220,10 @@ foam.CLASS({
     << {
       color: $color;
     }
-    .foam-u2-dialog-StyledModal-wrapper {
-      width: 100%;
-    }
   `,
   methods: [
     function render() {
-      this.addClass().add('Hello World!').br().tag(this.SHOW_ALL);
-    }
-  ],
-  actions: [
-    {
-      name: 'showAll',
-      label: 'Show All Base Tokens',
-      buttonStyle: 'LINK',
-      size: 'SMALL',
-      code: function(X) {
-        let a = foam.dao.ArrayDAO.create({
-          array: foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken),
-          of: 'foam.u2.CSSToken'
-        }, this);
-        let b = foam.u2.table.TableView.create({
-          data: a,
-          of: 'foam.u2.CSSToken',
-          selectedColumnNames: ['name', 'value', 'description']
-        }, this);
-        let popup = foam.u2.dialog.StyledModal.create({
-          title: 'Base Tokens',
-          maxWidth: '75vw'
-        }, this);
-        popup.tag(b);
-        popup.open();
-      }
+      this.addClass().start().add('Hello World!').end().tag(foam.core.theme.DesignTokensView);
     }
   ]
 });

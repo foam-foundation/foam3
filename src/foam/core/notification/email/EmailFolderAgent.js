@@ -136,7 +136,7 @@ foam.CLASS({
           Session session = Session.getInstance(props);
           store = session.getStore(config.getProtocol());
           try {
-            store.connect(config.getHost(), Integer.valueOf(config.getPort()), config.getUsername(), config.getPassword());
+            store.connect(config.getHost(), Integer.valueOf(config.getPort()), config.getUsername(), config.getPasswordSecret(x));
           } catch ( Exception e ) {
             ((DAO) getX().get("eventRecordDAO")).put(new EventRecord(getX(), this, "connect", config.getHost(), null, e.getMessage(), LogLevel.ERROR, null));
              disable();

@@ -85,7 +85,7 @@ foam.CLASS({
 
   documentation: `
     Defines a glossary term. Renders nothing visible but registers itself
-    in the shared term registry on init.
+    in the shared term registry when its term is set.
 
     Usage: <def term="API" definition="Application Programming Interface." source="Optional citation"></def>
 
@@ -102,7 +102,9 @@ foam.CLASS({
       class: 'String',
       name: 'term',
       attribute: true,
-      required: true
+      required: true,
+      // MarkdownView sets attributes after init, so register once the term has its name
+      postSet: function(_, n) { if ( n ) this.addTerm(this); }
     },
     {
       class: 'String',
@@ -115,12 +117,6 @@ foam.CLASS({
       name: 'source',
       attribute: true,
       documentation: 'Optional source or reference for the definition.'
-    }
-  ],
-
-  methods: [
-    function init() {
-      this.addTerm(this);
     }
   ]
 });
@@ -135,9 +131,11 @@ foam.CLASS({
     Displays a hyperlinked term that shows a popup definition on click.
     Looks up the term from the shared glossary registry.
 
-    Usage: <term term="API"></term>
+    Usage: <term term="API"></term> or <term term="API">APIs</term>
 
-    The term text is displayed with a dotted underline. Clicking shows a
+    The text between the tags is displayed with a dotted underline, or the
+    term itself when there is none. Writing the text keeps the sentence whole
+    in markdown viewers that drop unknown tags. Clicking shows a
     popup with the term name, definition, and optional source. The popup
     closes when clicking outside or on the X button.
 
@@ -229,6 +227,11 @@ foam.CLASS({
     },
     {
       class: 'String',
+      name: 'text',
+      documentation: 'The words shown, from between the tags; the term when empty.'
+    },
+    {
+      class: 'String',
       name: 'definition',
       attribute: true,
       documentation: 'Derived from data; can be overridden inline for ad-hoc definitions.',
@@ -263,7 +266,7 @@ foam.CLASS({
         addClass().
         start('span').
           addClass(this.myClass('term')).
-          add(this.term$).
+          add(this.slot(function(text, term) { return text || term; })).
           on('click', this.togglePopup).
         end().
         add(this.slot(function(showPopup) {
@@ -291,6 +294,16 @@ foam.CLASS({
               end();
             });
         }));
+    },
+
+    function add() {
+      // MarkdownView hands the text between <term> and </term> to add() as one string
+      if ( arguments.length == 1 && foam.String.isInstance(arguments[0]) ) {
+        this.text = arguments[0].trim();
+        return this;
+      }
+
+      return this.SUPER.apply(this, arguments);
     },
 
     function positionPopup() {

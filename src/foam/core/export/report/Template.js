@@ -20,7 +20,7 @@ foam.CLASS({
     {
       name: 'id',
       class: 'String',
-      documetation: 'file id'
+      documentation: 'file id'
     },
     {
       name: 'daoKey',

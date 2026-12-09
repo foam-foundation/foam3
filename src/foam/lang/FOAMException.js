@@ -111,7 +111,7 @@ foam.CLASS({
       name: 'hostname',
       class: 'String',
       javaFactory: 'return System.getProperty("hostname", "localhost");',
-      visibilty: 'RO'
+      visibility: 'RO'
     },
     {
       name: 'isClientException',

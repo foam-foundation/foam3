@@ -1210,6 +1210,11 @@ foam.CLASS({
   ],
 
   methods: [
+    function installInProto(proto) {
+      this.SUPER(proto);
+      this.installDeepSlot(proto);
+    },
+
     function xinitObject(obj) {
       var s1, s2;
 

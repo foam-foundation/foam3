@@ -31,3 +31,4 @@ p({"class":"foam.core.auth.test.PermissionedPropertyDAOTest","id":"PermissionedP
 
 p({"class":"foam.core.auth.test.SessionFinishedRequestTest","id":"SessionFinishedRequestTest"})
 p({"class":"foam.core.auth.test.AuthorizationDAOListenTest","id":"AuthorizationDAOListenTest","description":"AuthorizationDAO checks read on each event a listener hears"})
+p({"class":"foam.core.auth.test.EmailVerificationCodeTest","id":"EmailVerificationCodeTest","description":"email verification codes are six digits and use every digit"})

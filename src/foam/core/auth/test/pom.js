@@ -20,7 +20,8 @@ foam.POM({
     { name: "SessionContextTest",                                     flags: "js|java" },
     { name: "SessionFinishedRequestTest",                             flags: "js|java" },
     { name: "SessionLocalSettingTest",                                flags: "js|java" },
-    { name: "UserLifecycleTicketTest",                                flags: "js|java" }
+    { name: "UserLifecycleTicketTest",                                flags: "js|java" },
+    { name: "EmailVerificationCodeTest",                              flags: "js|java" }
   ],
   javaFiles: [
     { name: "PreventPrivilegeEscalationTest" },

@@ -148,6 +148,10 @@ foam.CLASS({
         function binop(ch, val)  { return seq1(1, sym('ws'), lit(ch, val)); }
         function keyword(s, l)   { return sug(litIC(s), {text: s, label: l, category: 'function'}); }
         var comma = seq1(1, sym('ws'), ',');
+        // Two-character operators first, or '>' would take the front of '>='.
+        var compareOp = alt(binop('>=', 'GTE'), binop('<=', 'LTE'), binop('<>', 'NEQ'),
+                            binop('!=', 'NEQ'), binop('=', 'EQ'),
+                            binop('>',  'GT'),  binop('<',  'LT'));
 
         // property-name literals (+ constants) as VALUE operands, longest-first:
         // alt() takes the first alternative that matches, so with localDate
@@ -252,6 +256,7 @@ foam.CLASS({
             sym('paren'),
             sym('negate'),
             sym('fieldCompare'),
+            sym('pathCompare'),
             sym('propPredicates'),
             sym('rangePropPredicates'),
             lead(litIC('true',  m.TRUE)),
@@ -265,12 +270,14 @@ foam.CLASS({
           //
           // Only matches when the right side is itself a property name, so
           // `status = ACTIVE` and `amount > 100` still take the inherited path.
-          fieldCompare: seq(
-            sym('field'),
-            alt(binop('>=', 'GTE'), binop('<=', 'LTE'), binop('<>', 'NEQ'),
-                binop('!=', 'NEQ'), binop('=', 'EQ'),
-                binop('>',  'GT'),  binop('<',  'LT')),
-            sym('field'))
+          fieldCompare: seq(sym('field'), compareOp, sym('field')),
+
+          // A path's steps have no type, so the value is taken as written: compare
+          // a text field to a quoted text, since Java cannot compare text to a number.
+          pathCompare: seq(
+            seq(seq1(1, sym('ws'), sym('fieldname')), sym('subField')),
+            compareOp,
+            alt(lead(sym('quoted string')), sym('floatValue')))
         };
       }
     }
@@ -334,6 +341,8 @@ foam.CLASS({
 
         // [ left, opName, right ] - both sides are already Exprs from `field`
         fieldCompare: function(v) { return m[v[1]].call(m, v[0], v[2]); },
+        // [ [ first step, rest of the path ], opName, value ]
+        pathCompare: function(v) { return m[v[1]].call(m, m.DOT(v[0][0], v[0][1]), m.CONSTANT(v[2])); },
         // a.b.c: each step reads the next name off what the step before returned
         subField: function(v) {
           var step = self.NamedProperty.create({propName: v[1]});

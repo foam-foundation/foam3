@@ -199,7 +199,7 @@ The RAG Chat demo answers with `onnx-community/Qwen3-0.6B-ONNX` (thinking off) a
 - **Weights:** 4-bit on a GPU, 8-bit without one. 16-bit weights are too slow to use.
 - **Download:** the answer model is 0.6 to 0.9 GB, and the embedder is 23 to 90 MB.
 - **Embedding batches:** `TransformersEmbeddingService` embeds a few texts a call, because WebGPU can return NaN vectors for large batches. It runs a NaN text again on its own and throws if it is still NaN.
-- **No history:** each question goes to the model alone with its own 5 passages. Sending earlier questions again slows every answer and mixes topics.
+- **Short history:** the demo keeps only the last 3 questions with their answers (`ConversationalLLMService`, `maxHistory` 6, `maxOverflow` 0), and sends each question's 5 passages in that call's system prompt. A longer history slows every answer and mixes topics.
 - **Another embedder:** set `model`, `pooling` and `queryPrefix` together. No code change is needed.
 
 What a 0.6B model cannot do: the first answer waits for the one-time download, answers stay short, and how-to answers can be thin. A question the documents do not cover gets "I don't know."

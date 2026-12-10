@@ -140,6 +140,7 @@ foam.POM({
     { name: "alarming/OMName",                                                            flags: "js|java" },
     { name: "alarming/DiskSpaceMonitoringCron",                                           flags: "js|java" },
     { name: "alarming/test/CandlestickAlarmTest",                                         flags: "js&test|java&test" },
+    { name: "alarming/test/DiskSpaceMonitoringCronTest",                                  flags: "js&test|java&test" },
     { name: "oauth/OAuthProvider",                                                        flags: "js|java" },
     { name: "oauth/OAuthCredential",                                                      flags: "js|java" },
     { name: "oauth/OAuthTokenRefreshCron",                                                flags: "java" },

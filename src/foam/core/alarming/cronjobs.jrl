@@ -127,10 +127,10 @@ p({
   """
     threshold = scriptParameter.parameters.get("THRESHOLD_PERCENT");
     path = scriptParameter.parameters.get("PATH");
-    cron = new foam.core.alarming.DiskSpaceMonitoringCron.Builder(x).build();
-    if ( ! foam.util.SafetyUtil.isEmpty(path) ) cron.setPath(path);
-    if ( threshold != null && threshold > 0 ) cron.setThresholdPercent(threshold);
-    cron.execute(x);
+    agent = new foam.core.alarming.DiskSpaceMonitoringAgent.Builder(x).build();
+    if ( ! foam.util.SafetyUtil.isEmpty(path) ) agent.setPath(path);
+    if ( threshold != null && threshold > 0 ) agent.setThresholdPercent(threshold);
+    agent.execute(x);
     print("Done");
   """
 })

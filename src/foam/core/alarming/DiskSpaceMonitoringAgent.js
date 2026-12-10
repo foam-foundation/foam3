@@ -6,9 +6,9 @@
 
 foam.CLASS({
   package: 'foam.core.alarming',
-  name: 'DiskSpaceMonitoringCron',
+  name: 'DiskSpaceMonitoringAgent',
   documentation: `
-    Cronjob to monitor disk space. Over the threshold it raises an ERROR alarm
+    Monitors disk space. Over the threshold it raises an ERROR alarm
     per volume; under it, an INFO record clears that alarm.
   `,
 

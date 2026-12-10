@@ -7,6 +7,6 @@ p({
   id:"OMAlarmTest"
 })
 p({
-  class:"foam.core.alarming.test.DiskSpaceMonitoringCronTest",
-  id:"DiskSpaceMonitoringCronTest"
+  class:"foam.core.alarming.test.DiskSpaceMonitoringAgentTest",
+  id:"DiskSpaceMonitoringAgentTest"
 })

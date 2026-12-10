@@ -91,6 +91,21 @@ foam.CLASS({
         return;
       }
 
+      if ( cmd.getMaxAgeHours() > 0 || cmd.getMaxBytes() > 0 ) {
+        FileSystemStorage storage = (FileSystemStorage) x.get(FileSystemStorage.class);
+        long size = storage.get(jdao.getFilename()).length();
+        java.util.List<String> gens = new JournalGenerations(x, jdao.getFilename()).replayOrder();
+        long ageMs = gens.isEmpty() ? Long.MAX_VALUE
+          : System.currentTimeMillis() - storage.get(gens.get(gens.size() - 1)).lastModified();
+        boolean bySize = cmd.getMaxBytes() > 0 && size >= cmd.getMaxBytes();
+        // An empty live journal has nothing new to fold in, however old.
+        boolean byAge  = cmd.getMaxAgeHours() > 0 && size > 0 && ageMs >= cmd.getMaxAgeHours() * 3600000L;
+        if ( ! bySize && ! byAge ) {
+          logger.info("under thresholds, skipped", "bytes", size, "ageMs", ageMs);
+          return;
+        }
+      }
+
       // The JDAO that handed us this call owns exactly one journal and one
       // MDAO, so there is no stack to search -- and a partitioned DAO simply
       // calls us once per partition instead of us guessing which one it meant.

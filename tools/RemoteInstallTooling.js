@@ -20,6 +20,7 @@ foam.POM({
     // group: ['G', 'group', 'GROUP', 'Group of User when creating new User', 'foam', arg => GROUP = arg],
     // groupId: ['', 'group-id', 'GROUP_ID', 'Group Id of User when creating new User', '3626', arg => GROUP_ID = arg],
     installOpts: ['', 'install-opts', 'INSTALL_OPTS', 'Options passed to the install script.', '', arg => INSTALL_OPTS = arg],
+    installStep: ['', 'install-step', 'INSTALL_STEP', 'all, stage or switch. stage installs the new version beside the running one; switch stops the service, re-points it and writes the systemd unit.', 'all', arg => INSTALL_STEP = arg],
     remoteHostname: ['', 'remote-hostname', 'REMOTE_HOSTNAME', 'Hostname of remote instance to deploy to.', '', arg => REMOTE_HOSTNAME =arg ],
     remoteInstallScriptLinux: ['', 'remote-install-script-linux', 'REMOTE_INSTALL_SCRIPT_LINUX', 'Path of intall script which is piped to the remote host and then executed to perform the actual remote installation', () => `${FOAM_TOOLS_DIR}/deploy/bin/install.sh`, arg => REMOTE_INSTALL_SCRIPT_LINUX = arg],
     remoteInstallScript: ['', 'remote-install-script', 'REMOTE_INSTALL_SCRIPT', 'Platform specific intall script which is piped to the remote host and then executed to perform the actual remote installation.', function() {
@@ -40,12 +41,15 @@ foam.POM({
   tasks: {
     all: ['all', 'Execute all tasks for a remote deployment.', ['pomEnvs', 'validate', 'upload', 'install'], null],
     buildInstallOpts: ['build-install-opts', 'Build up options passed to the install script', ['pomEnvs'], function() {
-      INSTALL_OPTS += ` -A${APP_HOME} -B${BACKUP} -N${APP_NAME} -Q${MNT_HOSTNAME} -V${VERSION} -U${USER} -Y${USER_ID} -R${SYSTEMD_RESTART}`;
+      INSTALL_OPTS += ` -A${APP_HOME} -B${BACKUP} -N${APP_NAME} -Q${MNT_HOSTNAME} -V${VERSION} -U${USER} -Y${USER_ID} -R${SYSTEMD_RESTART} -S${INSTALL_STEP}`;
       if ( WEB_PORT )
         INSTALL_OPTS += ` -W${WEB_PORT}`;
     }],
     deploy: ['deploy', 'Run all tasks to deploy', ['all'], null],
     upload: ['upload', 'Upload tarball', ['pomEnvs', 'validate'], function() {
+      // switch installs nothing, so it needs no tarball.
+      if ( INSTALL_STEP === 'switch' ) return;
+
       if ( ! this.existsSync(TARBALL_PATH) )
         this.error('tarball not found', TARBALL_PATH);
 
@@ -78,7 +82,7 @@ foam.POM({
           }
           this.log(`[RemoteInstall] installation to ${REMOTE_HOSTNAME} complete.`);
         } catch (e) {
-          this.warning(`[RemoteInstall] installation to ${REMOTE_HOSTNAME} failed.\n`, e);
+          this.error(`[RemoteInstall] installation to ${REMOTE_HOSTNAME} failed.\n`, e);
         }
       } else {
         this.error(`[RemoteInstall] install REMOTE_INSTALL_SCRIPT:${REMOTE_INSTALL_SCRIPT}`);

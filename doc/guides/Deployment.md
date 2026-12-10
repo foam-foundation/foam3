@@ -20,6 +20,13 @@ Once a tar ball is prepared, it can be uploaded and the application installed
 - `--user-id:id` -  User ID to create User with. Defaults to **3626**
 - `--backup:true|false` - Controls backup of previous version during install. Defaults to **true**.
     - For a quick development, deploy cycle, and for non-production instances, set backup to false.
+- `--install-step:all|stage|switch` - Defaults to **all**. Split it to keep the service up while installing:
+    - `stage` installs the new version into `<app-home>-<version>` beside the running one. It does not stop the service or touch `<app-home>`.
+    - `switch` stops the service, re-points `<app-home>` and its `journals`, `logs`, `conf` and `var` links to the new version, and writes the systemd unit. It needs no tarball.
+    - Run `stage`, then whatever else needs installing, then `switch`. Downtime runs from the stop in `switch` to the restart.
+- `--systemd-restart:true|false` - Restart the service at the end of `all` or `switch`. Defaults to **true**.
+
+A failed remote install ends the build with an error.
 
 
 ## SSH Considerations

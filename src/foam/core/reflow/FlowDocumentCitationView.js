@@ -21,9 +21,9 @@ foam.CLASS({
 
   css: `
     << {
-      background: $white;
+      background: $backgroundDefault;
       border-radius: 4px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      box-shadow: $shadow;
       border: 1px solid $borderLight;
       cursor: pointer;
       transition: all 0.2s ease;
@@ -37,7 +37,7 @@ foam.CLASS({
       flex-direction: column;
     }
     <<:hover {
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+      box-shadow: $shadow-md;
       transform: translateY(-2px);
     }
     <<title {
@@ -92,9 +92,9 @@ foam.CLASS({
     <<keyword {
       color: $textTertiary;
       font-size: 12px;
-      background-color: $grey100;
+      background-color: $backgroundTertiary;
       padding: 2px 6px;
-      border: 1px solid $grey100;
+      border: 1px solid $backgroundTertiary;
       border-radius: 10px;
       overflow: hidden;
       white-space: nowrap;
@@ -112,12 +112,10 @@ foam.CLASS({
     <<toggle {
       cursor: pointer;
       font-weight: bold;
-      background-color: $grey200;
-      border-color: $grey200;
+      border-color: $borderLight;
     }
     <<toggle:hover {
-      background-color: $grey300;
-      border-color: $grey300;
+      border-color: $borderDefault;
     }
   `,
 

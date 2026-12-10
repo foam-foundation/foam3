@@ -176,6 +176,7 @@ foam.POM({
     { name: "svg/map2d/GridPlacementPlan",                        flags: "web" },
     { name: "svg/map2d/GridPlacementStrategy",                    flags: "web" },
     { name: "svg/map2d/PredeterminedGridPlacementPlan",           flags: "web" },
+    { name: "svg/map2d/CompoundGridPlacementPlan",                flags: "web" },
     { name: "svg/map2d/IdPropertyPlacementPlanDecorator",         flags: "web" },
     { name: "svg/Position",                                       flags: "web" },
     { name: "svg/RelativePosition",                               flags: "web" },

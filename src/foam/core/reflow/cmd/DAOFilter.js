@@ -15,6 +15,8 @@ foam.CLASS({
 
   properties: [
     [ 'description', 'DAO filter for a service' ],
+    [ 'category', 'dao' ],
+    [ 'color', '$primary400' ],
     [ 'parserClass', 'foam.core.reflow.parser.DAOTargetParser' ]
   ],
 

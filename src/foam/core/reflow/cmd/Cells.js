@@ -25,7 +25,9 @@ foam.CLASS({
   requires: [ 'foam.core.reflow.cmd.CellsValue' ],
 
   properties: [
-    [ 'description', 'Cells spreadsheet grid' ]
+    [ 'description', 'Cells spreadsheet grid' ],
+    [ 'category', 'transform' ],
+    [ 'color', '$purple400' ]
   ],
 
   methods: [

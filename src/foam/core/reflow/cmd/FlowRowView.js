@@ -38,13 +38,13 @@ foam.CLASS({
       gap: 12px;
       width: 100%;
       box-sizing: border-box;
-      background: $white;
+      background: $backgroundDefault;
       padding: 4px 8px;
       cursor: pointer;
       transition: all 0.2s ease;
     }
     <<:hover {
-      background: $grey50;
+      background: $backgroundSecondary;
     }
     <<bullet {
       flex: 0 0 10px;
@@ -100,14 +100,14 @@ foam.CLASS({
     <<keyword {
       color: $textTertiary;
       font-size: 12px;
-      background-color: $grey100;
+      background-color: $backgroundTertiary;
       padding: 2px 6px;
       border-radius: 10px;
       white-space: nowrap;
       line-height: 16px;
     }
     <<keyword-link:hover {
-      background-color: $grey200;
+      color: $textDefault;
     }
   `,
 

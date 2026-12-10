@@ -4,6 +4,26 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// An app adds to a pick with a declared listener in a refinement, replacing no method. Top level, so it loads at
+// boot as an app's refinement does: a class keeps its init agents (on: subscriptions) once it has an instance.
+foam.CLASS({
+  package: 'foam.core.theme.test',
+  name: 'DesignTokensViewPickRefinement',
+  refines: 'foam.core.theme.DesignTokensView',
+
+  properties: [ { class: 'Array', name: 'heardForTest_' } ],
+
+  listeners: [
+    {
+      name: 'onVariantPickedForTest',
+      on: [ 'this.variantPicked' ],
+      code: function(sub, topic, axis, value) {
+        this.heardForTest_ = this.heardForTest_.concat([ [ topic, axis, value, this.theme.activeVariants[axis] ] ]);
+      }
+    }
+  ]
+});
+
 foam.CLASS({
   package: 'foam.core.theme.test',
   name: 'DesignTokensViewJSTest',
@@ -11,7 +31,8 @@ foam.CLASS({
 
   documentation: `
     DesignTokensView: every CSS token of foam.u2.CSSTokens is placed in exactly one group, the first whose
-    predicate is true, so a token an app adds is shown too, under Other when no group fits.
+    predicate is true, so a token an app adds is shown too, under Other when no group fits. A pick publishes
+    variantPicked, which an app hears with a declared listener; Controls draws inputHeight as a control box.
   `,
 
   methods: [
@@ -94,9 +115,15 @@ foam.CLASS({
       x.test(await until(function() { return view.columns !== columnsBefore; }) && radio('Compact') === picked,
         'the pick remakes the columns but not the radios, so keyboard focus stays on the radio');
       x.test(theme.activeVariants.color === 'light', 'choosing compact keeps the color variant');
+      var heard = function(i) { return JSON.stringify(view.heardForTest_[i]); };
+      x.test(view.heardForTest_.length === 1 && heard(0) === JSON.stringify([ 'variantPicked', 'density', 'compact', 'compact' ]),
+        "choosing compact publishes variantPicked('density', 'compact') once, after the theme holds it: " + JSON.stringify(view.heardForTest_));
       radio('Comfortable').click();
       x.test(await until(function() { return ! ( 'density' in theme.activeVariants ); }),
         'choosing the default deletes the density key: ' + JSON.stringify(theme.activeVariants));
+      x.test(await until(function() { return view.heardForTest_.length === 2; }) &&
+        heard(1) === JSON.stringify([ 'variantPicked', 'density', '', null ]),
+        "choosing the default publishes variantPicked('density', ''), the key already gone: " + heard(1));
 
       await tokenDAO.put(foam.core.theme.customisation.CSSTokenOverride.create({
         theme: 'test-theme', source: 'foam.u2.CSSTokens.fc1DensityToken', variants: { roomy: '12px' }
@@ -164,6 +191,21 @@ foam.CLASS({
         painted('[data-token="backgroundBrand"] [data-column="light"]') + ' / ' + painted('[data-token="backgroundBrand"] [data-column="dark"]'));
       var hover = painted('[data-form="$backgroundBrand$hover"]');
       x.test(!! hover && hover !== 'rgba(0, 0, 0, 0)', 'the $backgroundBrand$hover swatch is painted: ' + hover);
+
+      var controlBox = function(name) {
+        return root.querySelector('[data-token="' + name + '"] [data-column="light"] .foam-core-theme-TokenSample-box');
+      };
+      var control = controlBox('inputHeight');
+      var height = expected('inputHeight', 'light');
+      var drawn = control && control.getBoundingClientRect().height;
+      var borders = control && window.getComputedStyle(control).boxSizing === 'content-box' ? 2 : 0;
+      x.test(!! control && control.style.height === height && Math.round(drawn) === parseFloat(height) + borders,
+        'inputHeight draws a control box ' + height + ' high: ' + ( control && control.style.height ) + ', ' + drawn + ' drawn');
+      x.test(!! control && control.innerText.trim() === view.CONTROL, 'the control box says ' + view.CONTROL);
+      x.test(! controlBox('inputHorizontalPadding') && ! controlBox('inputBorderRadius') && ! controlBox('dropdownIcon') &&
+        cell('inputHorizontalPadding', 'light') === expected('inputHorizontalPadding', 'light') &&
+        cell('dropdownIcon', 'light') === expected('dropdownIcon', 'light'),
+        'the other Controls tokens show their values, no box: ' + cell('dropdownIcon', 'light'));
 
       x.test(cell('space-4', 'dark') === view.SAME, "space-4's Dark cell says Same: " + cell('space-4', 'dark'));
       var darkShadow = foam.u2.CSSTokens.getAxiomsByClass(foam.u2.CSSToken).find(function(t) {

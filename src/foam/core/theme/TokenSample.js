@@ -11,7 +11,8 @@ foam.CLASS({
 
   documentation: `
     One token value drawn as a small box with one CSS property set to it: a colour swatch (background), a type
-    sample (font-size, with text), a spacing bar (width), a corner (border-radius) or a shadow (box-shadow).
+    sample (font-size, with text), a spacing bar (width), a corner (border-radius), a shadow (box-shadow) or a
+    control box as high as the value (height, with text).
     With no cssProperty only the value is shown. The box carries the value as its one inline style (cssProperty set
     to value); the rest of each kind of box is a rule in css below. Not a custom property: u2's style() assigns
     element.style[key], which ignores names that start with two dashes.
@@ -36,6 +37,15 @@ foam.CLASS({
     <<width <<box { height: $space-2; border: none; background: $backgroundBrand; }
     <<border-radius <<box { background: $backgroundSecondary; }
     <<box-shadow <<box { border: none; background: $backgroundDefault; }
+    <<height <<box {
+      display: flex;
+      align-items: center;
+      width: auto;
+      padding: 0 $inputHorizontalPadding;
+      border-color: $borderDefault;
+      border-radius: $inputBorderRadius;
+      background: $backgroundDefault;
+    }
     <<value {
       color: $textSecondary;
       overflow-wrap: anywhere;
@@ -55,7 +65,7 @@ foam.CLASS({
     {
       class: 'String',
       name: 'cssProperty',
-      documentation: 'background, font-size, width, border-radius or box-shadow; empty shows the value alone.'
+      documentation: 'background, font-size, width, border-radius, box-shadow or height; empty shows the value alone.'
     },
     {
       class: 'Boolean',

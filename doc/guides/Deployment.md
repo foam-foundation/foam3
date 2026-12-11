@@ -24,6 +24,7 @@ Once a tar ball is prepared, it can be uploaded and the application installed
     - `stage` installs the new version into `<app-home>-<version>` beside the running one. It does not stop the service or touch `<app-home>`.
     - `switch` stops the service, re-points `<app-home>` and its `journals`, `logs`, `conf` and `var` links to the new version, and writes the systemd unit. It needs no tarball.
     - Run `stage`, then whatever else needs installing, then `switch`. Downtime runs from the stop in `switch` to the restart.
+    - The systemd unit (`tools/deploy/etc/system.service`) gives a stop 10 s before it kills the JVM (`TimeoutStopSec=10`), so a hung JVM costs seconds, not systemd's 90 s default.
 - `--systemd-restart:true|false` - Restart the service at the end of `all` or `switch`. Defaults to **true**.
 
 A failed remote install ends the build with an error.

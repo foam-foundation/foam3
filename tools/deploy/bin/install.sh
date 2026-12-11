@@ -16,6 +16,7 @@ BACKUP=true
 CLUSTER=false
 UNIQUE=true
 RESTART=true
+STEP=all
 
 MACOS='darwin*'
 LINUXOS='linux-gnu'
@@ -54,6 +55,7 @@ function usage {
     info "  -N <app-name>     : Application name, also prefix of jar file"
     info "  -Q <true | false | path> : Persistent mnt path. true uses /mnt/name/HOSTNAME, false uses /mnt/name, path uses exact value. Defaults to true"
     info "  -R <true | false> : Issue systemd restart on succesful deployment, defaults to true"
+    info "  -S <all | stage | switch> : stage installs the new version beside the running one; switch stops, re-points and writes the unit; all does both. Defaults to all"
     info "  -U user name      : Configure to run application under this user (and group)"
     info "  -Y user id        : Confiugre to run application under this user id (and group id)"
     info "  -V version        : Application version"
@@ -61,7 +63,7 @@ function usage {
     info ""
 }
 
-while getopts "A:B:C:E:N:Q:R:T:U:V:W:Y:" opt ; do
+while getopts "A:B:C:E:N:Q:R:S:T:U:V:W:Y:" opt ; do
     case $opt in
         A) APP_HOME=${OPTARG};;
         B) BACKUP=${OPTARG};;
@@ -70,6 +72,7 @@ while getopts "A:B:C:E:N:Q:R:T:U:V:W:Y:" opt ; do
         N) APP_NAME=${OPTARG};;
         Q) UNIQUE=${OPTARG};;
         R) RESTART=${OPTARG};;
+        S) STEP=${OPTARG};;
         T) FOAM_TARBALL=${OPTARG};;
         U) USER=${OPTARG};;
         V) VERSION=${OPTARG};;
@@ -175,7 +178,7 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/lib
     chmod 750 ${FOAM_HOME}/lib
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib
+    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib || quit
 
     if [ ! -d ${FOAM_HOME}/bin ]; then
         mkdir -p ${FOAM_HOME}/bin
@@ -183,12 +186,12 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/bin
     chmod 750 ${FOAM_HOME}/bin
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin
+    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin || quit
 
     if [ ! -d ${FOAM_HOME}/etc ]; then
         mkdir -p ${FOAM_HOME}/etc
     fi
-    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc
+    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc || quit
     chown $USER:$GROUP ${FOAM_HOME}/etc
     chmod -R 750 ${FOAM_HOME}/etc
 
@@ -249,6 +252,17 @@ function installFiles {
     fi
     chown -R $USER:$GROUP ${SAF_HOME}
     chmod 750 ${SAF_HOME}
+}
+
+function checkJava {
+    # Load the main class without running it, so a build for a newer Java fails here and not after the stop.
+    BIN_JAR=${FOAM_REMOTE_OUTPUT}/lib/${APP_NAME}-${VERSION}.jar
+    MAIN_CLASS=$(unzip -p "${BIN_JAR}" META-INF/MANIFEST.MF | grep "Main-Class:" | awk '{print $2}' | tr -d '\r')
+    JAVA_CHECK=$(/usr/bin/java --dry-run -cp "${FOAM_REMOTE_OUTPUT}/lib/*" ${MAIN_CLASS} 2>&1)
+    if [ ! $? -eq 0 ]; then
+        error "[$HOSTNAME] ${BIN_JAR} does not load on /usr/bin/java: ${JAVA_CHECK}"
+        quit
+    fi
 }
 
 function setupUser {
@@ -344,8 +358,8 @@ function setupSymLink {
     fi
 }
 
-function setupSystemd {
-    info "[$HOSTNAME] Running Systemd setup"
+function stopService {
+    info "[$HOSTNAME] Stopping ${APP_NAME}"
     if [[ ${CLUSTER} = "true" ]]; then
         # Allow mediator to offline gracefully 
         touch /tmp/OFFLINE;
@@ -358,7 +372,10 @@ function setupSystemd {
         sudo systemctl stop $APP_NAME
         sudo systemctl disable $APP_NAME
     fi
+}
 
+function setupSystemd {
+    info "[$HOSTNAME] Running Systemd setup"
     if [ -h ${SYSTEM_SERVICE_FILE} ]; then
         sudo rm "${SYSTEM_SERVICE_FILE}"
     fi
@@ -383,44 +400,58 @@ function restart {
     sudo systemctl restart ${APP_NAME}
 }
 
-info "[$HOSTNAME] Installing ${APP_NAME} on remote server"
+case "${STEP}" in
+    all|stage|switch) ;;
+    *) error "[$HOSTNAME] Unknown step ${STEP}, expected all, stage or switch"; quit;;
+esac
 
-if [ ! -f ${FOAM_TARBALL} ]; then
-    error "[$HOSTNAME] Tarball ${FOAM_TARBALL} doesn't exist on remote server"
-    quit
+info "[$HOSTNAME] Installing ${APP_NAME} on remote server, step ${STEP}"
+
+if [ "${STEP}" != "switch" ]; then
+    if [ ! -f ${FOAM_TARBALL} ]; then
+        error "[$HOSTNAME] Tarball ${FOAM_TARBALL} doesn't exist on remote server"
+        quit
+    fi
+
+    if [ -d ${FOAM_REMOTE_OUTPUT} ]; then
+        rm -rf ${FOAM_REMOTE_OUTPUT}
+    fi
+
+    mkdir -p ${FOAM_REMOTE_OUTPUT}
+
+    info "[$HOSTNAME] Extracting tarball ${FOAM_TARBALL}"
+
+    tar -xzf ${FOAM_TARBALL} -C ${FOAM_REMOTE_OUTPUT}
+
+    if [ ! $? -eq 0 ]; then
+        error "[$HOSTNAME] Extracting tarball failed"
+        quit
+    fi
+
+    checkJava
+
+    setupUser
+
+    if [ "${BACKUP}" == "true" ]; then
+        backupFiles
+    fi
+
+    cleanupFiles
+
+    installFiles
 fi
 
-if [ -d ${FOAM_REMOTE_OUTPUT} ]; then
-    rm -rf ${FOAM_REMOTE_OUTPUT}
-fi
+if [ "${STEP}" != "stage" ]; then
+    # Stop before re-pointing ${FOAM_ROOT}, so the old JVM never loads the new release's files.
+    stopService
 
-mkdir -p ${FOAM_REMOTE_OUTPUT}
+    setupSymLink
 
-info "[$HOSTNAME] Extracting tarball ${FOAM_TARBALL}"
+    setupSystemd
 
-tar -xzf ${FOAM_TARBALL} -C ${FOAM_REMOTE_OUTPUT}
-
-if [ ! $? -eq 0 ]; then
-    error "[$HOSTNAME] Extracting tarball failed"
-    quit
-fi
-
-setupUser
-
-if [ "${BACKUP}" == "true" ]; then
-    backupFiles
-fi
-
-cleanupFiles
-
-installFiles
-
-setupSymLink
-
-setupSystemd
-
-if [ "${RESTART}" == "true" ]; then
-    restart
+    if [ "${RESTART}" == "true" ]; then
+        restart
+    fi
 fi
 
 exit 0

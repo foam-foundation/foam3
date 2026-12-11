@@ -118,6 +118,6 @@ echo ${JAVA_OPTS} > ${APP_HOME}/logs/opts.txt
 MAIN_CLASS=$(unzip -p "${BIN_JAR}" META-INF/MANIFEST.MF | grep "Main-Class:" | awk '{print $2}' | tr -d '\r')
 
 # Launch using classpath with both JARs and library dependencies
-java -server -cp "${BIN_JAR}:${RES_JAR}:${APP_HOME}/lib/*" ${MAIN_CLASS}
+/usr/bin/java -server -cp "${BIN_JAR}:${RES_JAR}:${APP_HOME}/lib/*" ${MAIN_CLASS}
 
 exit 0

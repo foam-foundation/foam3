@@ -254,6 +254,17 @@ function installFiles {
     chmod 750 ${SAF_HOME}
 }
 
+function checkJava {
+    # Load the main class without running it, so a build for a newer Java fails here and not after the stop.
+    BIN_JAR=${FOAM_REMOTE_OUTPUT}/lib/${APP_NAME}-${VERSION}.jar
+    MAIN_CLASS=$(unzip -p "${BIN_JAR}" META-INF/MANIFEST.MF | grep "Main-Class:" | awk '{print $2}' | tr -d '\r')
+    JAVA_CHECK=$(/usr/bin/java --dry-run -cp "${FOAM_REMOTE_OUTPUT}/lib/*" ${MAIN_CLASS} 2>&1)
+    if [ ! $? -eq 0 ]; then
+        error "[$HOSTNAME] ${BIN_JAR} does not load on /usr/bin/java: ${JAVA_CHECK}"
+        quit
+    fi
+}
+
 function setupUser {
     info "[$HOSTNAME] Verify user and group"
     if [[ $IS_LINUX -eq 1 ]]; then
@@ -416,6 +427,8 @@ if [ "${STEP}" != "switch" ]; then
         error "[$HOSTNAME] Extracting tarball failed"
         quit
     fi
+
+    checkJava
 
     setupUser
 

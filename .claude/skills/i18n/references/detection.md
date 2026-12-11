@@ -114,6 +114,7 @@ what a consumer builds. Two consumer mechanisms:
 | `<menuId>.browseTitle` / `.createTitle` | comics/v2/DAOBrowseControllerView.js:136,285,294 | `fraudReports.browseTitle` |
 | `<fqn>.MESSAGE_NAME` (not a `template: true` message: its template is compiled before the row is installed, `src/foam/i18n/Messages.js:140-154`) | installLanguage | `com.x.MyView.TITLE` |
 | `<fqn>.<PROP_CONSTANT>.label` (also `.documentation`, `.placeholder`) | installLanguage | `com.x.FraudCase.CASE_NUMBER.label` |
+| `<fqn>.model_.label` / `<fqn>.model_.plural` | installLanguage | `foam.core.auth.User.model_.plural` |
 | `foam.time.TimeUnit.<VALUE>.label/.plural/.shorthand`, `<currencyId>.name` | `src/foam/lang/Duration.js:35-37`, `src/foam/lang/Currency.js:142` | `CAD.name` |
 
 **Checks per entry:**
@@ -121,6 +122,16 @@ what a consumer builds. Two consumer mechanisms:
   reads (`.label`, `.browseTitle`, `.createTitle`, `.handler.createControllerView.view.title`).
 - Class-shaped key → class FQN must exist and member must be the **constantized** name:
   `CASE_NUMBER.label`, never `caseNumber.label`. camelCase property in a key = dead entry.
+- `<fqn>.model_.label` row → the same locale always needs a `<fqn>.model_.plural` row, even
+  when the English plural equals the label. Without one, `installLanguage` uses the translated
+  label as the plural for a non-English locale (`src/foam/core/controller/ApplicationController.js:596-605`),
+  so French shows the singular "Annulé" where "Annulés" is right. That fallback exists because
+  the plural would otherwise be wrong either way: rebuilt from the translated label by English
+  rules (`foam.String.pluralize`, `src/foam/lang/stdlib.js:580-586`, giving "Région Xs"), or
+  left English when the model sets `plural:` ("Cancelled").
+
+  Report it as `file:line | <fqn>.model_.label | no model_.plural row for this locale`. When
+  adding a `model_.label` row, add its `model_.plural` row in the same change.
 - `<menuId>.handler.config.browseTitle` is a stale extraction-script shape
   (`src/foam/i18n/scripts.jrl:260-267`) — runtime reads `<menuId>.browseTitle`. Flag it.
 - Country-scoped keys (`<countryLower>.<fqn>.<PROP>.error`, literal `*.` fallback) are a

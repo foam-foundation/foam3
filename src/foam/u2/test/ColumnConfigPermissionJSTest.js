@@ -42,26 +42,36 @@ foam.CLASS({
           ]
         });
 
-        // Fake the DAOControllerConfig surface ColumnConfigPropView reads: of,
-        // columns (what the DAO exposes), allColumns (the permission-filtered
-        // list the grid uses) and selectedColumnNames (what Reset Columns and a
-        // saved layout both feed in).
-        function makeData(selected) {
-          return foam.lang.FObject.create({}, x).copyFrom({
+        // getColumns() reads data.of, data.columns, data.allColumns and
+        // data.selectedColumnNames as plain fields and never touches a slot.
+        // render() is the only place that subscribes to data.selectedColumnNames$
+        // and the test never attaches the view to the DOM, so a plain JS object
+        // is enough and a bare foam.lang.FObject would be wrong: copyFrom only
+        // assigns declared properties, and FObject declares none of these.
+        function makeData(allowed) {
+          var defaultColumns = [ 'name', 'email', 'lifecycleState' ];
+          return {
             of: Model,
-            columns: [ 'name', 'email', 'lifecycleState' ],
-            allColumns: [ 'name', 'email' ],
-            selectedColumnNames: selected,
-            updateColumns: function() {},
+            columns: defaultColumns.slice(),
+            allColumns: allowed.slice(),
+            selectedColumnNames: defaultColumns.slice(),
+            // Mirror DAOControllerConfig.updateColumns: when the Reset action
+            // clears selectedColumnNames, repopulate from the DAO's default
+            // column list so getColumns re-reads the full list.
+            updateColumns: function() {
+              if ( ! this.selectedColumnNames )
+                this.selectedColumnNames = defaultColumns.slice();
+            },
             resetColWidths: function() {}
-          });
+          };
         }
 
+        // Fresh load: lifecycleState is a default column but the permission
+        // allowlist does not include it, so the picker must drop it.
         var picker = this.ColumnConfigPropView.create({
-          data: makeData([ 'name', 'email', 'lifecycleState' ])
+          data: makeData([ 'name', 'email' ])
         }, x);
-        var cols = picker.getColumns();
-        var names = cols.map(c => c.rootProperty[0]);
+        var names = picker.getColumns().map(c => c.rootProperty[0]);
         this.assert(
           ! names.includes('lifecycleState'),
           'Default selected columns: lifecycleState must not appear in the picker'
@@ -71,30 +81,22 @@ foam.CLASS({
           'Default selected columns: name and email must still appear'
         );
 
-        // Reset Columns clears selectedColumnNames and the picker then reads
-        // the DAO's default columns, which still include lifecycleState for
-        // models that list it. The same getColumns call must still drop it.
-        var resetPicker = this.ColumnConfigPropView.create({
-          data: makeData([ 'name', 'email', 'lifecycleState' ])
-        }, x);
-        var resetCols = resetPicker.getColumns();
-        var resetNames = resetCols.map(c => c.rootProperty[0]);
+        // Reset Columns: call the real action. It sets selectedColumnNames to
+        // undefined, calls updateColumns (which repopulates from defaults and
+        // so puts lifecycleState back in), then recomputes columns. The fix
+        // must still drop lifecycleState on this second pass.
+        picker.resetColumns();
+        var resetNames = picker.columns.map(c => c.rootProperty[0]);
         this.assert(
           ! resetNames.includes('lifecycleState'),
           'After Reset Columns: lifecycleState must not resurface'
         );
 
-        // Control case: grant the permission by putting lifecycleState in
-        // allColumns. The picker must now show it.
-        var allowed = foam.lang.FObject.create({}, x).copyFrom({
-          of: Model,
-          columns: [ 'name', 'email', 'lifecycleState' ],
-          allColumns: [ 'name', 'email', 'lifecycleState' ],
-          selectedColumnNames: [ 'name', 'email', 'lifecycleState' ],
-          updateColumns: function() {},
-          resetColWidths: function() {}
-        });
-        var allowedPicker = this.ColumnConfigPropView.create({ data: allowed }, x);
+        // Control case: put lifecycleState in allColumns (permission granted).
+        // The picker must now show it.
+        var allowedPicker = this.ColumnConfigPropView.create({
+          data: makeData([ 'name', 'email', 'lifecycleState' ])
+        }, x);
         var allowedNames = allowedPicker.getColumns().map(c => c.rootProperty[0]);
         this.assert(
           allowedNames.includes('lifecycleState'),

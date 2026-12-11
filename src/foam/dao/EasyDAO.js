@@ -846,6 +846,12 @@ dao loading, which improves overall startup time.`,
       value: false
     },
     {
+      class: 'String',
+      name: 'safBroadcastPredicate',
+      // used in https://github.com/kgrgreer/foam-saf
+      documentation: 'FScript predicate; an object is store-and-forwarded only when it matches. Empty = forward all.'
+    },
+    {
       documentation: 'Simpler alternative than providing serverBox.',
       name: 'serviceName',
       class: 'String',

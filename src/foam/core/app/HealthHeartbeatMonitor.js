@@ -20,9 +20,11 @@ foam.CLASS({
     'foam.core.alarming.Alarm',
     'foam.core.alarming.AlarmReason',
     'foam.core.logger.Logger',
+    'foam.core.logger.LogMessageDAO',
     'foam.core.logger.Loggers',
     'foam.core.pm.PM',
     'foam.dao.DAO',
+    'foam.dao.ProxyDAO',
     'foam.dao.Sink',
     'foam.lang.Agency',
     'foam.lang.ContextAgentTimerTask',
@@ -89,6 +91,18 @@ foam.CLASS({
         Loggers.logger(getX(), this).info("start, disabled on localhost");
         return;
       }
+
+      // Stamp log messages with the health id, so logs from several instances stay apart on a monitor.
+      String healthId = ((Health) getX().get("Health")).getId().toSummary();
+      DAO dao = (DAO) getX().get("localLogMessageDAO");
+      while ( dao instanceof ProxyDAO ) {
+        if ( dao instanceof LogMessageDAO ) {
+          ((LogMessageDAO) dao).setHostname(healthId);
+          break;
+        }
+        dao = ((ProxyDAO) dao).getDelegate();
+      }
+
       Loggers.logger(getX(), this).info("start");
       Timer timer = new Timer(this.getClass().getSimpleName(), true);
       timer.scheduleAtFixedRate(

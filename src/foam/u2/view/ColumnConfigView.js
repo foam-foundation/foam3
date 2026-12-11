@@ -301,12 +301,26 @@ foam.CLASS({
         var rootProperty;
         if ( foam.String.isInstance(data.selectedColumnNames[i]) ) {
           var axiom;
-          if ( data.selectedColumnNames[i].includes('.') )
-            axiom = data.of.getAxiomByName(data.selectedColumnNames[i].split('.')[0]);
+          if ( data.selectedColumnNames[i].includes('.') ) {
+            // Nested path like address.city: honour the permission filter on the
+            // root axiom. Without this the picker would surface a property the
+            // grid's filterUnpermitted already drops.
+            var rootName = data.selectedColumnNames[i].split('.')[0];
+            axiom = data.of.getAxiomByName(rootName);
+            if ( axiom && ! data.allColumns.includes(rootName) )
+              axiom = null;
+          }
           else {
             axiom = tableColumns.find(c => c.name === data.selectedColumnNames[i]);
-            if ( ! axiom )
-              axiom = data.of.getAxiomByName(data.selectedColumnNames[i]);
+            if ( ! axiom ) {
+              // The name isn't in tableColumns because the permission filter
+              // dropped it (lines above) or the DAO never exposed it. Only
+              // resurrect it from the model when data.allColumns, which is the
+              // permission-filtered allowlist shared with the grid, agrees.
+              var fallback = data.of.getAxiomByName(data.selectedColumnNames[i]);
+              if ( fallback && data.allColumns.includes(fallback.name) )
+                axiom = fallback;
+            }
           }
           if ( ! axiom  || foam.dao.DAOProperty.isInstance(axiom) || axiom.hidden ) {
             continue;

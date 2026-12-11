@@ -50,6 +50,14 @@ foam.CLASS({
       x.test(this.isValid('firstName NOT IN (SomeName,AnotherName)', 'NOT(IN(foam.core.auth.User.firstName, ["SomeName", "AnotherName"]))'), 'String Test13: The name does not exactly match any of the listed values');
       x.test(this.isValid('firstName IS EMPTY', 'NOT(HAS(foam.core.auth.User.firstName))'), 'String Test14: The name is empty');
       x.test(this.isValid('firstName IS NOT EMPTY', 'HAS(foam.core.auth.User.firstName)'), 'String Test15: The name is not empty');
+      x.test(this.isValid('firstName STARTS WITH 20', 'STARTS_WITH_IC(foam.core.auth.User.firstName, "20")'), 'String Test16: The name starts with the value');
+      x.test(this.isValid('firstName starts with Some', 'STARTS_WITH_IC(foam.core.auth.User.firstName, "Some")'), 'String Test17: STARTS WITH ignores the case of the operator');
+      x.test(this.isValid('firstName = STARTSWITH', 'EQ(foam.core.auth.User.firstName, "STARTSWITH")'), 'String Test18: A value that begins with STARTS is still a value');
+      x.test(   this.evaluate('firstName STARTS WITH 20', foam.core.auth.User.create({ firstName: '200000' }, x)), 'String Test19: STARTS WITH matches a value that begins with it');
+      x.test(   this.evaluate('firstName STARTS WITH some', foam.core.auth.User.create({ firstName: 'SomeName' }, x)), 'String Test20: STARTS WITH ignores the case of the value');
+      x.test( ! this.evaluate('firstName STARTS WITH 20', foam.core.auth.User.create({ firstName: '002000' }, x)), 'String Test21: STARTS WITH does not match the value in the middle');
+      x.test( ! this.evaluate('firstName STARTS WITH 20', foam.core.auth.User.create({ firstName: '210000' }, x)), 'String Test22: STARTS WITH does not match a different prefix');
+      x.test( ! this.evaluate('firstName STARTS WITH 20', foam.core.auth.User.create({}, x)), 'String Test23: STARTS WITH does not match an empty value');
 
        // StringArray property tests
       x.test(this.isValid("disabledTopics IN (tag1,tag2,tag3)", 'IN(foam.core.auth.User.disabledTopics, ["tag1", "tag2", "tag3"])'), "StringArray Test1: The disabledTopics exactly matches any of the listed values");

@@ -214,6 +214,36 @@ foam.CLASS({
             "String Test15: The name is not empty is not negated — got: " + isNotEmpty
           );
         }
+        // JS Test16-Test23: STARTS WITH
+        assertQuery(
+          "firstName STARTS WITH 20",
+          "StartsWithIC(foam.core.auth.User.firstName, 20)",
+          "String Test16: The name starts with the value"
+        );
+        assertQuery(
+          "firstName starts with Some",
+          "StartsWithIC(foam.core.auth.User.firstName, Some)",
+          "String Test17: STARTS WITH ignores the case of the operator"
+        );
+        assertQuery(
+          "firstName = STARTSWITH",
+          "Eq(foam.core.auth.User.firstName, STARTSWITH)",
+          "String Test18: A value that begins with STARTS is still a value"
+        );
+        {
+          Predicate startsWith = new SimpleQueryParser(User.getOwnClassInfo()).parseString("firstName STARTS WITH 20");
+          Predicate startsWithLower = new SimpleQueryParser(User.getOwnClassInfo()).parseString("firstName STARTS WITH some");
+          User user = new User();
+          user.setFirstName("200000");
+          test(startsWith != null && startsWith.f(user), "String Test19: STARTS WITH matches a value that begins with it");
+          user.setFirstName("SomeName");
+          test(startsWithLower != null && startsWithLower.f(user), "String Test20: STARTS WITH ignores the case of the value");
+          user.setFirstName("002000");
+          test(startsWith != null && ! startsWith.f(user), "String Test21: STARTS WITH does not match the value in the middle");
+          user.setFirstName("210000");
+          test(startsWith != null && ! startsWith.f(user), "String Test22: STARTS WITH does not match a different prefix");
+          test(startsWith != null && ! startsWith.f(new User()), "String Test23: STARTS WITH does not match an empty value");
+        }
       `
     },
 

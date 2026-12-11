@@ -34,6 +34,7 @@ foam.CLASS({
     'foam.mlang.predicate.Lte',
     'foam.mlang.predicate.Not',
     'foam.mlang.predicate.Or',
+    'foam.mlang.predicate.StartsWithIC',
     'foam.mlang.predicate.True',
     'foam.parse.Alternate',
     'foam.parse.Grammar',
@@ -174,6 +175,7 @@ foam.CLASS({
             seq(operator(':'), sym('string')),
             seq(operator('~'), sym('string')),
             seq(operator('CONTAINS'), sym('string')),
+            seq(operator('STARTS WITH'), sym('string')),
             seq(operatorIn('IN'), sym('stringArray')),
             seq(operatorIn('NOT IN'), sym('stringArray')),
             seq(operator('IS EMPTY')),
@@ -627,6 +629,8 @@ foam.CLASS({
               case ':':
               case '~':
                 return self.ContainsIC.create({ arg1: prop, arg2: value });
+              case 'STARTS WITH':
+                return self.StartsWithIC.create({ arg1: prop, arg2: value });
               case 'IS EMPTY':
                 return self.Not.create({arg1: self.Has.create({ arg1: prop })});
               case 'IS NOT EMPTY':

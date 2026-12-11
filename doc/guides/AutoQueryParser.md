@@ -105,6 +105,7 @@ The expressions that are supported for strings are:
 | _property_ CONTAINS _value_ | _property_ contains _value_ |
 | _property_ : _value_ | _property_ contains _value_ |
 | _property_ ~ _value_ | _property_ contains _value_ |
+| _property_ STARTS WITH _value_ | _property_ starts with _value_, ignoring case |
 | _property_ = _value_ | _property_ exactly matches "_value_" |
 | _property_ IN (_value1_,_value2_,...) | _property_ exactly matches any of the listed values |
 | _property_ NOT IN (_value1_,_value2_,...) | _property_ does not exactly match any of the listed values |
@@ -129,6 +130,7 @@ stringField = SomeName
 stringField != SomeName
 stringField CONTAINS SomeName
 stringField ~ SomeName
+stringField STARTS WITH Some
 stringField IN (SomeName,AnotherName)
 stringField IS EMPTY
 ```

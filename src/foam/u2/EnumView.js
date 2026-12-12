@@ -13,6 +13,15 @@ foam.CLASS({
     'auth?'
   ],
 
+  static: [
+    async function getPermittedValues(auth, of) {
+      // Values of 'of' the user holds <enum>.read.<label> for.
+      var prefix  = of.name.toLowerCase() + '.read.';
+      var granted = await Promise.all(of.VALUES.map(v => auth.check(null, prefix + v.label.toLowerCase())));
+      return of.VALUES.filter((v, i) => granted[i]);
+    }
+  ],
+
   properties: [
     {
       class: 'Class',
@@ -23,23 +32,6 @@ foam.CLASS({
        class: 'Boolean',
        name: 'permissioned',
        documentation: 'If enum has permissioned values'
-    },
-    {
-      name: 'permissionResults',
-      documentation: 'Returns permissioned enum values',
-      expression: async function(of, permissioned) {
-        var results = [];
-        // auth is gone once a replaced view resumes after render's await.
-        if ( of && permissioned && this.auth ) {
-          var model = of.name.toLowerCase();
-          for ( var i = 0 ; i < of.VALUES.length ; i++ ) {
-            var readPermission = model + '.read.' + of.VALUES[i].label.toLowerCase();
-            var permResult = await this.auth.check(null, readPermission);
-            results.push([of.VALUES[i].label, permResult]);
-          }
-        }
-        return results;
-      }
     },
     {
       name: 'choices',
@@ -55,10 +47,7 @@ foam.CLASS({
     async function render() {
       // SUPER is only bound until the first await.
       var SUPER = this.SUPER;
-      if ( this.permissioned && this.auth ) {
-        await this.permissionResults;
-        this.permissionedChoices();
-      }
+      if ( this.permissioned && this.of && this.auth ) await this.loadPermittedChoices();
       SUPER.call(this);
     },
 
@@ -67,26 +56,14 @@ foam.CLASS({
       if ( ! this.of ) this.of = p.of;
     },
 
-    function permissionedChoices() {
-      // Checks the permissionedResults and sets choices to the permissioned enum values
-      this.permissionResults.then(array => {
-        var values = [];
-        if ( this.of ) {
-            var hash = {};
-            for ( var i = 0 ; i < array.length ; i+=1 ) {
-              hash[array[i]] = i;
-            }
-            this.of.VALUES.map(v => {
-              var value = [v.label, true];
-              if ( hash.hasOwnProperty(value) ) {
-                values.push([v, v.label]);
-              }
-            });
-        }
-        return values;
-      }).then(array => {
-        this.choices = array;
-      });
+    async function loadPermittedChoices() {
+      var of        = this.of;
+      var permitted = await this.cls_.getPermittedValues(this.auth, of);
+      // Keep the record's current value, so an unpermitted value is shown as it is rather than replaced by the first choice.
+      var current = this.data;
+      this.choices = of.VALUES
+        .filter(v => permitted.includes(v) || v === current)
+        .map(v => [v, v.label]);
     }
   ]
 });

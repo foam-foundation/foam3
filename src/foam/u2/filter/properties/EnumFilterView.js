@@ -19,6 +19,10 @@ foam.CLASS({
     'foam.mlang.Expressions'
   ],
 
+  requires: [
+    'foam.u2.EnumView'
+  ],
+
   imports: [
     'auth?'
   ],
@@ -182,14 +186,8 @@ foam.CLASS({
     },
 
     async function loadPermittedOptions() {
-      var values = this.property.of.VALUES;
-      if ( ! this.auth ) {
-        this.permittedOptions = values;
-        return;
-      }
-      var prefix = this.property.of.name.toLowerCase() + '.read.';
-      var granted = await Promise.all(values.map(v => this.auth.check(null, prefix + v.label.toLowerCase())));
-      this.permittedOptions = values.filter((v, i) => granted[i]);
+      var of = this.property.of;
+      this.permittedOptions = this.auth ? await this.EnumView.getPermittedValues(this.auth, of) : of.VALUES;
     },
 
     function render() {

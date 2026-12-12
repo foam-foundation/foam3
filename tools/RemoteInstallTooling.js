@@ -41,7 +41,10 @@ foam.POM({
   tasks: {
     all: ['all', 'Execute all tasks for a remote deployment.', ['pomEnvs', 'validate', 'upload', 'install'], null],
     buildInstallOpts: ['build-install-opts', 'Build up options passed to the install script', ['pomEnvs'], function() {
-      INSTALL_OPTS += ` -A${APP_HOME} -B${BACKUP} -N${APP_NAME} -Q${MNT_HOSTNAME} -V${VERSION} -U${USER} -Y${USER_ID} -R${SYSTEMD_RESTART} -S${INSTALL_STEP}`;
+      INSTALL_OPTS += ` -A${APP_HOME} -B${BACKUP} -N${APP_NAME} -Q${MNT_HOSTNAME} -V${VERSION} -U${USER} -Y${USER_ID} -R${SYSTEMD_RESTART}`;
+      // A custom installer written before -S existed prints its usage and exits 0 on it, so send -S only when asked.
+      if ( INSTALL_STEP !== 'all' )
+        INSTALL_OPTS += ` -S${INSTALL_STEP}`;
       if ( WEB_PORT )
         INSTALL_OPTS += ` -W${WEB_PORT}`;
     }],

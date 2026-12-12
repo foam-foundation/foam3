@@ -21,8 +21,8 @@ Once a tar ball is prepared, it can be uploaded and the application installed
 - `--backup:true|false` - Controls backup of previous version during install. Defaults to **true**.
     - For a quick development, deploy cycle, and for non-production instances, set backup to false.
 - `--install-step:all|stage|switch` - Defaults to **all**. Split it to keep the service up while installing:
-    - `stage` installs the new version into `<app-home>-<version>` beside the running one. It does not stop the service or touch `<app-home>`. It first loads the application's main class with `/usr/bin/java --dry-run` and stops if that fails, so a build for a newer Java than the host has never reaches `switch`.
-    - `switch` stops the service, re-points `<app-home>` and its `journals`, `logs`, `conf` and `var` links to the new version, and writes the systemd unit. It needs no tarball.
+    - `stage` installs the new version into `<app-home>-<version>` beside the running one. It does not stop the service or touch `<app-home>`. It first loads the application's main class with `/usr/bin/java --dry-run` and stops if that fails, so a build for a newer Java than the host has never reaches `switch`. It refuses the version that is running; redeploy that one with `all`, which stops the service before replacing its files.
+    - `switch` stops the service, re-points `<app-home>` and its `journals`, `logs`, `conf` and `var` links to the new version, and writes the systemd unit. It needs no tarball. It checks the version's jar, `bin/run.sh` and `etc/system.service` are staged before stopping anything, and if the stop, re-point, unit or restart fails it restores the previous release's link and unit, restarts it, and fails the install.
     - Run `stage`, then whatever else needs installing, then `switch`. Downtime runs from the stop in `switch` to the restart.
     - The systemd unit (`tools/deploy/etc/system.service`) gives a stop 10 s before it kills the JVM (`TimeoutStopSec=10`), so a hung JVM costs seconds, not systemd's 90 s default.
 - `--systemd-restart:true|false` - Restart the service at the end of `all` or `switch`. Defaults to **true**.

@@ -88,6 +88,7 @@ if [ -n "${APP_HOME}" ]; then
 fi
 info "FOAM_ROOT [$FOAM_ROOT]"
 FOAM_HOME=${FOAM_ROOT}-${VERSION}
+LIVE_HOME=$(readlink ${FOAM_ROOT})
 MNT_HOME=/mnt/${APP_NAME}
 if [[ -z "${UNIQUE}" || ${UNIQUE} = "false" ]]; then
     UNIQUE_HOME=${MNT_HOME}
@@ -311,7 +312,7 @@ function setupSymLink {
         mv ${FOAM_ROOT} ${BACKUP_DIR}
     fi
 
-    ln -s ${FOAM_HOME} ${FOAM_ROOT}
+    ln -s ${FOAM_HOME} ${FOAM_ROOT} || return 1
 
     if [ -h ${FOAM_HOME}/journals ]; then
         unlink ${FOAM_HOME}/journals
@@ -358,10 +359,23 @@ function setupSymLink {
     fi
 }
 
+function checkStaged {
+    for f in lib/${APP_NAME}-${VERSION}.jar bin/run.sh etc/system.service; do
+        if [ ! -f ${FOAM_HOME}/${f} ]; then
+            error "[$HOSTNAME] ${FOAM_HOME}/${f} is missing, run the stage step first"
+            quit
+        fi
+    done
+}
+
 function stopService {
+    # all stops early when it redeploys the live version; the switch must not stop twice.
+    if [ "${STOPPED}" == "true" ]; then
+        return 0
+    fi
     info "[$HOSTNAME] Stopping ${APP_NAME}"
     if [[ ${CLUSTER} = "true" ]]; then
-        # Allow mediator to offline gracefully 
+        # Allow mediator to offline gracefully
         touch /tmp/OFFLINE;
         sleep 5;
         rm /tmp/OFFLINE;
@@ -369,9 +383,10 @@ function stopService {
 
     systemctl list-units | grep ${APP_NAME}.service &> /dev/null
     if [ $? -eq 0 ]; then
-        sudo systemctl stop $APP_NAME
-        sudo systemctl disable $APP_NAME
+        sudo systemctl stop $APP_NAME || return 1
+        sudo systemctl disable $APP_NAME || return 1
     fi
+    STOPPED=true
 }
 
 function setupSystemd {
@@ -381,7 +396,7 @@ function setupSystemd {
     fi
 
     SERVICE_FILE="${FOAM_HOME}/etc/${APP_NAME}.service"
-    sudo -- sh -c "cd ${FOAM_HOME}/etc; cp system.service ${APP_NAME}.service; chown ${USER}:${GROUP} ${APP_NAME}.service"
+    sudo -- sh -c "cd ${FOAM_HOME}/etc && cp system.service ${APP_NAME}.service && chown ${USER}:${GROUP} ${APP_NAME}.service" || return 1
     sed -i -e "s/FOAM_ROOT/${FOAM_ROOT//\//\\\/}/g" ${SERVICE_FILE}
     sed -i -e "s/APP_NAME/${APP_NAME}/g" ${SERVICE_FILE}
     sed -i -e "s/VERSION/${VERSION}/g" ${SERVICE_FILE}
@@ -390,14 +405,33 @@ function setupSystemd {
     sed -i -e "s/WEB_PORT/${WEB_PORT}/g" ${SERVICE_FILE}
     sed -i -e "s/CLUSTER/${CLUSTER}/g" ${SERVICE_FILE}
 
-    sudo ln -s ${SERVICE_FILE} ${SYSTEM_SERVICE_FILE}
+    sudo ln -s ${SERVICE_FILE} ${SYSTEM_SERVICE_FILE} || return 1
 
-    sudo systemctl daemon-reload
-    sudo systemctl enable ${APP_NAME}
+    sudo systemctl daemon-reload || return 1
+    sudo systemctl enable ${APP_NAME} || return 1
 }
 
 function restart {
     sudo systemctl restart ${APP_NAME}
+}
+
+function rollbackSwitch {
+    error "[$HOSTNAME] Switch to ${FOAM_HOME} failed"
+    if [ -n "${LIVE_HOME}" ]; then
+        info "[$HOSTNAME] Restoring ${FOAM_ROOT} -> ${LIVE_HOME}"
+        ln -sfn ${LIVE_HOME} ${FOAM_ROOT}
+        if [ -f ${LIVE_HOME}/etc/${APP_NAME}.service ]; then
+            sudo ln -sfn ${LIVE_HOME}/etc/${APP_NAME}.service ${SYSTEM_SERVICE_FILE}
+        fi
+        sudo systemctl daemon-reload
+        sudo systemctl enable ${APP_NAME}
+        restart
+    elif [ -n "${BACKUP_DIR}" ]; then
+        info "[$HOSTNAME] Restoring ${FOAM_ROOT} from ${BACKUP_DIR}"
+        rm -f ${FOAM_ROOT}
+        mv ${BACKUP_DIR} ${FOAM_ROOT}
+    fi
+    quit
 }
 
 case "${STEP}" in
@@ -436,21 +470,32 @@ if [ "${STEP}" != "switch" ]; then
         backupFiles
     fi
 
+    if [ "${LIVE_HOME}" == "${FOAM_HOME}" ]; then
+        if [ "${STEP}" == "stage" ]; then
+            error "[$HOSTNAME] ${FOAM_HOME} is the running release; stage another version, or redeploy it with step all"
+            quit
+        fi
+        # Redeploying the running version replaces the libraries it has loaded, so stop it first.
+        stopService || rollbackSwitch
+    fi
+
     cleanupFiles
 
     installFiles
 fi
 
 if [ "${STEP}" != "stage" ]; then
+    checkStaged
+
     # Stop before re-pointing ${FOAM_ROOT}, so the old JVM never loads the new release's files.
-    stopService
+    stopService || rollbackSwitch
 
-    setupSymLink
+    setupSymLink || rollbackSwitch
 
-    setupSystemd
+    setupSystemd || rollbackSwitch
 
     if [ "${RESTART}" == "true" ]; then
-        restart
+        restart || rollbackSwitch
     fi
 fi
 

@@ -499,7 +499,7 @@ OPTIONS = addOptions({
     HELP = true;
     TOPIC_HELP = arg;
   }],
-  hostname: ['', 'hostname', 'HOST_NAME', 'Hostname to set in JVM', () => hostname(), arg => HOST_NAME = org ],
+  hostname: ['', 'hostname', 'HOST_NAME', 'Hostname to set in JVM', () => hostname(), arg => HOST_NAME = arg ],
   nop: ['', 'nop', 'NOP', 'List of task NOT to run. ex: --nop:genJS,genJava', '', arg => NOP = comma(NOP, arg) ],
   poms: [ 'P', 'poms', 'POMS', "comma seperated list of pom files. Defaults to 'pom' at the root of the project.", '', arg => POMS = arg ],
   projectHome: ['', 'project-home', 'PROJECT_HOME', 'Project directory', process.cwd(), arg => PROJECT_HOME = arg ],

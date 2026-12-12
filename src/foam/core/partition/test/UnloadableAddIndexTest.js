@@ -21,10 +21,12 @@ foam.CLASS({
     'foam.core.fs.FileSystemStorage',
     'foam.core.fs.Storage',
     'foam.core.partition.AbstractPartitionedDAO',
+    'foam.core.partition.NotPartitionedDAO',
     'foam.dao.DAO',
     'foam.dao.EasyDAO',
     'foam.dao.JournalType',
     'foam.dao.MDAO',
+    'foam.dao.ProxyDAO',
     'foam.dao.index.AddIndexCommand',
     'foam.dao.index.AddIndexService',
     'foam.lang.FObject',
@@ -62,7 +64,7 @@ foam.CLASS({
         easy.put(r2);
         easy.put(r3);
 
-        MDAO mdao = (MDAO) easy.getMdao();
+        MDAO mdao = mdaoOf(easy);
         test( mdao.getIndexCount() == 1,
           "delegate is loaded and holds only the primary index, count=" + mdao.getIndexCount() );
 
@@ -83,9 +85,9 @@ foam.CLASS({
 
         easy.find(MLang.EQ(UnloadableDecoratedRecord.DATA, "r2"));
 
-        MDAO reloaded = (MDAO) easy.getMdao();
+        MDAO reloaded = mdaoOf(easy);
         test( reloaded != mdao,
-          "unload rebuilt the inner chain, so getMdao() tracks a new store" );
+          "unload rebuilt the inner chain around a new store" );
         test( reloaded.getIndexCount() == 3,
           "both recorded indexes are replayed onto the rebuilt MDAO, count=" + reloaded.getIndexCount() );
 
@@ -98,6 +100,20 @@ foam.CLASS({
           .start();
         test( refusing.attempts == 2,
           "an index a DAO refuses does not stop the ones listed after it, attempts=" + refusing.attempts );
+      `
+    },
+    {
+      name: 'mdaoOf',
+      args: 'DAO dao',
+      type: 'MDAO',
+      documentation: 'The live MDAO under an unloadable chain.',
+      javaCode: `
+        while ( ! ( dao instanceof MDAO ) ) {
+          dao = dao instanceof NotPartitionedDAO ?
+            ((NotPartitionedDAO) dao).getDelegate() :
+            ((ProxyDAO) dao).getDelegate();
+        }
+        return (MDAO) dao;
       `
     },
     {

@@ -1050,13 +1050,8 @@ dao loading, which improves overall startup time.`,
             pdao.setServiceName(getCSpec() != null && ! foam.util.SafetyUtil.isEmpty(getCSpec().getName()) ? getCSpec().getName() : getName());
             pdao.setEasyDAO(this);
             delegate = pdao;
-          } else if ( getFixedSize() != null ) {
-            // FixedSizeDAO already wraps the mdao/dedup chain above (see the
-            // 'delegate' property factory); wrap that existing chain in the
-            // journal rather than rebuilding it, or the size cap would be lost.
-            delegate = wrapInJDAO(x, delegate);
           } else {
-            delegate = createJournalledDelegate(x, java.util.Collections.EMPTY_LIST);
+            delegate = wrapInJDAO(x, delegate);
           }
         }
         return delegate;
@@ -1064,11 +1059,11 @@ dao loading, which improves overall startup time.`,
     },
     {
       name: 'createJournalledDelegate',
-      documentation: `Builds a fresh SINGLE_JOURNAL inner chain: a new MDAO
-        (aliased via setMdao so getMdao() tracks the live store) wrapped in a
-        JDAO over getJournalName(). Used for the initial non-unloadable,
-        non-fixedSize construction, and by NotPartitionedDAO#createDAO() to
-        rebuild the chain on every unload/reload.
+      documentation: `Builds a fresh SINGLE_JOURNAL inner chain, a new MDAO
+        wrapped in a JDAO over getJournalName(), for NotPartitionedDAO#createDAO()
+        on every load. The MDAO is not kept on this EasyDAO: the
+        NotPartitionedDAO holds the chain through a SoftReference, and a strong
+        reference here would keep the rows in memory after an unload.
 
         indexes are the AddIndexCommands the new store must hold, on top of
         propertyIndexes. The journal replays into the MDAO as one bulk load,
@@ -1077,10 +1072,10 @@ dao loading, which improves overall startup time.`,
       args: 'X x, java.util.List indexes',
       type: 'foam.dao.DAO',
       javaCode: `
-        setMdao(new foam.dao.MDAO(getOf()));
-        addPropertyIndexes(getMdao());
-        for ( Object index : indexes ) getMdao().cmd(index);
-        return wrapInJDAO(x, getMdao());
+        foam.dao.MDAO mdao = new foam.dao.MDAO(getOf());
+        addPropertyIndexes(mdao);
+        for ( Object index : indexes ) mdao.cmd(index);
+        return wrapInJDAO(x, mdao);
       `
     },
     {

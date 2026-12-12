@@ -19,9 +19,12 @@ foam.CLASS({
     'foam.core.fs.FileSystemStorage',
     'foam.core.fs.Storage',
     'foam.core.partition.AbstractPartitionedDAO',
+    'foam.core.partition.NotPartitionedDAO',
+    'foam.dao.DAO',
     'foam.dao.EasyDAO',
     'foam.dao.JournalType',
     'foam.dao.MDAO',
+    'foam.dao.ProxyDAO',
     'foam.dao.index.test.IndexKeyRecord',
     'foam.lang.Indexer',
     'foam.lang.PropertyInfo',
@@ -59,7 +62,7 @@ foam.CLASS({
         probe.built = false;
         test( count(dao) == 2 && probe.built && ! probe.afterReplay,
           "its reload builds the index in the replay's bulk load again" );
-        test( ((MDAO) dao.getMdao()).getIndexCount() == 3, "the reloaded MDAO holds both indexes, count=" + ((MDAO) dao.getMdao()).getIndexCount() );
+        test( mdaoOf(dao).getIndexCount() == 3, "the reloaded MDAO holds both indexes, count=" + mdaoOf(dao).getIndexCount() );
 
         // DeDupDAO sits outside the journal, so a dedup DAO replays the same way.
         seed(dir, "dedup");
@@ -105,6 +108,20 @@ foam.CLASS({
           .build()
           .addPropertyIndex(new Indexer[] { probe })
           .addPropertyIndex(new Indexer[] { IndexKeyRecord.GROUP_ID });
+      `
+    },
+    {
+      name: 'mdaoOf',
+      args: 'DAO dao',
+      type: 'MDAO',
+      documentation: 'The live MDAO under an unloadable chain.',
+      javaCode: `
+        while ( ! ( dao instanceof MDAO ) ) {
+          dao = dao instanceof NotPartitionedDAO ?
+            ((NotPartitionedDAO) dao).getDelegate() :
+            ((ProxyDAO) dao).getDelegate();
+        }
+        return (MDAO) dao;
       `
     },
     {

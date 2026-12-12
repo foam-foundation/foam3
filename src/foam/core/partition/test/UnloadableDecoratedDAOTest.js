@@ -9,20 +9,23 @@ foam.CLASS({
   name: 'UnloadableDecoratedDAOTest',
   extends: 'foam.core.test.Test',
 
-  documentation: 'A SINGLE_JOURNAL EasyDAO with both setUnloadable(true) and a decorator set must still get the NotPartitionedDAO wrapper (regression for the getDecorator() == null exclusion), and the decorator plus seqNo stamping must survive an unload/reload cycle. Also covers a dedup EasyDAO: it must now get the wrapper too, and its DeDupDAO must still be live in the rebuilt chain after reload, with getMdao() tracking the reloaded store.',
+  documentation: 'A SINGLE_JOURNAL EasyDAO with both setUnloadable(true) and a decorator set must still get the NotPartitionedDAO wrapper (regression for the getDecorator() == null exclusion), and the decorator plus seqNo stamping must survive an unload/reload cycle. Also covers a dedup EasyDAO: it must now get the wrapper too, and its DeDupDAO must still be live in the rebuilt chain after reload. An unload must free the loaded store: nothing outside the NotPartitionedDAO may keep its rows.',
 
   javaImports: [
     'foam.core.fs.FileSystemStorage',
     'foam.core.fs.Storage',
     'foam.core.partition.AbstractPartitionedDAO',
+    'foam.core.partition.NotPartitionedDAO',
     'foam.core.partition.test.UnloadableDecoratedRecord',
     'foam.dao.DAO',
     'foam.dao.EasyDAO',
     'foam.dao.JournalType',
+    'foam.dao.MDAO',
     'foam.dao.ProxyDAO',
     'foam.lang.FObject',
     'foam.lang.X',
-    'java.io.File'
+    'java.io.File',
+    'java.lang.ref.WeakReference'
   ],
 
   methods: [
@@ -92,7 +95,6 @@ foam.CLASS({
           .setUnloadable(true)
           .setDedup(true)
           .build();
-        EasyDAO dedupEasyDao = (EasyDAO) dedupDao;
 
         UnloadableDecoratedRecord dr = new UnloadableDecoratedRecord();
         dr.setId(1);
@@ -115,8 +117,28 @@ foam.CLASS({
               UnloadableDecoratedRecord.DATA.get(reloadedDr2) == "dedup-data".intern(),
           "rebuilt chain still dedups after reload: the replay's second sight of the value is canonical" );
 
-        test( dedupEasyDao.getMdao() != null && dedupEasyDao.getMdao().find_(tx, 1L) != null,
-          "easy.getMdao() alias tracks the live (reloaded) store after unload/reload" );
+        WeakReference<MDAO> loaded = weakStoreOf(dedupDao);
+        dedupDao.cmd(AbstractPartitionedDAO.UNLOAD_CMD);
+        for ( int i = 0 ; i < 20 && loaded.get() != null ; i++ ) {
+          System.gc();
+          try { Thread.sleep(50); } catch ( InterruptedException e ) { Thread.currentThread().interrupt(); }
+        }
+        test( loaded.get() == null, "unload frees the loaded store: nothing else holds its rows" );
+        test( dedupDao.find_(tx, 1L) != null, "the next read loads the rows again" );
+      `
+    },
+    {
+      name: 'weakStoreOf',
+      args: 'DAO dao',
+      javaType: 'WeakReference<MDAO>',
+      documentation: 'The live MDAO under an unloadable chain, held weakly. A separate method, so no local in runTest keeps it alive.',
+      javaCode: `
+        while ( ! ( dao instanceof MDAO ) ) {
+          dao = dao instanceof NotPartitionedDAO ?
+            ((NotPartitionedDAO) dao).getDelegate() :
+            ((ProxyDAO) dao).getDelegate();
+        }
+        return new WeakReference<>((MDAO) dao);
       `
     },
     {

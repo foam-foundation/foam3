@@ -30,6 +30,9 @@ foam.CLASS({
   ],
 
   javaCode: `
+    // EmptyX: AUIDGenerator logs its machine id, and through the app logger that would build a LogMessage.
+    protected static final foam.util.AUIDGenerator ID_GENERATOR = new foam.util.AUIDGenerator(foam.lang.EmptyX.instance(), "logMessage");
+
     protected static ThreadLocal<foam.util.FastTimestamper> timestamper_ = new ThreadLocal<foam.util.FastTimestamper>() {
       @Override
       protected foam.util.FastTimestamper initialValue() {
@@ -42,11 +45,13 @@ foam.CLASS({
   properties: [
     {
       name: 'hostname',
+      shortName: 'h',
       class: 'String',
       visibility: 'RO',
     },
     {
       name: 'created',
+      shortName: 'c',
       class: 'Long',
       visibility: 'RO',
       javaFactory: 'return System.currentTimeMillis();',
@@ -60,6 +65,7 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.auth.User',
       name: 'createdBy',
+      shortName: 'cb',
       documentation: `The unique identifier of the user.`,
       visibility: 'RO',
       tableCellFormatter: function(value, obj, axiom) {
@@ -79,6 +85,7 @@ foam.CLASS({
       class: 'Reference',
       of: 'foam.core.auth.User',
       name: 'createdByAgent',
+      shortName: 'ca',
       documentation: `The unique identifier of the agent`,
       visibility: 'RO',
       tableCellFormatter: function(value, obj, axiom) {
@@ -96,12 +103,14 @@ foam.CLASS({
     },
     {
       name: 'thread',
+      shortName: 't',
       class: 'String',
       visibility: 'RO',
       javaFactory: `return Thread.currentThread().getName();`,
     },
     {
       name: 'severity',
+      shortName: 's',
       class: 'Enum',
       of: 'foam.log.LogLevel',
       javaFormatJSON: 'formatter.output(get_(obj).getName());',
@@ -118,12 +127,15 @@ foam.CLASS({
     },
     {
       name: 'id',
-      class: 'Long',
-      storageTransient: 'true',
-      visibility: 'HIDDEN'
+      class: 'String',
+      documentation: 'AUID, so messages store-and-forwarded from several instances never share an id.',
+      visibility: 'HIDDEN',
+      factory: function() { return foam.uuid.randomGUID(); },
+      javaFactory: 'return ID_GENERATOR.getNextString();'
     },
     {
       name: 'message',
+      shortName: 'm',
       class: 'String',
       label: 'Log Message',
       view: { class: 'foam.u2.tag.TextArea', rows: 10, cols: 100 },

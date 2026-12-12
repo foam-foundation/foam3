@@ -15,7 +15,7 @@ foam.CLASS({
 
   javaImports: [
     'foam.core.app.AppConfig',
-    'foam.core.logger.Loggers',
+    'foam.core.logger.StdoutLogger',
     'foam.dao.DAO',
     'foam.lang.X'
   ],
@@ -30,14 +30,11 @@ foam.CLASS({
       if ( "localhost".equals(hostname) ) {
         hostname = System.getProperty("user.name");
       }
-      AppConfig appConfig = (AppConfig) x.get("appConfig");
-      HealthId id = new HealthId(hostname, appConfig.getName());
-      Health health = (Health) ((DAO) x.get("healthDAO")).find(id);
+      Health health = getHealth(x, hostname);
       if ( health == null ) {
-        Loggers.logger(x, this).warning("Health not found, creating default", id);
+        AppConfig appConfig = (AppConfig) x.get("appConfig");
         health = (Health) x.get("Health");
-        if ( ! health.getId().equals(id) ) {
-          Loggers.logger(x, this).warning("Health not found", id);
+        if ( ! health.getId().equals(new HealthId(hostname, appConfig.getName())) ) {
           health = null;
         }
       }
@@ -53,7 +50,8 @@ foam.CLASS({
       HealthId id = new HealthId(hostname, appConfig.getName());
       Health health = (Health) ((DAO) x.get("healthDAO")).find(id);
       if ( health == null ) {
-        Loggers.logger(x, this).warning("Health not found", id);
+        // Not Loggers.logger: SAF calls this for each put, so a log DAO with SAF on would log forever.
+        StdoutLogger.instance().debug("HealthSupport", "Health not found", id);
       }
       return health;
       `

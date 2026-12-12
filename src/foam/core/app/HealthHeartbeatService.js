@@ -303,7 +303,7 @@ foam.CLASS({
       `
     },
     {
-      documentation: `DIRECT-mode peers, one InetSocketAddress (host:heartbeatPort)
+      documentation: `DIRECT-mode peers, one InetSocketAddress (host:webPort)
         each; HealthHeartbeatMonitor polls their /service/health over HTTPS.
         Empty in foam3 core so DIRECT has no peers on its own; a deployment that
         uses DIRECT refines this (foam-saf does, from its enabled SAFConfigs) to

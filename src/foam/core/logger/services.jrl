@@ -12,8 +12,9 @@ p({
       .setEnableInterfaceDecorators(false)
       .setMdao(mdao)
       .setRuler(false)
-      .setSeqNo(true)
       .setCluster(false)
+      // No SAF while LoggerJDAO writes ../logs/logs: SAF runs under the journal lock, and a
+      // log written while it builds a service re-enters that lock and hangs boot. See foam-saf README.
       .setSaf(false)
       .setDecorator(new foam.core.logger.RepeatLogMessageDAO.Builder(x)
         .setDelegate(new foam.core.logger.LogMessageDAO.Builder(x)

@@ -22,10 +22,11 @@ foam.CLASS({
     'foam.core.session.Session',
     'foam.mlang.predicate.Predicate',
     'foam.util.SafetyUtil',
+    'foam.util.SecurityUtil',
+    'java.security.SecureRandom',
     'java.util.Calendar',
     'java.util.HashMap',
     'java.util.List',
-    'java.util.Random',
     'static foam.mlang.MLang.*'
   ],
 
@@ -162,9 +163,10 @@ foam.CLASS({
       name: 'generateCode',
       type: 'String',
       javaCode: `
+        SecureRandom random = SecurityUtil.GetSecureRandom();
         StringBuilder code = new StringBuilder();
-        for (int i = 0; i < 6; i++) {
-          code.append(Integer.toString(new Random().nextInt(9)));
+        for ( int i = 0 ; i < 6 ; i++ ) {
+          code.append(random.nextInt(10));
         }
         return code.toString();
       `

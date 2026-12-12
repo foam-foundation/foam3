@@ -743,7 +743,11 @@ dao loading, which improves overall startup time.`,
     },
     {
       class: 'foam.dao.DAOProperty',
-      name: 'mdao'
+      name: 'mdao',
+      documentation: `The in-memory store. On an unloadable DAO it is an empty
+        placeholder that never holds rows: NotPartitionedDAO builds the live MDAO
+        on each load. It stays set because the builder's getMdao() != null checks
+        (the spid index, PipelinePMDAO) still apply.`
     },
     {
       documentation: 'Automatically generate indexes as necessary, if using an MDAO or cache',
@@ -1042,9 +1046,9 @@ dao loading, which improves overall startup time.`,
             // getJournalDelegate() only replaces the journal delegate; the decorator,
             // ServiceProviderAwareDAO, and SequenceNumberDAO wrappers are all applied
             // outside it (see the 'delegate' property factory above) and survive
-            // unload/reload untouched. The inner chain (mdao, optionally dedup, JDAO)
-            // is rebuilt from scratch via createJournalledDelegate() on every reload
-            // (see NotPartitionedDAO.createDAO()), so dedup is included this time.
+            // unload/reload untouched. The inner chain (MDAO, then JDAO) is rebuilt
+            // from scratch via createJournalledDelegate() on every reload (see
+            // NotPartitionedDAO.createDAO()); DeDupDAO wraps outside the journal.
             // FixedSizeDAO already self-excludes via setUnloadable(false) above.
             foam.core.partition.NotPartitionedDAO pdao = new foam.core.partition.NotPartitionedDAO(x, getOf(), getJournalName());
             pdao.setServiceName(getCSpec() != null && ! foam.util.SafetyUtil.isEmpty(getCSpec().getName()) ? getCSpec().getName() : getName());

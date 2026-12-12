@@ -225,7 +225,8 @@ all of them instead of 500 similar ones has several effects:
 - **Applications get smaller**, which matters most for clients that have to be downloaded.
 - **LLMs** need a handful of generic tools instead of one tool per service. Describing more than
   500 service-specific tools in tokens would make an MCP server too expensive for applications
-  of this size. FOAM's MCP agent offers generic DAO tools instead (`src/foam/core/ai/mcp/MCPWebAgent.java:87-135`).
+  of this size. FOAM's MCP agent offers generic DAO tools instead, and two more that call any
+  other served service through its interface (`src/foam/core/ai/mcp/MCPWebAgent.java:92-159`).
 
 > The DAO isn't the perfect interface for anything, but it is the perfect interface for
 > everything.

@@ -19,6 +19,15 @@ import foam.core.logger.Logger;
 import foam.mlang.predicate.Predicate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.*;
+import foam.box.Envelope;
+import foam.box.RPCErrorMessage;
+import foam.box.RPCMessage;
+import foam.box.RPCReturnMessage;
+import foam.box.RemoteException;
+import foam.box.Skeleton;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Parameter;
 import java.util.*;
 import jakarta.servlet.http.*;
 import static foam.mlang.MLang.*;
@@ -28,6 +37,8 @@ import static foam.mlang.MLang.*;
  *
  * Exposes the entire FOAM CORE through 5 tools that mirror the DAO interface:
  *   dao_select, dao_find, dao_put, dao_remove, dao_getOf
+ * and 2 that call any other served service through its interface:
+ *   service_call, service_getOf
  *
  * The MCP client bootstraps by selecting from "cSpecDAO" — the same DAO
  * interface as everything else — to discover all available DAOs. It calls
@@ -67,7 +78,9 @@ public class MCPWebAgent
     "dao_find",   "MCP:dao_find",
     "dao_put",    "MCP:dao_put",
     "dao_remove", "MCP:dao_remove",
-    "dao_getOf",  "MCP:dao_getOf"
+    "dao_getOf",  "MCP:dao_getOf",
+    "service_call",  "MCP:service_call",
+    "service_getOf", "MCP:service_getOf"
   );
 
   // Shared reference markdown (flow) appended to every tool description at tools/list,
@@ -76,7 +89,7 @@ public class MCPWebAgent
 
   // ─── Tool Definitions ─────────────────────────────────────────────────────────
   //
-  // 5 tools. That's it. The DAO interface + getOf().
+  // The DAO interface + getOf(), and the same pair for any other served service.
   // The client starts with "cSpecDAO" and discovers everything else.
 
   protected static final List<Map<String,Object>> TOOLS = List.of(
@@ -133,7 +146,22 @@ public class MCPWebAgent
       Map.of("type", "object",
         "properties", Map.of(
           "dao", Map.of("type", "string", "description", "DAO name")),
-        "required", List.of("dao")))
+        "required", List.of("dao"))),
+
+    tool("service_call", "",
+      Map.of("type", "object",
+        "properties", Map.of(
+          "service", Map.of("type", "string", "description", "Service name (e.g. 'nextDateService')"),
+          "method",  Map.of("type", "string", "description", "Method name, as service_getOf lists it"),
+          "args",    Map.of("type", "object", "description",
+            "Arguments by name, as service_getOf lists them. An object argument is JSON with an optional 'class'.")),
+        "required", List.of("service", "method"))),
+
+    tool("service_getOf", "",
+      Map.of("type", "object",
+        "properties", Map.of(
+          "service", Map.of("type", "string", "description", "Service name")),
+        "required", List.of("service")))
   );
 
 
@@ -289,6 +317,8 @@ public class MCPWebAgent
       case "dao_put"    -> daoPut(x, requireString(args, "dao"), asMap(args.get("object")));
       case "dao_remove" -> daoRemove(x, requireString(args, "dao"), args.get("id"));
       case "dao_getOf"  -> daoGetOf(x, requireString(args, "dao"));
+      case "service_call"  -> serviceCall(x, requireString(args, "service"), requireString(args, "method"), asMap(args.get("args")));
+      case "service_getOf" -> serviceGetOf(x, requireString(args, "service"));
       default -> throw new MCPError(-32602, "Unknown tool: " + name);
     };
 
@@ -407,6 +437,157 @@ public class MCPWebAgent
     return schema;
   }
 
+  /**
+   * Call a method of a served service through the CSpec's own skeleton, as its box does, in the
+   * caller's context. The result goes through the same filtered formatter as dao_find.
+   */
+  protected Object serviceCall(X x, String serviceName, String methodName, Map<String,Object> args) {
+    CSpec  cspec  = requireServiceSpec(x, serviceName);
+    Method method = null;
+    for ( Method m : getServedMethods(cspec) ) if ( m.getName().equals(methodName) ) method = m;
+    if ( method == null ) throw new MCPError(-32602, "Method not found: " + methodName + " on " + serviceName);
+
+    // The skeleton reads each argument at its position and supplies the context itself.
+    Parameter[] params = method.getParameters();
+    Object[]    values = new Object[params.length];
+    for ( int i = 0 ; i < params.length ; i++ ) {
+      if ( ! X.class.isAssignableFrom(params[i].getType()) ) values[i] = toArgument(x, params[i], args.get(params[i].getName()));
+    }
+
+    Skeleton skeleton;
+    try {
+      skeleton = (Skeleton) Class.forName(cspec.getBoxClass()).getDeclaredConstructor().newInstance();
+    } catch ( ReflectiveOperationException e ) {
+      throw new RuntimeException(e);
+    }
+    if ( skeleton instanceof ContextAware ) ((ContextAware) skeleton).setX(x);
+    skeleton.setServiceName(serviceName);
+    Object service = x.get(serviceName);
+    skeleton.setDelegateFactory(fx -> service);
+
+    RPCMessage rpc = new RPCMessage();
+    rpc.setName(methodName);
+    rpc.setArgs(values);
+    Object[] reply = new Object[1];
+    skeleton.send(new Envelope(x, rpc, envelope -> reply[0] = envelope.getMessage()));
+
+    if ( reply[0] instanceof RPCErrorMessage ) {
+      Object error = ((RPCErrorMessage) reply[0]).getData();
+      if ( error instanceof RemoteException ) {
+        RemoteException remote = (RemoteException) error;
+        throw remote.getException() instanceof RuntimeException ? (RuntimeException) remote.getException() : remote;
+      }
+      throw new RuntimeException(String.valueOf(error));
+    }
+    Object result = reply[0] instanceof RPCReturnMessage ? ((RPCReturnMessage) reply[0]).getData() : null;
+    return new RawJson(valueToJSON(x, result));
+  }
+
+  /** The methods of a served service, with their argument names and types. */
+  protected Map<String,Object> serviceGetOf(X x, String serviceName) {
+    CSpec cspec = requireServiceSpec(x, serviceName);
+
+    List<Map<String,Object>> methods = new ArrayList<>();
+    for ( Method m : getServedMethods(cspec) ) {
+      List<Map<String,Object>> margs = new ArrayList<>();
+      for ( Parameter p : m.getParameters() ) {
+        if ( X.class.isAssignableFrom(p.getType()) ) continue;
+        margs.add(Map.of("name", p.getName(), "type", typeName(p.getType())));
+      }
+      Map<String,Object> md = new LinkedHashMap<>();
+      md.put("name",    m.getName());
+      md.put("args",    margs);
+      md.put("returns", typeName(m.getReturnType()));
+      methods.add(md);
+    }
+    methods.sort(Comparator.comparing(m -> (String) m.get("name")));
+
+    Map<String,Object> schema = new LinkedHashMap<>();
+    schema.put("service",   serviceName);
+    schema.put("interface", getServiceInterface(cspec).getName());
+    schema.put("methods",   methods);
+    return schema;
+  }
+
+  /**
+   * A served service with a skeleton, after the same service.<name> check SessionServerBox makes
+   * before the skeleton runs.
+   */
+  protected CSpec requireServiceSpec(X x, String name) {
+    CSpec cspec = (CSpec) ((DAO) x.get("AuthenticatedCSpecDAO")).inX(x)
+      .where(EQ(foam.core.boot.CSpec.SERVE, true))
+      .find(name);
+    if ( cspec == null ) throw new MCPError(-32602, "Service specification not found: " + name);
+    cspec.checkAuthorization(x);
+    getServiceInterface(cspec);
+    return cspec;
+  }
+
+  /** The interface a skeleton serves: FooSkeleton serves Foo (foam/java/Skeleton.js). */
+  protected Class getServiceInterface(CSpec cspec) {
+    String box = cspec.getBoxClass();
+    if ( box != null && box.endsWith("Skeleton") ) {
+      try {
+        Class of = Class.forName(box.substring(0, box.length() - "Skeleton".length()));
+        // A DAO goes through the dao_* tools, which apply its own authorization.
+        if ( of.isInterface() && ! DAO.class.isAssignableFrom(of) ) return of;
+      } catch ( ClassNotFoundException e ) {
+        // Flow through to MCPError below.
+      }
+    }
+    throw new MCPError(-32602, "Not a service with an interface: " + cspec.getName() + "; use the dao_* tools for a DAO");
+  }
+
+  /** The skeleton serves only its interface's own methods, not inherited ones. */
+  protected List<Method> getServedMethods(CSpec cspec) {
+    List<Method> methods = new ArrayList<>();
+    for ( Method m : getServiceInterface(cspec).getDeclaredMethods() ) {
+      if ( ! Modifier.isStatic(m.getModifiers()) ) methods.add(m);
+    }
+    return methods;
+  }
+
+  /** Converts an argument from its JSON value to the parameter's type. */
+  protected Object toArgument(X x, Parameter param, Object value) {
+    Class  type = param.getType();
+    String name = param.getName();
+    if ( value == null ) {
+      if ( type.isPrimitive() ) throw new MCPError(-32602, "Missing required argument: " + name);
+      return null;
+    }
+    if ( FObject.class.isAssignableFrom(type) ) {
+      // FOAM's JSON parser reads the class only as the first key.
+      Map<String,Object> data = new LinkedHashMap<>();
+      data.put("class", type.getName());
+      data.putAll(asMap(value));
+      FObject obj = jsonToFObject(x, data);
+      if ( ! type.isInstance(obj) ) throw new MCPError(-32602, "Argument " + name + " must be a " + type.getName());
+      return obj;
+    }
+    if ( type.isEnum() ) {
+      String s = String.valueOf(value);
+      for ( Object c : type.getEnumConstants() ) {
+        if ( ((Enum) c).name().equals(s) ) return c;
+        if ( c instanceof FEnum && String.valueOf(((FEnum) c).getOrdinal()).equals(s) ) return c;
+      }
+      throw new MCPError(-32602, "Argument " + name + ": no " + type.getSimpleName() + " named " + s);
+    }
+    if ( type == String.class ) return String.valueOf(value);
+    if ( type == boolean.class || type == Boolean.class ) return Boolean.valueOf(String.valueOf(value));
+    if ( value instanceof Number n ) {
+      if ( type == long.class   || type == Long.class    ) return n.longValue();
+      if ( type == int.class    || type == Integer.class ) return n.intValue();
+      if ( type == double.class || type == Double.class  ) return n.doubleValue();
+      if ( type == float.class  || type == Float.class   ) return n.floatValue();
+      if ( type == Date.class ) return new Date(n.longValue());
+    }
+    throw new MCPError(-32602, "Argument " + name + ": cannot pass " + value + " as " + type.getSimpleName());
+  }
+
+  protected String typeName(Class type) {
+    return FObject.class.isAssignableFrom(type) || type.isEnum() || type.isArray() ? type.getName() : type.getSimpleName();
+  }
+
 
   // ─── Sink Building ────────────────────────────────────────────────────────────
 
@@ -496,6 +677,19 @@ public class MCPWebAgent
 
   /** Serialize an FObject to its JSON representation, including default values. */
   protected String fObjectToJSON(X x, FObject obj) {
+    JSONFObjectFormatter fmt = newJSONFormatter(x);
+    fmt.output(obj, null);
+    return fmt.builder().toString();
+  }
+
+  /** Any value as JSON (an object, list, map, array, enum, date or plain value), filtered as fObjectToJSON. */
+  protected String valueToJSON(X x, Object value) {
+    JSONFObjectFormatter fmt = newJSONFormatter(x);
+    fmt.output(value);
+    return fmt.builder().toString();
+  }
+
+  protected JSONFObjectFormatter newJSONFormatter(X x) {
     JSONFObjectFormatter fmt = new JSONFObjectFormatter();
     fmt.setX(x);
     fmt.setOutputDefaultValues(true);
@@ -506,8 +700,7 @@ public class MCPWebAgent
           new NetworkPropertyPredicate(),
           new PermissionedPropertyPredicate()
         }));
-    fmt.output(obj, null);
-    return fmt.builder().toString();
+    return fmt;
   }
 
   /** Parse JSON into an FObject via FOAM's JSONParser. */

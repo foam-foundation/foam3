@@ -35,7 +35,6 @@ foam.CLASS({
     'static foam.mlang.MLang.NEQ',
     'foam.box.socket.SslContextFactory',
     'foam.lib.json.JSONParser',
-    'foam.net.Port',
     'java.io.BufferedReader',
     'java.io.InputStream',
     'java.io.InputStreamReader',
@@ -209,7 +208,7 @@ foam.CLASS({
     },
     {
       documentation: `DIRECT-mode health gathering. foam-saf getPeers() supplies
-        the enabled SAF peers as host:heartbeatPort; poll each peer's HTTPS
+        the enabled SAF peers as host:webPort; poll each peer's HTTPS
         /service/health instead of waiting for a UDP heartbeat (which DIRECT
         cannot deliver in a many-to-one topology: the monitor has no peers to
         unicast to, and a sender never hears itself). The peer's own Health comes
@@ -235,12 +234,11 @@ foam.CLASS({
       healthDAO.put_(x, self);
 
       SslContextFactory sslFactory = (SslContextFactory) x.get("sslContextFactory");
-      int webPort = Port.get(x, "http");
-
       List peers = service.getPeers(x);
       for ( int i = 0 ; i < peers.size() ; i++ ) {
-        String host = ((InetSocketAddress) peers.get(i)).getHostString();
-        String spec = "https://" + host + ":" + webPort + "/service/health?format=json";
+        InetSocketAddress peer = (InetSocketAddress) peers.get(i);
+        String host = peer.getHostString();
+        String spec = "https://" + host + ":" + peer.getPort() + "/service/health?format=json";
         long sendTime = System.currentTimeMillis();
         try {
           URL url = new URL(spec);

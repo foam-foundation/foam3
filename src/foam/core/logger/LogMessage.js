@@ -30,6 +30,9 @@ foam.CLASS({
   ],
 
   javaCode: `
+    // EmptyX: AUIDGenerator logs its machine id, and through the app logger that would build a LogMessage.
+    protected static final foam.util.AUIDGenerator ID_GENERATOR = new foam.util.AUIDGenerator(foam.lang.EmptyX.instance(), "logMessage");
+
     protected static ThreadLocal<foam.util.FastTimestamper> timestamper_ = new ThreadLocal<foam.util.FastTimestamper>() {
       @Override
       protected foam.util.FastTimestamper initialValue() {
@@ -125,10 +128,10 @@ foam.CLASS({
     {
       name: 'id',
       class: 'String',
-      documentation: 'GUID, so messages store-and-forwarded from several instances never share an id.',
+      documentation: 'AUID, so messages store-and-forwarded from several instances never share an id.',
       visibility: 'HIDDEN',
       factory: function() { return foam.uuid.randomGUID(); },
-      javaFactory: 'return java.util.UUID.randomUUID().toString();'
+      javaFactory: 'return ID_GENERATOR.getNextString();'
     },
     {
       name: 'message',

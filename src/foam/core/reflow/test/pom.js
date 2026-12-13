@@ -16,6 +16,8 @@ foam.POM({
     { name: 'BlockCmdSaveTest', flags: 'js&test|java&test' },
     { name: 'MarkdownExampleTagTest', flags: 'js&test|java&test' },
     { name: 'MarkdownTermTagTest', flags: 'js&test|java&test' },
+    { name: 'FlowableTreeDetachJSTest', flags: 'js&test|java&test' },
+    { name: 'ConsoleDetachJSTest', flags: 'js&test|java&test' },
     { name: 'CommandToolTest', flags: 'js&test|java&test' },
     { name: 'MappingAScriptTest', flags: 'js&test|java&test' },
     { name: 'FlowDocumentDocsTest',   flags: 'js&test|java&test' },

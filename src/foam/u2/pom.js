@@ -54,6 +54,7 @@ foam.POM({
     { name: "test/CSSTokenVariantKeyJSTest",                      flags: "js&test|java&test" },
     { name: "test/SafeHTMLViewJSTest",                            flags: "js&test|java&test" },
     { name: "test/ActionViewConfirmJSTest",                       flags: "js&test|java&test" },
+    { name: "test/ActionViewToolTipDetachJSTest",                 flags: "js&test|java&test" },
     { name: "test/CSSSpacingTokensJSTest",                        flags: "js&test|java&test" },
     { name: "test/CSSRadiusTokensJSTest",                         flags: "js&test|java&test" },
     { name: "test/FixedStylesJSTest",                             flags: "js&test|java&test" },

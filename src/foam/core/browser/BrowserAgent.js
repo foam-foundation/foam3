@@ -72,13 +72,16 @@ an operation which will eventually set a completed flag.
     'java.io.InputStream',
     'java.io.InputStreamReader',
     'java.io.OutputStreamWriter',
+    'java.nio.file.Files',
+    'java.nio.file.Path',
     'java.net.URI',
     'java.net.URLEncoder',
     'java.util.concurrent.CompletableFuture',
     'java.util.concurrent.TimeUnit',
     'java.util.ArrayList',
     'java.util.Arrays',
-    'java.util.List'
+    'java.util.List',
+    'org.apache.commons.io.file.PathUtils'
   ],
 
   properties: [
@@ -122,6 +125,17 @@ an operation which will eventually set a completed flag.
       name: 'logger',
       class: 'FObjectProperty',
       of: 'foam.core.logger.Logger'
+    },
+    {
+      documentation: `Profile folder made for this one launch when the browser is
+headless and the BrowserConfig has no dataDir. A headed browser keeps the
+browser's own profile: a person is watching it. Chrome leaves the folder it
+makes by itself behind when it is killed, so each launch would leave one
+behind (tens of MB each). Empty
+when the BrowserConfig names a dataDir: that folder belongs to the user.`,
+      name: 'tempProfileDir',
+      class: 'String',
+      transient: true
     }
   ],
 
@@ -190,6 +204,7 @@ an operation which will eventually set a completed flag.
         Process process = (Process) getProcess();
         if ( process == null ) {
           logger.warning("No process to destroy (browser launch failed).");
+          deleteTempProfileDir(logger);
           destroyed(x);
           setProcess(null);
           return;
@@ -206,8 +221,33 @@ an operation which will eventually set a completed flag.
         if ( alive ) {
           process.destroyForcibly();
         }
+        // The browser writes to its profile until it ends: delete after it has.
+        try {
+          if ( ! process.waitFor(5, TimeUnit.SECONDS) ) {
+            logger.warning("Browser still running 5s after destroy; its profile folder may not delete");
+          }
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+        deleteTempProfileDir(logger);
         destroyed(x);
         setProcess(null);
+      }
+      `
+    },
+    {
+      documentation: `Removes the profile folder made for this launch, with everything in it.
+A failure is logged: it must not hide the result of the run.`,
+      name: 'deleteTempProfileDir',
+      args: 'Logger logger',
+      javaCode: `
+      if ( SafetyUtil.isEmpty(getTempProfileDir()) ) return;
+      Path dir = Path.of(getTempProfileDir());
+      clearTempProfileDir();
+      try {
+        PathUtils.deleteDirectory(dir);
+      } catch (Throwable t) {
+        logger.warning("Could not delete temporary browser profile", dir, t);
       }
       `
     },
@@ -296,16 +336,26 @@ new BrowserAgent(...) {
       `
     },
     {
+      documentation: `Builds the browser command line. For a headless launch with no dataDir
+it also makes the temporary profile folder (tempProfileDir); execute deletes it.`,
       name: 'buildCommand',
       args: 'X x',
       type: 'List',
       javaCode: `
+      clearTempProfileDir();
       BrowserConfig bc = (BrowserConfig) ((DAO) x.get("browserConfigDAO")).find(AND(EQ(BrowserConfig.ENABLED, true), EQ(BrowserConfig.TYPE, getType())));
       List list = new ArrayList();
       list.add(bc.getExecutable(x));
       // Add user data directory FIRST if configured (must be before other flags)
-      if ( bc.getDataDir() != null && !bc.getDataDir().isEmpty() ) {
+      if ( ! SafetyUtil.isEmpty(bc.getDataDir()) ) {
         list.add("--user-data-dir=" + bc.getDataDir());
+      } else if ( getHeadless() ) {
+        try {
+          setTempProfileDir(Files.createTempDirectory("foam-browser-").toString());
+        } catch (IOException e) {
+          throw new RuntimeException("Failed to create temporary browser profile", e);
+        }
+        list.add("--user-data-dir=" + getTempProfileDir());
       }
       if ( getHeadless() ) {
         list.addAll(List.of(bc.getHeadlessFlags()));

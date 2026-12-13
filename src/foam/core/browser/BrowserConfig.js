@@ -50,7 +50,7 @@ foam.CLASS({
     {
       name: 'dataDir',
       class: 'String',
-      documentation: 'Directory for browser user data and cache. If not set, browser defaults to system temp or profile directory.'
+      documentation: 'Directory for browser user data and cache. It is kept: BrowserAgent never deletes it. If not set, a headless launch gets a temporary folder that BrowserAgent deletes when the browser ends, and a headed launch uses the default profile of the browser.'
     },
     {
       name: 'url',

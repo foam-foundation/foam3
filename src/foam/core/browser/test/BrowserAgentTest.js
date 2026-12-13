@@ -9,8 +9,9 @@ foam.CLASS({
   name: 'BrowserAgentTest',
   extends: 'foam.core.test.Test',
 
-  documentation: `A fake browser (a shell script) records that it ran, the --user-data-dir it was
-given and whether that folder existed while it ran. Needs a POSIX sh: not for Windows.`,
+  documentation: `A fake browser (a shell script) records three things: that it ran, the
+--user-data-dir it was given, and whether that folder existed while it ran. The test
+needs a POSIX sh, so it does not run on Windows.`,
 
   javaImports: [
     'foam.core.browser.BrowserAgent',
@@ -77,7 +78,7 @@ given and whether that folder existed while it ran. Needs a POSIX sh: not for Wi
       `
     },
     {
-      documentation: 'A shell script that records its --user-data-dir, makes a file there, then runs tail.',
+      documentation: 'A shell script that records that it ran and its --user-data-dir, makes a file in that folder, then runs the script lines in the tail argument (for example a sleep that hangs).',
       name: 'writeFakeBrowser',
       type: 'Path',
       args: 'Path work, String name, Path record, String tail',

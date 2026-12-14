@@ -17,6 +17,7 @@ CLUSTER=false
 UNIQUE=true
 RESTART=true
 STEP=all
+START_CHECK_SECONDS=15
 
 MACOS='darwin*'
 LINUXOS='linux-gnu'
@@ -179,7 +180,7 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/lib
     chmod 750 ${FOAM_HOME}/lib
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib || quit
+    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib || return 1
 
     if [ ! -d ${FOAM_HOME}/bin ]; then
         mkdir -p ${FOAM_HOME}/bin
@@ -187,12 +188,12 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/bin
     chmod 750 ${FOAM_HOME}/bin
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin || quit
+    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin || return 1
 
     if [ ! -d ${FOAM_HOME}/etc ]; then
         mkdir -p ${FOAM_HOME}/etc
     fi
-    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc || quit
+    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc || return 1
     chown $USER:$GROUP ${FOAM_HOME}/etc
     chmod -R 750 ${FOAM_HOME}/etc
 
@@ -309,7 +310,7 @@ function setupSymLink {
     elif [ -d ${FOAM_ROOT} ]; then
         BACKUP_DIR="${FOAM_ROOT}.$(date +%s).bak"
         info "[$HOSTNAME] Found old ${FOAM_ROOT} dir, moving to ${BACKUP_DIR}"
-        mv ${FOAM_ROOT} ${BACKUP_DIR}
+        mv ${FOAM_ROOT} ${BACKUP_DIR} || return 1
     fi
 
     ln -s ${FOAM_HOME} ${FOAM_ROOT} || return 1
@@ -319,7 +320,7 @@ function setupSymLink {
     fi
 
     if [ -d ${JOURNAL_HOME} ]; then
-        ln -s ${JOURNAL_HOME} ${FOAM_HOME}/journals
+        ln -s ${JOURNAL_HOME} ${FOAM_HOME}/journals || return 1
     fi
 
     if [ -h ${FOAM_HOME}/logs ]; then
@@ -327,7 +328,7 @@ function setupSymLink {
     fi
 
     if [ -d ${LOG_HOME} ]; then
-        ln -s ${LOG_HOME} ${FOAM_HOME}/logs
+        ln -s ${LOG_HOME} ${FOAM_HOME}/logs || return 1
     fi
 
     if [ -h ${FOAM_HOME}/conf ]; then
@@ -335,7 +336,7 @@ function setupSymLink {
     fi
 
     if [ -d ${CONF_HOME} ]; then
-        ln -s ${CONF_HOME} ${FOAM_HOME}/conf
+        ln -s ${CONF_HOME} ${FOAM_HOME}/conf || return 1
     fi
 
     if [ -h ${FOAM_HOME}/var ]; then
@@ -343,7 +344,7 @@ function setupSymLink {
     fi
 
     if [ -d ${VAR_HOME} ]; then
-        ln -s ${VAR_HOME} ${FOAM_HOME}/var
+        ln -s ${VAR_HOME} ${FOAM_HOME}/var || return 1
     fi
 
     if [ -h ${JOURNAL_HOME}/largefiles ]; then
@@ -351,11 +352,11 @@ function setupSymLink {
     fi
 
     if [ -d ${JOURNAL_HOME} ]; then
-        ln -s ${FILES_HOME} ${JOURNAL_HOME}/largefiles
+        ln -s ${FILES_HOME} ${JOURNAL_HOME}/largefiles || return 1
     fi
 
     if [ -d ${SAF_HOME} ]; then
-        ln -f -s ${SAF_HOME} ${FOAM_HOME}/saf
+        ln -f -s ${SAF_HOME} ${FOAM_HOME}/saf || return 1
     fi
 }
 
@@ -411,12 +412,48 @@ function setupSystemd {
     sudo systemctl enable ${APP_NAME} || return 1
 }
 
+function keepLive {
+    # Keep the running release's files until the new ones are installed, so a failed redeploy can put them back.
+    PREV_HOME=${FOAM_HOME}.prev
+    sudo rm -rf ${PREV_HOME}
+    mkdir -p ${PREV_HOME} || return 1
+    if [ -d ${FOAM_HOME}/lib ]; then
+        mv ${FOAM_HOME}/lib ${PREV_HOME}/lib || return 1
+    fi
+    for d in bin etc; do
+        if [ -d ${FOAM_HOME}/${d} ]; then
+            cp -a ${FOAM_HOME}/${d} ${PREV_HOME}/${d} || return 1
+        fi
+    done
+}
+
+function restoreLive {
+    info "[$HOSTNAME] Restoring the previous files of ${FOAM_HOME}"
+    for d in lib bin etc; do
+        if [ -d ${PREV_HOME}/${d} ]; then
+            sudo rm -rf ${FOAM_HOME}/${d}
+            mv ${PREV_HOME}/${d} ${FOAM_HOME}/${d}
+        fi
+    done
+    sudo rm -rf ${PREV_HOME}
+}
+
 function restart {
-    sudo systemctl restart ${APP_NAME}
+    sudo systemctl restart ${APP_NAME} || return 1
+    # Type=simple reports the start once run.sh runs, so check the JVM is still the same process after its first seconds.
+    PID=$(systemctl show -p MainPID --value ${APP_NAME})
+    sleep ${START_CHECK_SECONDS}
+    if [ "${PID}" == "0" ] || ! systemctl is-active --quiet ${APP_NAME} || [ "$(systemctl show -p MainPID --value ${APP_NAME})" != "${PID}" ]; then
+        error "[$HOSTNAME] ${APP_NAME} did not stay up for ${START_CHECK_SECONDS} s after the restart"
+        return 1
+    fi
 }
 
 function rollbackSwitch {
-    error "[$HOSTNAME] Switch to ${FOAM_HOME} failed"
+    error "[$HOSTNAME] Install of ${FOAM_HOME} failed"
+    if [ -n "${PREV_HOME}" ]; then
+        restoreLive
+    fi
     if [ -n "${LIVE_HOME}" ]; then
         info "[$HOSTNAME] Restoring ${FOAM_ROOT} -> ${LIVE_HOME}"
         ln -sfn ${LIVE_HOME} ${FOAM_ROOT}
@@ -425,6 +462,8 @@ function rollbackSwitch {
         fi
         sudo systemctl daemon-reload
         sudo systemctl enable ${APP_NAME}
+        # A release that kept exiting hits StartLimitBurst, and systemd refuses a start until the failure is reset.
+        sudo systemctl reset-failed ${APP_NAME}
         restart
     elif [ -n "${BACKUP_DIR}" ]; then
         info "[$HOSTNAME] Restoring ${FOAM_ROOT} from ${BACKUP_DIR}"
@@ -477,11 +516,19 @@ if [ "${STEP}" != "switch" ]; then
         fi
         # Redeploying the running version replaces the libraries it has loaded, so stop it first.
         stopService || rollbackSwitch
+        keepLive || rollbackSwitch
     fi
 
     cleanupFiles
 
-    installFiles
+    if ! installFiles; then
+        error "[$HOSTNAME] Copying ${FOAM_REMOTE_OUTPUT} to ${FOAM_HOME} failed"
+        # Nothing is stopped yet for a new version; a redeploy of the live one has stopped it.
+        if [ "${STOPPED}" == "true" ]; then
+            rollbackSwitch
+        fi
+        quit
+    fi
 fi
 
 if [ "${STEP}" != "stage" ]; then
@@ -497,6 +544,10 @@ if [ "${STEP}" != "stage" ]; then
     if [ "${RESTART}" == "true" ]; then
         restart || rollbackSwitch
     fi
+fi
+
+if [ -n "${PREV_HOME}" ]; then
+    sudo rm -rf ${PREV_HOME}
 fi
 
 exit 0

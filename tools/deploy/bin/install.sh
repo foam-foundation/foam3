@@ -457,6 +457,8 @@ function rollbackSwitch {
     if [ -n "${LIVE_HOME}" ]; then
         info "[$HOSTNAME] Restoring ${FOAM_ROOT} -> ${LIVE_HOME}"
         ln -sfn ${LIVE_HOME} ${FOAM_ROOT}
+        # enable left /etc/systemd/system links to the new unit, which win over ${SYSTEM_SERVICE_FILE} and which a later enable keeps.
+        sudo systemctl disable ${APP_NAME}
         if [ -f ${LIVE_HOME}/etc/${APP_NAME}.service ]; then
             sudo ln -sfn ${LIVE_HOME}/etc/${APP_NAME}.service ${SYSTEM_SERVICE_FILE}
         fi

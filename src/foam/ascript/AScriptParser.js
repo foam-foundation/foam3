@@ -274,6 +274,8 @@ foam.CLASS({
 
           // A path's steps have no type, so the value is taken as written: compare
           // a text field to a quoted text, since Java cannot compare text to a number.
+          // Needs two or more steps: a bare property with a value stays on propPredicates,
+          // which types the value (`day > 2024-01-01`, `status = ACTIVE`).
           pathCompare: seq(
             seq(seq1(1, sym('ws'), sym('fieldname')), sym('subField')),
             compareOp,

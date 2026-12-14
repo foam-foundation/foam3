@@ -255,31 +255,22 @@ foam.CLASS({
           expr: alt(
             sym('paren'),
             sym('negate'),
-            sym('fieldCompare'),
-            sym('pathCompare'),
+            sym('compare'),
             sym('propPredicates'),
             sym('rangePropPredicates'),
             lead(litIC('true',  m.TRUE)),
             lead(litIC('false', m.FALSE))
           ),
 
-          // A comparison between two properties. It has to come before
-          // propPredicates: the inherited rules take a value on the right and
-          // accept a bare word as one, so `a = b` there compares a against the
-          // text "b" rather than against property b - and reports no error.
-          //
-          // Only matches when the right side is itself a property name, so
-          // `status = ACTIVE` and `amount > 100` still take the inherited path.
-          fieldCompare: seq(sym('field'), compareOp, sym('field')),
+          // A comparison the inherited propPredicates cannot make, so it comes first:
+          // they read a bare word on the right as text, so `a = b` would compare a to "b".
+          // A value on the right needs a dotted path; one property with a value stays
+          // on propPredicates, which types it (`day > 2024-01-01`, `status = ACTIVE`).
+          compare: alt(
+            seq(sym('field'), compareOp, sym('field')),
+            seq(sym('path'),  compareOp, alt(lead(sym('quoted string')), sym('floatValue')))),
 
-          // A path's steps have no type, so the value is taken as written: compare
-          // a text field to a quoted text, since Java cannot compare text to a number.
-          // Needs two or more steps: a bare property with a value stays on propPredicates,
-          // which types the value (`day > 2024-01-01`, `status = ACTIVE`).
-          pathCompare: seq(
-            seq(seq1(1, sym('ws'), sym('fieldname')), sym('subField')),
-            compareOp,
-            alt(lead(sym('quoted string')), sym('floatValue')))
+          path: seq(seq1(1, sym('ws'), sym('fieldname')), sym('subField'))
         };
       }
     }
@@ -341,10 +332,9 @@ foam.CLASS({
 
         field: function(v) { return v[1] ? m.DOT(v[0], v[1]) : v[0]; },
 
-        // [ left, opName, right ] - both sides are already Exprs from `field`
-        fieldCompare: function(v) { return m[v[1]].call(m, v[0], v[2]); },
-        // [ [ first step, rest of the path ], opName, value ]
-        pathCompare: function(v) { return m[v[1]].call(m, m.DOT(v[0][0], v[0][1]), m.CONSTANT(v[2])); },
+        // [ left, opName, right ]; a plain value on the right becomes a CONSTANT
+        compare: function(v) { return m[v[1]].call(m, v[0], v[2]); },
+        path: function(v) { return m.DOT(v[0], v[1]); },
         // a.b.c: each step reads the next name off what the step before returned
         subField: function(v) {
           var step = self.NamedProperty.create({propName: v[1]});

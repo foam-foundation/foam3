@@ -13,28 +13,34 @@ Replacement exists and is stable. These can be deleted as soon as all callers in
 
 | What | Replacement | Notes |
 |------|-------------|-------|
-| **MQL** (FOAM query language) | **AQL** | AQL is the current query language. MQL parser and related classes are dead code. |
-| **CRUNCH** (capability/permission framework) | — | Remove entirely; the Modules system supersedes it. |
-| **`foam.apploader.ClassLoader`** and related classes | — | Source already has a `// TODO: Remove foam.classloader classes` comment. |
-| **Comics v1, v2** (`foam.comics`, `foam.comics2`) | **Comics v3** (`foam.comics.v3`) | v3 DAOBrowser/DAOController is the current path. |
+| **MQL** (FOAM query language) | **AQL** | AQL is the current query language. MQL parser and related classes are dead code. `dao/FilteredBySubjectDAO.js` still uses `MQLExpr`; migrate it first. |
+| **CRUNCH** (capability/permission framework) | — | Remove entirely; the Modules system supersedes it. Takes `deprecatedCapabilityJunctionDAO` and `Capability.isDeprecated` with it. |
+| **`foam.classloader`** package | `foam.apploader` | The TODO in `foam/apploader/ClassLoader.js` header says "Remove foam.classloader classes"; the package is in no pom. |
+| **Comics v1, v2** (`foam.comics`, `foam.comics.v2`) | **Comics v3** (`foam.comics.v3`) | v3 DAOBrowser/DAOController is the current path. |
 | **Old `SearchManager`(s)** (`foam.u2.search.*`) | **`foam.u2.filter.FilterController`** | `ReciprocalSearch` and `SimpleSearch` still reference the old managers. |
 | **JSON2** | Standard JSON / FObjectParser | No active users; old serialization format. |
 | **FON** (`foam/parsers/FON.js`) | — | FOAM Object Notation parser; superseded. |
 | **Reflow Standard & Advanced Prompts** | Auto Prompt | Auto replaces both prompt modes; Standard and Advanced can be removed. |
+| **Swift** (`foam/swift/`, `swift*:` model attributes) | — | Not in any pom. Also leaves ~300 `swiftType`/`swiftCode`-style lines across ~75 models and `flags: ['swift']` requires (e.g. `box/HTTPBox.js`). |
+| **`foam/android/`, `foam/typescript/`, `foam/web/`, `foam/tools/`** | — | Not in any pom and not referenced elsewhere. |
+| **`DeletedAware` / `DeletedAwareDAO`** | `LifecycleAware` / `LifecycleAwareDAO` | Marked DEPRECATED; no users besides their own test. |
+| **`SMTPConfig`** | — | Empty stub documented "Deprecated and removed."; only its pom entry remains. |
 
 ### Individual Classes
 
 | Class | Replacement |
 |-------|-------------|
 | `foam.u2.ViewFactory` | `ViewSpec` — warns on construction |
-| `foam.u2.view.DualView` | `foam.u2.MultiView` — comment in source says "deprecated: Use foam.u2.MultiView instead" |
+| `foam.u2.view.DualView` | `foam.u2.MultiView` — the `deprecated:` line is commented out; still used by `reflow/Flow.js`, `reflow/DAOPrompt.js` and `dig/DIG.js` |
 | `foam.u2.view.ReciprocalSearch` | `foam.u2.filter.FilterView` |
 | `foam.u2.view.SimpleSearch` | `foam.u2.filter.FilterView` |
 | `foam.u2.TableView` (shim only) | `foam.u2.table.TableView` — shim logs deprecation warning |
 | `foam.util.Emails.EmailsUtility` (Java) | `emailMessageDAO` directly — `@Deprecated` on the class |
-| **Old `DetailView`** | Sections-based `AbstractSectionedDetailView` |
-| **Old `TableView`** | `foam.u2.table.TableView` |
-| **Old `TableCellFormatter`** | Current formatter in `foam.u2.table` |
+| `foam.u2.DetailView` | `SectionedDetailView` / `VerticalDetailView` — `deprecated:` set on the class |
+| `foam.core.alarming.AlarmNotificationDAO` (direct Alarm creation) | EventRecords — warns on use; still wired in `alarming/services.jrl` |
+| `foam.lib.json.Outputter` (Java) | `JSONFObjectFormatter` — ~15 non-test callers to migrate |
+| `CreateWizardletsAgent`, `LoadWizardletsAgent` | Called legacy in `u2/crunch/CrunchController.js` |
+| `foam.u2.view.TableCellFormatter` | Current formatter in `foam.u2.table` |
 | **`DAOMenu`** | `DAOMenu2` |
 | **`ScriptMenu`** | Not used. |
 
@@ -44,7 +50,26 @@ These are backward-compat shims on otherwise current models. Safe to remove once
 
 | Model | Member | Replacement |
 |-------|--------|-------------|
-| `foam.core.auth.User` | `enabled` property | `lifecycleState` |
+| `foam.core.auth.User` | `enabled` property, `deprecatedInformation` section | `lifecycleState`; the section also goes from `FirebasePushService` and the locales |
+| `foam.core.controller.ApplicationController` | `user`, `agent` getters | `subject.user`, `subject.realUser` — warns on use |
+| `foam.core.boot.Boot` (Java) | `x.get("user")`, `x.get("agent")` | `Subject.getUser()`, `Subject.getRealUser()` — warns on use |
+| `foam.core.security.KeyStoreManager` | `loadKey`, `loadKey_`, `storeKey`, `storeKey_` | Vault base64 + `KeyStoreAware.resolveKeyStore`; no callers |
+| `foam.core.http.csp.CSPFilter` | `CONTENT_SECURITY_POLICY` initParameters key | Marked deprecated |
+| `foam.core.reflow.Block` | `border`, `borderClass` | Style configurator |
+| `foam.core.reflow.GroupByDAOAgent` | group limit | `topN` |
+| Reflow `Dashboard*DAOAgent`s | flat-format setter shims | `displaySink` |
+| `foam.lang.Listener` | `mergeDelay` | `delay` (alias; ~49 callers) |
+| `foam.lang.Argument` | `of` | Warns on use |
+| `foam.dao.SequenceNumberDAO` | direct constructor | Builder — warns on use |
+| `foam.dao.ProxyDAO` | `topics: ['on']` | TODO in source: remove when users are updated |
+| `foam.u2.Element` | `addClasses()` | `addClass(a, b, …)` — 3 callers |
+| `foam.u2.Element` | `select({return E})`, `onload.sub()` | `start()` in the select body — U2→U3 port shims, warn on use |
+| CSS blocks | `^` class shorthand | `<<` (~57 `^` uses left) |
+| `foam.u2.TableView` | `properties` | `columns` — warns on use |
+| `foam.u2.view.ChoiceView` | `label`, `header` | Marked DEPRECATED |
+| `foam.u2.stack.StackBlock` | `shouldResetBreadcrumbs` | Marked DEPRECATED |
+| `FSMViewRefinement` | `customViewClass` | `view` |
+| `foam.u2.wizard.wizardlet.Wizardlet` | `createView` | `WizardletSection.createView` |
 | `foam.core.crunch.Capability` | `enabled` property | `lifecycleState` |
 | `foam.core.alarming.AlarmConfig` | `alertGroup`, `alertUser`, `sendEmail` properties | Notification system |
 | `foam.core.cron.CronSchedule` | `hour`, `month`, `dayOfWeek`, `dayOfMonth` | `hours`, `monthsOfYear`, `daysOfWeek`, `daysOfMonth` |
@@ -64,9 +89,11 @@ These are backward-compat shims on otherwise current models. Safe to remove once
 | `ConfigureFlowAgent` | `pushView`, `popView` |
 | `WizardController` | `submitted` |
 
-### Housekeeping
+### One-time Migrations
 
-- **Tilde backup files** (`.js~`, `.java~`): Editor backup files found committed to the source tree — not code, but repo noise.
+| Where | What |
+|-------|------|
+| `foam.core.approval.ApprovalRequest` | Code marked "remove after migration script is run", and the `classificationEnum` path |
 
 ---
 
@@ -78,7 +105,7 @@ Replacement is planned but not yet complete or not yet ported to foam3.
 |------|-------------|---------|
 | **`UserAndGroupAuthService`** | Modules system | Modules must be ported to foam3 first |
 | **FScript** | AScript | AScript must reach feature parity with FScript first |
-| **DIG** | `MCPWebAgent` + `DownloadWebAgent` | Replacements must cover all DIG use cases first |
+| **DIG** | `MCPWebAgent` + `DownloadWebAgent` | Replacements must cover all DIG use cases first; `DownloadWebAgent` does not exist yet |
 
 ---
 

@@ -9,7 +9,7 @@ foam.CLASS({
   name: 'FixedLLMService',
   implements: [ 'foam.ai.llm.LLMService' ],
 
-  documentation: 'Stands in for a provider: counts its calls, and reports 10 input and 20 output tokens for each.',
+  documentation: 'Stands in for a provider: counts its calls, and reports 10 new input, 5 cache read, 3 cache write and 20 output tokens for each.',
 
   javaImports: [
     'foam.ai.llm.LLMResponse'
@@ -39,6 +39,8 @@ foam.CLASS({
         LLMResponse response = new LLMResponse();
         response.setContent("reply");
         response.setInputTokens(10);
+        response.setCacheReadTokens(5);
+        response.setCacheWriteTokens(3);
         response.setOutputTokens(20);
         return response;
       `

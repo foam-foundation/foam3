@@ -15,11 +15,14 @@ foam.CLASS({
     what that run cost so far. Stack via CSpec decorators like
     LoggingLLMService.
 
-    A real call adds the tokens the provider reports. A dry run
+    A real call adds the tokens the provider reports: new input, input read
+    from the provider's prompt cache, input written to it, and output. Providers
+    bill these at different rates, so they are totalled apart. A dry run
     (options.dryRun) is not passed on: it adds an estimate, a quarter of the
-    system prompt and prompt characters as input, and maxTokens as the most
-    output, and answers with an empty response. A dry run and a real run with
-    the same agentName are totalled apart.
+    system prompt and prompt characters as new input, and maxTokens as the
+    most output, and answers with an empty response. A dry run can't know what
+    will be cached, so its input is an upper bound. A dry run and a real run
+    with the same agentName are totalled apart.
   `,
 
   javaImports: [
@@ -32,7 +35,7 @@ foam.CLASS({
   ],
 
   javaCode: `
-    // agentName, with " (dry run)" for a dry run → { calls, input tokens, output tokens }
+    // agentName, with " (dry run)" for a dry run → { calls, input, cache read, cache write, output } tokens
     private final Map<String, long[]> totals_ = new HashMap<>();
   `,
 
@@ -42,11 +45,11 @@ foam.CLASS({
       javaCode: `
         LLMOptions options = request.getOptions();
         if ( options.getDryRun() ) {
-          record_(x, options, ( length_(options.getSystemPrompt()) + length_(request.getPrompt()) ) / 4, options.getMaxTokens());
+          record_(x, options, ( length_(options.getSystemPrompt()) + length_(request.getPrompt()) ) / 4, 0, 0, options.getMaxTokens());
           return new LLMResponse();
         }
         LLMResponse response = getDelegate().complete(x, request);
-        record_(x, options, response.getInputTokens(), response.getOutputTokens());
+        recordResponse_(x, options, response);
         return response;
       `
     },
@@ -57,11 +60,11 @@ foam.CLASS({
         if ( options.getDryRun() ) {
           long characters = length_(options.getSystemPrompt());
           for ( ChatMessage m : request.getMessages() ) characters += length_(m.getContent());
-          record_(x, options, characters / 4, options.getMaxTokens());
+          record_(x, options, characters / 4, 0, 0, options.getMaxTokens());
           return new LLMResponse();
         }
         LLMResponse response = getDelegate().chat(x, request);
-        record_(x, options, response.getInputTokens(), response.getOutputTokens());
+        recordResponse_(x, options, response);
         return response;
       `
     },
@@ -69,26 +72,37 @@ foam.CLASS({
       name: 'totals',
       type: 'long[]',
       args: 'String agentName, boolean dryRun',
-      documentation: 'The totals so far for agentName: { calls, input tokens, output tokens }.',
+      documentation: 'The totals so far for agentName: { calls, input, cache read, cache write, output } tokens.',
       synchronized: true,
       javaCode: `
         long[] t = totals_.get(key_(agentName, dryRun));
-        return t == null ? new long[3] : t.clone();
+        return t == null ? new long[5] : t.clone();
+      `
+    },
+    {
+      name: 'recordResponse_',
+      args: 'Context x, foam.ai.llm.LLMOptions options, foam.ai.llm.LLMResponse response',
+      javaCode: `
+        record_(x, options, response.getInputTokens(), response.getCacheReadTokens(),
+          response.getCacheWriteTokens(), response.getOutputTokens());
       `
     },
     {
       name: 'record_',
-      args: 'Context x, foam.ai.llm.LLMOptions options, long inputTokens, long outputTokens',
+      args: 'Context x, foam.ai.llm.LLMOptions options, long inputTokens, long cacheReadTokens, long cacheWriteTokens, long outputTokens',
       synchronized: true,
       javaCode: `
         String key = key_(options.getAgentName(), options.getDryRun());
-        long[] t   = totals_.computeIfAbsent(key, k -> new long[3]);
+        long[] t   = totals_.computeIfAbsent(key, k -> new long[5]);
         t[0]++;
         t[1] += inputTokens;
-        t[2] += outputTokens;
+        t[2] += cacheReadTokens;
+        t[3] += cacheWriteTokens;
+        t[4] += outputTokens;
 
         Loggers.logger(x, this).info(key, "calls", t[0], "inputTokens", t[1],
-          options.getDryRun() ? "maxOutputTokens" : "outputTokens", t[2]);
+          "cacheReadTokens", t[2], "cacheWriteTokens", t[3],
+          options.getDryRun() ? "maxOutputTokens" : "outputTokens", t[4]);
       `
     },
     {

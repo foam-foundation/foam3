@@ -104,6 +104,22 @@ foam.CLASS({
       value: 2048
     },
     {
+      class: 'Boolean',
+      name: 'dryRun',
+      documentation: `
+        Build every prompt, but call no model and store nothing, to find out
+        what a run would cost before making it. A CostTrackingLLMService in the
+        llmService stack logs the estimate. Submit a dry run with an empty
+        runKey, so it writes no checkpoints a real run would then skip.
+      `
+    },
+    {
+      class: 'String',
+      name: 'agentName',
+      documentation: 'Names this run\'s LLM calls, e.g. dataset/foam3: CostTrackingLLMService totals them by it.',
+      value: 'dataset'
+    },
+    {
       class: 'StringArray',
       name: 'priorityPaths',
       documentation: `
@@ -251,7 +267,7 @@ foam.CLASS({
           if ( c.trim().length() < 80 ) continue;
           try {
             String json = callLLM_(x, c, item, category, llm);
-            if ( json == null ) continue;
+            if ( foam.util.SafetyUtil.isEmpty(json) ) continue;
             stored += parseAndStore_(x, json, item, category, dao);
           } catch ( Exception e ) {
             Loggers.logger(x, this).error("LLM/store error for chunk", item, e);
@@ -299,6 +315,8 @@ foam.CLASS({
         if ( ! getLlmModel().isEmpty() ) opts.setModel(getLlmModel());
         opts.setMaxTokens(getMaxTokens());
         opts.setTemperature(0.7f);
+        opts.setDryRun(getDryRun());
+        opts.setAgentName(getAgentName());
 
         CompletionRequest req = new CompletionRequest();
         req.setOptions(opts);

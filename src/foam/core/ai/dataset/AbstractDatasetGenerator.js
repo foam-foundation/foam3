@@ -115,8 +115,11 @@ foam.CLASS({
     },
     {
       class: 'String',
-      name: 'agentName',
-      documentation: 'Names this run\'s LLM calls, e.g. dataset/foam3: CostTrackingLLMService totals them by it.',
+      name: 'costLabel',
+      documentation: `
+        The label this run's LLM cost is totalled under, e.g. dataset/foam3.
+        Sent as the request's agentName, which CostTrackingLLMService totals by.
+      `,
       value: 'dataset'
     },
     {
@@ -316,7 +319,7 @@ foam.CLASS({
         opts.setMaxTokens(getMaxTokens());
         opts.setTemperature(0.7f);
         opts.setDryRun(getDryRun());
-        opts.setAgentName(getAgentName());
+        opts.setAgentName(getCostLabel());
 
         CompletionRequest req = new CompletionRequest();
         req.setOptions(opts);

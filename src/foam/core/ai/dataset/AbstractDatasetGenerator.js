@@ -34,12 +34,18 @@ foam.CLASS({
     'java.util.Collections',
     'java.util.HashMap',
     'java.util.List',
+    'java.util.Locale',
     'java.util.Map',
     'org.json.JSONArray',
     'org.json.JSONObject',
     'java.util.regex.Matcher',
     'java.util.regex.Pattern'
   ],
+
+  javaCode: `
+    // This run's LLM usage, from the responses: { calls, input, cache read, cache write, output } tokens.
+    private long[] cost_ = new long[5];
+  `,
 
   properties: [
     {
@@ -108,9 +114,9 @@ foam.CLASS({
       name: 'dryRun',
       documentation: `
         Build every prompt, but call no model and store nothing, to find out
-        what a run would cost before making it. A CostTrackingLLMService in the
-        llmService stack logs the estimate. Submit a dry run with an empty
-        runKey, so it writes no checkpoints a real run would then skip.
+        what a run would cost before making it. When the run is complete, the
+        job's output has the estimate. Submit a dry run with an empty runKey,
+        so it writes no checkpoints a real run would then skip.
       `
     },
     {
@@ -178,6 +184,8 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
+        cost_ = new long[5];
+
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
           ? Arrays.asList(explicit)
@@ -281,6 +289,16 @@ foam.CLASS({
       `
     },
     {
+      name: 'completeBatches',
+      args: 'Context x, foam.core.job.Job job',
+      javaCode: `
+        job.out(String.format(Locale.ROOT,
+          "Cost of %s%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
+          getCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
+          cost_[0], cost_[1], cost_[2], cost_[3], getDryRun() ? "at most " : "", cost_[4]));
+      `
+    },
+    {
       documentation: 'Split content into chunks suitable for LLM prompting. Override per content type.',
       name: 'chunk',
       type: 'String[]',
@@ -326,6 +344,11 @@ foam.CLASS({
         req.setPrompt(buildPrompt_(x, chunk, item, category));
 
         LLMResponse resp = llm.complete(x, req);
+        cost_[0]++;
+        cost_[1] += resp.getInputTokens();
+        cost_[2] += resp.getCacheReadTokens();
+        cost_[3] += resp.getCacheWriteTokens();
+        cost_[4] += resp.getOutputTokens();
 
         if ( "length".equals(resp.getStopReason()) ) {
           Loggers.logger(x, this).warning("Response truncated, skipping chunk", item,

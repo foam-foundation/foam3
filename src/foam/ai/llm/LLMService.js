@@ -203,9 +203,10 @@ foam.CLASS({
       class: 'Boolean',
       name: 'dryRun',
       documentation: `
-        Don't call the model: answer with an empty response, so a caller can
-        find out what a run would cost before making it. CostTrackingLLMService
-        estimates the call's tokens; a provider sends nothing.
+        Don't call the model, so a caller can find out what a run would cost
+        before making it. A provider sends nothing, and answers with no content
+        and an estimate of the call's tokens: a quarter of the request's
+        characters as input, and maxTokens as the most output.
       `
     }
   ]

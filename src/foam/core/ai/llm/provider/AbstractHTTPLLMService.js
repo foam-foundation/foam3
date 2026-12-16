@@ -406,10 +406,16 @@ foam.CLASS({
       type: 'foam.ai.llm.LLMResponse',
       args: 'Context x, Object messages, foam.ai.llm.LLMOptions options',
       javaCode: `
-        // A dry run never reaches the provider, even without a CostTrackingLLMService in front.
-        if ( options.getDryRun() ) return new LLMResponse();
-
         JSONObject body = (JSONObject) requestBody(messages, options);
+
+        // A dry run sends nothing: it answers with an estimate of the call's tokens, a
+        // quarter of the request's characters in, and at most maxTokens out.
+        if ( options.getDryRun() ) {
+          LLMResponse estimate = new LLMResponse();
+          estimate.setInputTokens(body.toString().length() / 4);
+          estimate.setOutputTokens(options.getMaxTokens());
+          return estimate;
+        }
         LLMProgress progress = (LLMProgress) x.get("llmProgress");
         JSONObject reply;
         try {

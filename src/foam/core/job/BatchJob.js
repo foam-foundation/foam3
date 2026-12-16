@@ -14,7 +14,8 @@ foam.CLASS({
 
     Submit a BatchJob to jobDAO with a Batchable delegate and a runKey.
     BatchJob calls delegate.collectBatches() to get the work list, then
-    delegate.processBatch() for each item not already in batchRecordDAO.
+    delegate.processBatch() for each item not already in batchRecordDAO, and
+    delegate.completeBatches() once the last item is done.
 
     Set runKey to a stable string (e.g. "foam-dataset-2026-10-20") to identify
     the run. Restarting with the same runKey resumes from where it left off.
@@ -110,6 +111,8 @@ foam.CLASS({
 
         if ( skipped > 0 )
           out("Skipped " + skipped + " already-completed items (runKey=" + getRunKey() + ").");
+
+        batchable.completeBatches(x, this);
       `
     }
   ],

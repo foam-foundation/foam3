@@ -6,6 +6,9 @@
 
 foam.POM({
   name: 'dataset',
+  projects: [
+    { name: 'test/pom', flags: 'test' }
+  ],
   files: [
     { name: 'AlpacaSample',    flags: 'js|java' },
     { name: 'DataCrawler',     flags: 'js|java' },

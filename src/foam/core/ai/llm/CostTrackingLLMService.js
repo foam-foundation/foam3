@@ -15,19 +15,14 @@ foam.CLASS({
     what that run cost so far. Stack via CSpec decorators like
     LoggingLLMService.
 
-    A real call adds the tokens the provider reports: new input, input read
-    from the provider's prompt cache, input written to it, and output. Providers
-    bill these at different rates, so they are totalled apart. A dry run
-    (options.dryRun) is not passed on: it adds an estimate, a quarter of the
-    system prompt and prompt characters as new input, and maxTokens as the
-    most output, and answers with an empty response. A dry run can't know what
-    will be cached, so its input is an upper bound. A dry run and a real run
-    with the same agentName are totalled apart.
+    Each call adds the tokens of its response: new input, input read from the
+    provider's prompt cache, input written to it, and output. Providers bill
+    these at different rates, so they are totalled apart. A dry run
+    (options.dryRun) adds the provider's estimate instead, and is totalled
+    apart from real calls with the same agentName.
   `,
 
   javaImports: [
-    'foam.ai.llm.ChatMessage',
-    'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
     'foam.core.logger.Loggers',
     'java.util.HashMap',
@@ -43,28 +38,16 @@ foam.CLASS({
     {
       name: 'complete',
       javaCode: `
-        LLMOptions options = request.getOptions();
-        if ( options.getDryRun() ) {
-          record_(x, options, ( length_(options.getSystemPrompt()) + length_(request.getPrompt()) ) / 4, 0, 0, options.getMaxTokens());
-          return new LLMResponse();
-        }
         LLMResponse response = getDelegate().complete(x, request);
-        recordResponse_(x, options, response);
+        record_(x, request.getOptions(), response);
         return response;
       `
     },
     {
       name: 'chat',
       javaCode: `
-        LLMOptions options = request.getOptions();
-        if ( options.getDryRun() ) {
-          long characters = length_(options.getSystemPrompt());
-          for ( ChatMessage m : request.getMessages() ) characters += length_(m.getContent());
-          record_(x, options, characters / 4, 0, 0, options.getMaxTokens());
-          return new LLMResponse();
-        }
         LLMResponse response = getDelegate().chat(x, request);
-        recordResponse_(x, options, response);
+        record_(x, request.getOptions(), response);
         return response;
       `
     },
@@ -80,25 +63,17 @@ foam.CLASS({
       `
     },
     {
-      name: 'recordResponse_',
-      args: 'Context x, foam.ai.llm.LLMOptions options, foam.ai.llm.LLMResponse response',
-      javaCode: `
-        record_(x, options, response.getInputTokens(), response.getCacheReadTokens(),
-          response.getCacheWriteTokens(), response.getOutputTokens());
-      `
-    },
-    {
       name: 'record_',
-      args: 'Context x, foam.ai.llm.LLMOptions options, long inputTokens, long cacheReadTokens, long cacheWriteTokens, long outputTokens',
+      args: 'Context x, foam.ai.llm.LLMOptions options, foam.ai.llm.LLMResponse response',
       synchronized: true,
       javaCode: `
         String key = key_(options.getAgentName(), options.getDryRun());
         long[] t   = totals_.computeIfAbsent(key, k -> new long[5]);
         t[0]++;
-        t[1] += inputTokens;
-        t[2] += cacheReadTokens;
-        t[3] += cacheWriteTokens;
-        t[4] += outputTokens;
+        t[1] += response.getInputTokens();
+        t[2] += response.getCacheReadTokens();
+        t[3] += response.getCacheWriteTokens();
+        t[4] += response.getOutputTokens();
 
         Loggers.logger(x, this).info(key, "calls", t[0], "inputTokens", t[1],
           "cacheReadTokens", t[2], "cacheWriteTokens", t[3],
@@ -110,12 +85,6 @@ foam.CLASS({
       type: 'String',
       args: 'String agentName, boolean dryRun',
       javaCode: `return agentName + ( dryRun ? " (dry run)" : "" );`
-    },
-    {
-      name: 'length_',
-      type: 'long',
-      args: 'String s',
-      javaCode: `return s == null ? 0 : s.length();`
     }
   ]
 });

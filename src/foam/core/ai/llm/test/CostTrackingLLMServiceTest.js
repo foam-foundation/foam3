@@ -10,8 +10,8 @@ foam.CLASS({
   extends: 'foam.core.test.Test',
 
   documentation: `CostTrackingLLMService totals the tokens of each response by
-    agentName, dry runs apart from real calls; a provider answers a dry run
-    with an estimate, without sending it.`,
+    agentName in llmCostDAO, dry runs apart from real calls; a provider
+    answers a dry run with an estimate, without sending it.`,
 
   javaImports: [
     'foam.ai.llm.ChatMessage',
@@ -20,17 +20,23 @@ foam.CLASS({
     'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
     'foam.core.ai.llm.CostTrackingLLMService',
+    'foam.core.ai.llm.LLMCost',
     'foam.core.ai.llm.provider.OllamaLLMService',
-    'foam.util.SafetyUtil',
-    'java.util.Arrays'
+    'foam.dao.DAO',
+    'foam.dao.MDAO',
+    'foam.lang.X',
+    'foam.util.SafetyUtil'
   ],
 
   methods: [
     {
       name: 'runTest',
       javaCode: `
+        DAO costs = new MDAO(LLMCost.getOwnClassInfo());
+        X   y     = x.put("llmCostDAO", costs);
+
         FixedLLMService        provider = new FixedLLMService();
-        CostTrackingLLMService tracker  = new CostTrackingLLMService();
+        CostTrackingLLMService tracker  = new CostTrackingLLMService(y);
         tracker.setDelegate(provider);
 
         LLMResponse response = tracker.complete(x, completion(false));
@@ -38,20 +44,41 @@ foam.CLASS({
 
         expect(response.getContent(), "reply", "the tracker returns the provider's reply");
         expect(provider.getCalls(), 2, "calls reach the provider");
-        test(Arrays.equals(tracker.totals("test", false), new long[] { 2, 20, 10, 6, 40 }),
-          "each response adds its new input, cache read, cache write and output tokens, actual: " + Arrays.toString(tracker.totals("test", false)));
+        expect(totals(costs, "test", false), "2 20 10 6 40",
+          "each response adds its new input, cache read, cache write and output tokens");
 
         tracker.complete(x, completion(true));
-        test(Arrays.equals(tracker.totals("test", true), new long[] { 1, 10, 5, 3, 20 }),
-          "a dry run is totalled apart from real calls, actual: " + Arrays.toString(tracker.totals("test", true)));
-        test(Arrays.equals(tracker.totals("other", false), new long[] { 0, 0, 0, 0, 0 }),
-          "another agentName has its own totals");
+        expect(totals(costs, "test", true), "1 10 5 3 20", "a dry run is totalled apart from real calls");
+        expect(totals(costs, "test", false), "2 20 10 6 40", "real calls keep their totals");
+        test(costs.find(key("other", false)) == null, "another agentName has no record");
 
         // A provider answers a dry run itself, with an estimate, and sends nothing.
         response = new OllamaLLMService().complete(x, completion(true));
         test(SafetyUtil.isEmpty(response.getContent()), "a dry run's response has no content");
         test(response.getInputTokens() > 0, "a dry run estimates the input tokens, actual: " + response.getInputTokens());
         expect(response.getOutputTokens(), 100, "a dry run's output is at most maxTokens");
+      `
+    },
+    {
+      name: 'key',
+      type: 'foam.core.ai.llm.LLMCost',
+      args: 'String label, boolean dryRun',
+      javaCode: `
+        LLMCost key = new LLMCost();
+        key.setLabel(label);
+        key.setDryRun(dryRun);
+        return key;
+      `
+    },
+    {
+      name: 'totals',
+      documentation: 'The record for label as "calls input cacheRead cacheWrite output", or null if there is none.',
+      type: 'String',
+      args: 'DAO costs, String label, boolean dryRun',
+      javaCode: `
+        LLMCost cost = (LLMCost) costs.find(key(label, dryRun));
+        return cost == null ? null : cost.getCalls() + " " + cost.getInputTokens() + " " +
+          cost.getCacheReadTokens() + " " + cost.getCacheWriteTokens() + " " + cost.getOutputTokens();
       `
     },
     {

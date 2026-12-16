@@ -37,6 +37,22 @@ p({
 //   "foam/llm/deepseek" + foam.core.ai.llm.provider.DeepSeekLLMService
 //   Ollama: no credential needed — OllamaLLMService.Builder(x).build() directly
 
+// ── LLM costs ──
+// In memory: the tokens of LLM calls since the server started, by label,
+// as CostTrackingLLMService totals them when it is in the llmService stack.
+p({
+  "class": "foam.core.boot.CSpec",
+  "name": "llmCostDAO",
+  "serve": true,
+  "serviceScript": """
+    return new foam.dao.EasyDAO.Builder(x)
+      .setOf(foam.core.ai.llm.LLMCost.getOwnClassInfo())
+      .setJournalType(foam.dao.JournalType.NO_JOURNAL)
+      .build();
+  """,
+  "client": "{\"of\":\"foam.core.ai.llm.LLMCost\"}"
+})
+
 // ── Embedding service — default provider: Ollama ──
 // To swap provider, replace OllamaEmbeddingServiceImpl with another EmbeddingService impl.
 p({

@@ -27,6 +27,7 @@ foam.CLASS({
     'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
     'foam.ai.llm.LLMService',
+    'foam.core.ai.llm.LLMCost',
     'foam.core.logger.Loggers',
     'foam.dao.DAO',
     'java.util.ArrayList',
@@ -41,11 +42,6 @@ foam.CLASS({
     'java.util.regex.Matcher',
     'java.util.regex.Pattern'
   ],
-
-  javaCode: `
-    // This run's LLM usage, from the responses: { calls, input, cache read, cache write, output } tokens.
-    private long[] cost_ = new long[5];
-  `,
 
   properties: [
     {
@@ -123,8 +119,9 @@ foam.CLASS({
       class: 'String',
       name: 'costLabel',
       documentation: `
-        The label this run's LLM cost is totalled under, e.g. dataset/foam3.
-        Sent as the request's agentName, which CostTrackingLLMService totals by.
+        The label this run's LLM cost is totalled under in llmCostDAO, e.g.
+        dataset/foam3. Sent as the request's agentName, which
+        CostTrackingLLMService totals by.
       `,
       value: 'dataset'
     },
@@ -184,7 +181,9 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
-        cost_ = new long[5];
+        // Each run starts from zero.
+        DAO costs = (DAO) x.get("llmCostDAO");
+        if ( costs != null ) costs.remove(costKey_());
 
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
@@ -292,10 +291,29 @@ foam.CLASS({
       name: 'completeBatches',
       args: 'Context x, foam.core.job.Job job',
       javaCode: `
+        DAO     costs = (DAO) x.get("llmCostDAO");
+        LLMCost cost  = costs == null ? null : (LLMCost) costs.find(costKey_());
+        if ( cost == null ) {
+          job.out("No cost of " + getCostLabel() + ": add CostTrackingLLMService to the llmService stack to track it.");
+          return;
+        }
+
         job.out(String.format(Locale.ROOT,
           "Cost of %s%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
           getCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
-          cost_[0], cost_[1], cost_[2], cost_[3], getDryRun() ? "at most " : "", cost_[4]));
+          cost.getCalls(), cost.getInputTokens(), cost.getCacheReadTokens(), cost.getCacheWriteTokens(),
+          getDryRun() ? "at most " : "", cost.getOutputTokens()));
+      `
+    },
+    {
+      name: 'costKey_',
+      documentation: 'The key of this run\'s record in llmCostDAO.',
+      type: 'foam.core.ai.llm.LLMCost',
+      javaCode: `
+        LLMCost key = new LLMCost();
+        key.setLabel(getCostLabel());
+        key.setDryRun(getDryRun());
+        return key;
       `
     },
     {
@@ -344,11 +362,6 @@ foam.CLASS({
         req.setPrompt(buildPrompt_(x, chunk, item, category));
 
         LLMResponse resp = llm.complete(x, req);
-        cost_[0]++;
-        cost_[1] += resp.getInputTokens();
-        cost_[2] += resp.getCacheReadTokens();
-        cost_[3] += resp.getCacheWriteTokens();
-        cost_[4] += resp.getOutputTokens();
 
         if ( "length".equals(resp.getStopReason()) ) {
           Loggers.logger(x, this).warning("Response truncated, skipping chunk", item,

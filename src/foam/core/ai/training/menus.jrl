@@ -99,3 +99,16 @@ p({
     "config": {"class": "foam.comics.v2.DAOControllerConfig", "daoKey": "evalResultDAO"}
   }
 })
+
+p({
+  "class": "foam.core.menu.Menu",
+  "id": "ml.llmCosts",
+  "parent": "ml",
+  "label": "LLM Costs",
+  "order": 9,
+  "authenticate": true,
+  "handler": {
+    "class": "foam.core.menu.DAOMenu2",
+    "config": {"class": "foam.comics.v2.DAOControllerConfig", "daoKey": "llmCostDAO"}
+  }
+})

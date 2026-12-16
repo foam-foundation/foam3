@@ -9,12 +9,15 @@ foam.CLASS({
   name: 'GeneratorCostTest',
   extends: 'foam.core.test.Test',
 
-  documentation: `A dataset generator adds up the tokens of its run's LLM
-    responses, and writes them to the job's output when the run is complete.`,
+  documentation: `A dataset generator writes the cost of its run, as
+    CostTrackingLLMService totals it in llmCostDAO, to the job's output when
+    the run is complete. Each run starts from zero.`,
 
   javaImports: [
     'foam.core.ai.dataset.AlpacaSample',
     'foam.core.ai.dataset.FileCrawler',
+    'foam.core.ai.llm.CostTrackingLLMService',
+    'foam.core.ai.llm.LLMCost',
     'foam.core.ai.llm.test.FixedLLMService',
     'foam.core.job.BatchJob',
     'foam.dao.MDAO',
@@ -37,8 +40,12 @@ foam.CLASS({
           throw new RuntimeException(e);
         }
 
-        FixedLLMService llm = new FixedLLMService();
-        X y = x.put("llmService", llm).put("datasetDAO", new MDAO(AlpacaSample.getOwnClassInfo()));
+        X y = x.put("llmCostDAO", new MDAO(LLMCost.getOwnClassInfo()))
+               .put("datasetDAO", new MDAO(AlpacaSample.getOwnClassInfo()));
+
+        CostTrackingLLMService tracker = new CostTrackingLLMService(y);
+        tracker.setDelegate(new FixedLLMService());
+        y = y.put("llmService", tracker);
 
         FileCrawler crawler = new FileCrawler(y);
         crawler.setSourcePaths(new String[] { dir.toString() });
@@ -48,14 +55,19 @@ foam.CLASS({
         gen.setCostLabel("test");
 
         // Each FixedLLMService reply: 10 new input, 5 cache read, 3 cache write, 20 output tokens.
-        expect(runOnce(y, gen).getOutput(),
-          "Cost of test: 3 calls, 30 input tokens, 15 cache read, 9 cache write, 60 output tokens.",
-          "the job's output has the run's totals");
+        String cost = "Cost of test: 3 calls, 30 input tokens, 15 cache read, 9 cache write, 60 output tokens.";
+        expect(runOnce(y, gen).getOutput(), cost, "the job's output has the run's totals");
+        expect(runOnce(y, gen).getOutput(), cost, "a second run starts from zero");
 
         gen.setDryRun(true);
         expect(runOnce(y, gen).getOutput(),
           "Cost of test (dry run, estimate): 3 calls, 30 input tokens, 15 cache read, 9 cache write, at most 60 output tokens.",
-          "a dry run's totals are marked as an estimate, and a second run starts from zero");
+          "a dry run's totals are marked as an estimate");
+
+        gen.setCostLabel("untracked");
+        expect(runOnce(y.put("llmService", new FixedLLMService()), gen).getOutput(),
+          "No cost of untracked: add CostTrackingLLMService to the llmService stack to track it.",
+          "without the tracker, the job's output says how to track the cost");
       `
     },
     {

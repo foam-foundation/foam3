@@ -34,12 +34,18 @@ foam.CLASS({
     'java.util.Collections',
     'java.util.HashMap',
     'java.util.List',
+    'java.util.Locale',
     'java.util.Map',
     'org.json.JSONArray',
     'org.json.JSONObject',
     'java.util.regex.Matcher',
     'java.util.regex.Pattern'
   ],
+
+  javaCode: `
+    // This run's LLM usage, from the responses: { calls, input, cache read, cache write, output } tokens.
+    private long[] cost_ = new long[5];
+  `,
 
   properties: [
     {
@@ -104,6 +110,25 @@ foam.CLASS({
       value: 2048
     },
     {
+      class: 'Boolean',
+      name: 'dryRun',
+      documentation: `
+        Build every prompt, but call no model and store nothing, to find out
+        what a run would cost before making it. When the run is complete, the
+        job's output has the estimate. Submit a dry run with an empty runKey,
+        so it writes no checkpoints a real run would then skip.
+      `
+    },
+    {
+      class: 'String',
+      name: 'costLabel',
+      documentation: `
+        The label this run's LLM cost is totalled under, e.g. dataset/foam3.
+        Sent as the request's agentName, which CostTrackingLLMService totals by.
+      `,
+      value: 'dataset'
+    },
+    {
       class: 'StringArray',
       name: 'priorityPaths',
       documentation: `
@@ -159,6 +184,8 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
+        cost_ = new long[5];
+
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
           ? Arrays.asList(explicit)
@@ -251,7 +278,7 @@ foam.CLASS({
           if ( c.trim().length() < 80 ) continue;
           try {
             String json = callLLM_(x, c, item, category, llm);
-            if ( json == null ) continue;
+            if ( foam.util.SafetyUtil.isEmpty(json) ) continue;
             stored += parseAndStore_(x, json, item, category, dao);
           } catch ( Exception e ) {
             Loggers.logger(x, this).error("LLM/store error for chunk", item, e);
@@ -259,6 +286,16 @@ foam.CLASS({
         }
         if ( stored > 0 )
           Loggers.logger(x, this).info(item, stored, "samples");
+      `
+    },
+    {
+      name: 'completeBatches',
+      args: 'Context x, foam.core.job.Job job',
+      javaCode: `
+        job.out(String.format(Locale.ROOT,
+          "Cost of %s%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
+          getCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
+          cost_[0], cost_[1], cost_[2], cost_[3], getDryRun() ? "at most " : "", cost_[4]));
       `
     },
     {
@@ -299,12 +336,19 @@ foam.CLASS({
         if ( ! getLlmModel().isEmpty() ) opts.setModel(getLlmModel());
         opts.setMaxTokens(getMaxTokens());
         opts.setTemperature(0.7f);
+        opts.setDryRun(getDryRun());
+        opts.setAgentName(getCostLabel());
 
         CompletionRequest req = new CompletionRequest();
         req.setOptions(opts);
         req.setPrompt(buildPrompt_(x, chunk, item, category));
 
         LLMResponse resp = llm.complete(x, req);
+        cost_[0]++;
+        cost_[1] += resp.getInputTokens();
+        cost_[2] += resp.getCacheReadTokens();
+        cost_[3] += resp.getCacheWriteTokens();
+        cost_[4] += resp.getOutputTokens();
 
         if ( "length".equals(resp.getStopReason()) ) {
           Loggers.logger(x, this).warning("Response truncated, skipping chunk", item,

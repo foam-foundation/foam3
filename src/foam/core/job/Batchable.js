@@ -26,6 +26,18 @@ foam.INTERFACE({
       name: 'processBatch',
       args: 'Context x, String item',
       documentation: 'Process one item. Called only when the item has no checkpoint record.'
+    },
+    {
+      name: 'completeBatches',
+      args: 'Context x, foam.core.job.Job job',
+      documentation: `
+        Called once after the last item, for work on the run as a whole: a
+        summary with job.out(), or final cleanup. Not called when the job is
+        suspended.
+      `,
+      javaCode: `
+        // Nothing to do by default.
+      `
     }
   ]
 });

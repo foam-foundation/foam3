@@ -15,6 +15,7 @@ foam.CLASS({
     retention sweep only takes finished Jobs that are old enough.`,
 
   javaImports: [
+    'foam.core.job.BatchJob',
     'foam.core.job.Job',
     'foam.core.job.JobStatus',
     'foam.core.job.RemoveOldJobsAgent',
@@ -62,6 +63,7 @@ foam.CLASS({
         testGroupSurvivesAThrowingSave(jobDAO);
         testNoGroupRunsTogether(jobDAO);
         testResentQueuedJobRunsOnce(jobDAO);
+        testBatchJobCompletes(jobDAO);
       `
     },
     {
@@ -238,6 +240,25 @@ foam.CLASS({
         Job done = awaitJob(jobDAO, submitted.getId());
         test(done.getStatus() == JobStatus.COMPLETED,
           "a job that outlives its submit still completes, actual: " + done.getStatus());
+      `
+    },
+    {
+      name: 'testBatchJobCompletes',
+      documentation: 'BatchJob calls the delegate\'s completeBatches() once, after the last item.',
+      args: 'foam.dao.DAO jobDAO',
+      javaCode: `
+        RecordingBatchable delegate = new RecordingBatchable();
+        delegate.setItems(new String[] { "a", "b", "c" });
+
+        BatchJob job = new BatchJob();
+        job.setDelegate(delegate);
+
+        Job done = awaitJob(jobDAO, ((Job) jobDAO.put(job)).getId());
+
+        test(done.getStatus() == JobStatus.COMPLETED,
+          "the batch job completes, actual: " + done.getStatus());
+        test("completed after 3 items".equals(done.getOutput()),
+          "completeBatches runs once, after every item, actual: " + done.getOutput());
       `
     },
     {

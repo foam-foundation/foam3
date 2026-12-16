@@ -407,6 +407,15 @@ foam.CLASS({
       args: 'Context x, Object messages, foam.ai.llm.LLMOptions options',
       javaCode: `
         JSONObject body = (JSONObject) requestBody(messages, options);
+
+        // A dry run sends nothing: it answers with an estimate of the call's tokens, a
+        // quarter of the request's characters in, and at most maxTokens out.
+        if ( options.getDryRun() ) {
+          LLMResponse estimate = new LLMResponse();
+          estimate.setInputTokens(body.toString().length() / 4);
+          estimate.setOutputTokens(options.getMaxTokens());
+          return estimate;
+        }
         LLMProgress progress = (LLMProgress) x.get("llmProgress");
         JSONObject reply;
         try {

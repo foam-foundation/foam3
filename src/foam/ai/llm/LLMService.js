@@ -198,6 +198,16 @@ foam.CLASS({
         it. For a caller that keeps its own history, such as a chat screen
         that sends its earlier messages with every call.
       `
+    },
+    {
+      class: 'Boolean',
+      name: 'dryRun',
+      documentation: `
+        Don't call the model, so a caller can find out what a run would cost
+        before making it. A provider sends nothing, and answers with no content
+        and an estimate of the call's tokens: a quarter of the request's
+        characters as input, and maxTokens as the most output.
+      `
     }
   ]
 });

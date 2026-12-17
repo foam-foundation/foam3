@@ -324,8 +324,8 @@ foam.CLASS({
 
         long calls = ((Count) sums[0]).getValue();
         if ( calls == 0 ) {
-          job.out("No LLM usage of " + getCostLabel() + " recorded during this job. If the job made calls, " +
-            "add CostTrackingLLMService to the llmService stack to track them.");
+          job.out("No LLM usage of " + getCostLabel() + " recorded. " +
+            "To track it, add CostTrackingLLMService to the llmService stack in its CSpec.");
           return;
         }
 

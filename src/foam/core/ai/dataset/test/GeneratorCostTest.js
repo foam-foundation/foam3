@@ -74,7 +74,7 @@ foam.CLASS({
           "a dry run's totals are marked as an estimate, apart from real calls");
 
         expect(runOnce(y.put("llmService", new FixedLLMService()), generator(y, crawler, "untracked", false)).getOutput(),
-          "No LLM usage of untracked recorded during this job. If the job made calls, add CostTrackingLLMService to the llmService stack to track them.",
+          "No LLM usage of untracked recorded. To track it, add CostTrackingLLMService to the llmService stack in its CSpec.",
           "without the tracker, the job's output says how to track the cost");
       `
     },

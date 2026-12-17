@@ -1,1 +1,1 @@
-p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes its run's cost from llmCostDAO to the job's output when the run is complete, starting each run from zero and marking a dry run as an estimate"})
+p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes its run's cost from llmCostDAO to the job's output when the run is complete, under a label of its own that a resumed run keeps, and marks a dry run as an estimate"})

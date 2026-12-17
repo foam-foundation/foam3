@@ -30,6 +30,8 @@ foam.CLASS({
     'foam.core.ai.llm.LLMCost',
     'foam.core.logger.Loggers',
     'foam.dao.DAO',
+    'java.time.LocalDateTime',
+    'java.time.format.DateTimeFormatter',
     'java.util.ArrayList',
     'java.util.Arrays',
     'java.util.Collections',
@@ -119,11 +121,25 @@ foam.CLASS({
       class: 'String',
       name: 'costLabel',
       documentation: `
-        The label this run's LLM cost is totalled under in llmCostDAO, e.g.
-        dataset/foam3. Sent as the request's agentName, which
-        CostTrackingLLMService totals by.
+        What this generator's runs are, e.g. dataset/foam3. Each run's cost is
+        totalled under runCostLabel, which adds the time the run started.
       `,
       value: 'dataset'
+    },
+    {
+      class: 'String',
+      name: 'runCostLabel',
+      documentation: `
+        The label this run's LLM cost is totalled under in llmCostDAO:
+        costLabel and the time it is first read, so each run has a record of
+        its own. The generator is saved with its job, so a resumed run keeps
+        the label and adds to the same total. Sent as the request's
+        agentName, which CostTrackingLLMService totals by.
+      `,
+      visibility: 'RO',
+      javaFactory: `
+        return getCostLabel() + " " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+      `
     },
     {
       class: 'StringArray',
@@ -181,10 +197,6 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
-        // Each run starts from zero.
-        DAO costs = (DAO) x.get("llmCostDAO");
-        if ( costs != null ) costs.remove(costKey_());
-
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
           ? Arrays.asList(explicit)
@@ -294,13 +306,13 @@ foam.CLASS({
         DAO     costs = (DAO) x.get("llmCostDAO");
         LLMCost cost  = costs == null ? null : (LLMCost) costs.find(costKey_());
         if ( cost == null ) {
-          job.out("No cost of " + getCostLabel() + ": add CostTrackingLLMService to the llmService stack to track it.");
+          job.out("No cost of " + getRunCostLabel() + ": add CostTrackingLLMService to the llmService stack to track it.");
           return;
         }
 
         job.out(String.format(Locale.ROOT,
           "Cost of %s%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
-          getCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
+          getRunCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
           cost.getCalls(), cost.getInputTokens(), cost.getCacheReadTokens(), cost.getCacheWriteTokens(),
           getDryRun() ? "at most " : "", cost.getOutputTokens()));
       `
@@ -311,7 +323,7 @@ foam.CLASS({
       type: 'foam.core.ai.llm.LLMCost',
       javaCode: `
         LLMCost key = new LLMCost();
-        key.setLabel(getCostLabel());
+        key.setLabel(getRunCostLabel());
         key.setDryRun(getDryRun());
         return key;
       `
@@ -355,7 +367,7 @@ foam.CLASS({
         opts.setMaxTokens(getMaxTokens());
         opts.setTemperature(0.7f);
         opts.setDryRun(getDryRun());
-        opts.setAgentName(getCostLabel());
+        opts.setAgentName(getRunCostLabel());
 
         CompletionRequest req = new CompletionRequest();
         req.setOptions(opts);

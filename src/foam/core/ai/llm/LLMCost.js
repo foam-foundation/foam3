@@ -55,7 +55,7 @@ foam.CLASS({
 
   methods: [
     {
-      name: 'add',
+      name: 'accumulate',
       documentation: 'Adds one call and the tokens of its response.',
       args: 'foam.ai.llm.LLMResponse response',
       javaCode: `

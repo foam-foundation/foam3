@@ -28,7 +28,7 @@ foam.CLASS({
       name: 'complete',
       javaCode: `
         LLMResponse response = getDelegate().complete(x, request);
-        add_(request.getOptions(), response);
+        accumulateCost_(request.getOptions(), response);
         return response;
       `
     },
@@ -36,12 +36,12 @@ foam.CLASS({
       name: 'chat',
       javaCode: `
         LLMResponse response = getDelegate().chat(x, request);
-        add_(request.getOptions(), response);
+        accumulateCost_(request.getOptions(), response);
         return response;
       `
     },
     {
-      name: 'add_',
+      name: 'accumulateCost_',
       documentation: `Adds the response to its record. Runs in the service's own context, so
         the call's user needs no permission on llmCostDAO.`,
       args: 'foam.ai.llm.LLMOptions options, foam.ai.llm.LLMResponse response',
@@ -56,7 +56,7 @@ foam.CLASS({
 
         LLMCost cost = (LLMCost) dao.find(key);
         cost = cost == null ? key : (LLMCost) cost.fclone();
-        cost.add(response);
+        cost.accumulate(response);
         dao.put(cost);
       `
     }

@@ -10,12 +10,11 @@ foam.CLASS({
   extends: 'foam.ai.llm.ProxyLLMService',
 
   documentation: `
-    Decorator that totals the tokens of every call by its agentName, in an
-    LLMCost record of llmCostDAO, the way PMLLMService hands its timings to
-    pmLogger. Stack via CSpec decorators like LoggingLLMService.
+    Decorator that records the tokens of every call, labelled by its
+    agentName, as an LLMCost in llmCostDAO, the way PMLLMService hands its
+    timings to pmLogger. Stack via CSpec decorators like LoggingLLMService.
 
-    A dry run (options.dryRun) adds the provider's estimate, to a record of
-    its own.
+    A dry run (options.dryRun) records the provider's estimate.
   `,
 
   javaImports: [
@@ -28,7 +27,7 @@ foam.CLASS({
       name: 'complete',
       javaCode: `
         LLMResponse response = getDelegate().complete(x, request);
-        accumulateCost_(request.getOptions(), response);
+        recordCost_(request.getOptions(), response);
         return response;
       `
     },
@@ -36,27 +35,26 @@ foam.CLASS({
       name: 'chat',
       javaCode: `
         LLMResponse response = getDelegate().chat(x, request);
-        accumulateCost_(request.getOptions(), response);
+        recordCost_(request.getOptions(), response);
         return response;
       `
     },
     {
-      name: 'accumulateCost_',
-      documentation: `Adds the response to its record. Runs in the service's own context, so
-        the call's user needs no permission on llmCostDAO.`,
+      name: 'recordCost_',
+      documentation: `Records the call's tokens. Runs in the service's own context, so the
+        call's user needs no permission on llmCostDAO.`,
       args: 'foam.ai.llm.LLMOptions options, foam.ai.llm.LLMResponse response',
-      synchronized: true,
       javaCode: `
         DAO dao = (DAO) getX().get("llmCostDAO");
         if ( dao == null ) return;
 
-        LLMCost key = new LLMCost();
-        key.setLabel(options.getAgentName());
-        key.setDryRun(options.getDryRun());
-
-        LLMCost cost = (LLMCost) dao.find(key);
-        cost = cost == null ? key : (LLMCost) cost.fclone();
-        cost.accumulate(response);
+        LLMCost cost = new LLMCost();
+        cost.setLabel(options.getAgentName());
+        cost.setDryRun(options.getDryRun());
+        cost.setInputTokens(response.getInputTokens());
+        cost.setCacheReadTokens(response.getCacheReadTokens());
+        cost.setCacheWriteTokens(response.getCacheWriteTokens());
+        cost.setOutputTokens(response.getOutputTokens());
         dao.put(cost);
       `
     }

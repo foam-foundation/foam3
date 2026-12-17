@@ -38,8 +38,9 @@ p({
 //   Ollama: no credential needed — OllamaLLMService.Builder(x).build() directly
 
 // ── LLM costs ──
-// In memory: the tokens of LLM calls since the server started, by label,
-// as CostTrackingLLMService totals them when it is in the llmService stack.
+// In memory: the tokens of each LLM call since the server started, as
+// CostTrackingLLMService records them when it is in the llmService stack.
+// Capped at the newest 100,000 calls; an app can change the cap in its own CSpec.
 p({
   "class": "foam.core.boot.CSpec",
   "name": "llmCostDAO",
@@ -47,7 +48,13 @@ p({
   "serviceScript": """
     return new foam.dao.EasyDAO.Builder(x)
       .setOf(foam.core.ai.llm.LLMCost.getOwnClassInfo())
+      .setSeqNo(true)
       .setJournalType(foam.dao.JournalType.NO_JOURNAL)
+      .setFixedSize(new foam.dao.FixedSizeDAO.Builder(x)
+        .setComparator(foam.mlang.MLang.DESC(foam.core.ai.llm.LLMCost.ID))
+        .setSize(100000)
+        .build())
+      .setRuler(false)
       .build();
   """,
   "client": "{\"of\":\"foam.core.ai.llm.LLMCost\"}"

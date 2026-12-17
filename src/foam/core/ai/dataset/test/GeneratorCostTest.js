@@ -9,9 +9,8 @@ foam.CLASS({
   name: 'GeneratorCostTest',
   extends: 'foam.core.test.Test',
 
-  documentation: `A dataset generator writes the cost of its run, as
-    CostTrackingLLMService totals it in llmCostDAO, to the job's output when
-    the run is complete. Each job has a label of its own.`,
+  documentation: `A dataset generator writes a summary of the calls recorded
+    under its costLabel in llmCostDAO while its job ran to the job's output.`,
 
   javaImports: [
     'foam.core.ai.dataset.AlpacaSample',
@@ -20,6 +19,9 @@ foam.CLASS({
     'foam.core.ai.llm.LLMCost',
     'foam.core.ai.llm.test.FixedLLMService',
     'foam.core.job.BatchJob',
+    'foam.dao.DAO',
+    'foam.dao.EasyDAO',
+    'foam.dao.JournalType',
     'foam.dao.MDAO',
     'foam.lang.X',
     'java.nio.file.Files',
@@ -40,7 +42,15 @@ foam.CLASS({
           throw new RuntimeException(e);
         }
 
-        X y = x.put("llmCostDAO", new MDAO(LLMCost.getOwnClassInfo()))
+        // Built like llmCostDAO's CSpec, which numbers the records and sets created.
+        DAO costs = new EasyDAO.Builder(x)
+          .setOf(LLMCost.getOwnClassInfo())
+          .setSeqNo(true)
+          .setJournalType(JournalType.NO_JOURNAL)
+          .setAuthorize(false)
+          .setRuler(false)
+          .build();
+        X y = x.put("llmCostDAO", costs)
                .put("datasetDAO", new MDAO(AlpacaSample.getOwnClassInfo()));
 
         CostTrackingLLMService tracker = new CostTrackingLLMService(y);
@@ -51,26 +61,20 @@ foam.CLASS({
         crawler.setSourcePaths(new String[] { dir.toString() });
 
         // Each FixedLLMService reply: 10 new input, 5 cache read, 3 cache write, 20 output tokens.
-        ParagraphDatasetGenerator gen = generator(y, crawler, "test", false);
-        expect(runOnce(y, gen).getOutput(),
-          "Cost of " + gen.getRunCostLabel() + ": 3 calls, 30 input tokens, 15 cache read, 9 cache write, 60 output tokens.",
-          "the job's output has the run's totals");
-        test(gen.getRunCostLabel().startsWith("test "), "the run's label is costLabel and the time, actual: " + gen.getRunCostLabel());
+        String cost = "LLM usage of test during this job: 3 calls, 30 input tokens, 15 cache read, 9 cache write, 60 output tokens.";
+        expect(runOnce(y, generator(y, crawler, "test", false)).getOutput(), cost, "the job's output has the run's totals");
 
-        String label = gen.getRunCostLabel();
-        expect(runOnce(y, gen).getOutput(),
-          "Cost of " + label + ": 6 calls, 60 input tokens, 30 cache read, 18 cache write, 120 output tokens.",
-          "the same generator adds to its own record");
+        // A call in the same millisecond as the next run's start would count for that run too.
+        try { Thread.sleep(5); } catch ( InterruptedException e ) { }
+        expect(runOnce(y, generator(y, crawler, "test", false)).getOutput(), cost,
+          "a second run under the same label adds up only its own calls");
 
-        gen = generator(y, crawler, "test", true);
-        expect(runOnce(y, gen).getOutput(),
-          "Cost of " + gen.getRunCostLabel() + " (dry run, estimate): 3 calls, 30 input tokens, 15 cache read, 9 cache write, at most 60 output tokens.",
-          "a dry run's totals are marked as an estimate");
+        expect(runOnce(y, generator(y, crawler, "test", true)).getOutput(),
+          "LLM usage of test during this job (dry run, estimate): 3 calls, 30 input tokens, 15 cache read, 9 cache write, at most 60 output tokens.",
+          "a dry run's totals are marked as an estimate, apart from real calls");
 
-        // A label of its own: runs started in the same second share one.
-        gen = generator(y, crawler, "untracked", false);
-        expect(runOnce(y.put("llmService", new FixedLLMService()), gen).getOutput(),
-          "No cost of " + gen.getRunCostLabel() + ": add CostTrackingLLMService to the llmService stack to track it.",
+        expect(runOnce(y.put("llmService", new FixedLLMService()), generator(y, crawler, "untracked", false)).getOutput(),
+          "No LLM usage of untracked recorded during this job. If the job made calls, add CostTrackingLLMService to the llmService stack to track them.",
           "without the tracker, the job's output says how to track the cost");
       `
     },

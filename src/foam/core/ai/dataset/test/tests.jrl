@@ -1,1 +1,1 @@
-p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator totals the tokens of its run's LLM responses and reports them in the job's output when the run is complete, marked as an estimate for a dry run"})
+p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes a summary of the calls recorded under its costLabel while its job ran to the job's output, marking a dry run as an estimate"})

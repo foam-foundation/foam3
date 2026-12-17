@@ -27,11 +27,17 @@ foam.CLASS({
     'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
     'foam.ai.llm.LLMService',
+    'foam.core.ai.llm.LLMCost',
     'foam.core.logger.Loggers',
     'foam.dao.DAO',
+    'foam.dao.Sink',
+    'foam.mlang.sink.Count',
+    'foam.mlang.sink.Sequence',
+    'foam.mlang.sink.Sum',
     'java.util.ArrayList',
     'java.util.Arrays',
     'java.util.Collections',
+    'java.util.Date',
     'java.util.HashMap',
     'java.util.List',
     'java.util.Locale',
@@ -39,13 +45,9 @@ foam.CLASS({
     'org.json.JSONArray',
     'org.json.JSONObject',
     'java.util.regex.Matcher',
-    'java.util.regex.Pattern'
+    'java.util.regex.Pattern',
+    'static foam.mlang.MLang.*'
   ],
-
-  javaCode: `
-    // This run's LLM usage, from the responses: { calls, input, cache read, cache write, output } tokens.
-    private long[] cost_ = new long[5];
-  `,
 
   properties: [
     {
@@ -123,10 +125,20 @@ foam.CLASS({
       class: 'String',
       name: 'costLabel',
       documentation: `
-        The label this run's LLM cost is totalled under, e.g. dataset/foam3.
-        Sent as the request's agentName, which CostTrackingLLMService totals by.
+        The label this generator's LLM calls are recorded under in
+        llmCostDAO, e.g. dataset/foam3. Sent as the request's agentName,
+        which CostTrackingLLMService labels each call with.
       `,
       value: 'dataset'
+    },
+    {
+      class: 'DateTime',
+      name: 'startedAt',
+      documentation: `
+        When the run started, set by collectBatches. completeBatches adds up
+        the calls recorded under costLabel from then on.
+      `,
+      visibility: 'RO'
     },
     {
       class: 'StringArray',
@@ -184,7 +196,7 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
-        cost_ = new long[5];
+        setStartedAt(new Date());
 
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
@@ -291,11 +303,37 @@ foam.CLASS({
     {
       name: 'completeBatches',
       args: 'Context x, foam.core.job.Job job',
+      documentation: `Writes a summary of the calls recorded under costLabel while the job ran.
+        It is approximate: other calls under the same label in that time are included.`,
       javaCode: `
+        Sink[] sums = new Sink[] {
+          COUNT(),
+          SUM(LLMCost.INPUT_TOKENS),
+          SUM(LLMCost.CACHE_READ_TOKENS),
+          SUM(LLMCost.CACHE_WRITE_TOKENS),
+          SUM(LLMCost.OUTPUT_TOKENS)
+        };
+        DAO costs = (DAO) x.get("llmCostDAO");
+        if ( costs != null ) {
+          costs.where(AND(
+            EQ(LLMCost.LABEL,    getCostLabel()),
+            EQ(LLMCost.DRY_RUN,  getDryRun()),
+            GTE(LLMCost.CREATED, getStartedAt())
+          )).select(new Sequence.Builder(x).setArgs(sums).build());
+        }
+
+        long calls = ((Count) sums[0]).getValue();
+        if ( calls == 0 ) {
+          job.out("No LLM usage of " + getCostLabel() + " recorded during this job. If the job made calls, " +
+            "add CostTrackingLLMService to the llmService stack to track them.");
+          return;
+        }
+
         job.out(String.format(Locale.ROOT,
-          "Cost of %s%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
-          getCostLabel(), getDryRun() ? " (dry run, estimate)" : "",
-          cost_[0], cost_[1], cost_[2], cost_[3], getDryRun() ? "at most " : "", cost_[4]));
+          "LLM usage of %s during this job%s: %,d calls, %,d input tokens, %,d cache read, %,d cache write, %s%,d output tokens.",
+          getCostLabel(), getDryRun() ? " (dry run, estimate)" : "", calls,
+          (long) ((Sum) sums[1]).getValue(), (long) ((Sum) sums[2]).getValue(), (long) ((Sum) sums[3]).getValue(),
+          getDryRun() ? "at most " : "", (long) ((Sum) sums[4]).getValue()));
       `
     },
     {
@@ -344,11 +382,6 @@ foam.CLASS({
         req.setPrompt(buildPrompt_(x, chunk, item, category));
 
         LLMResponse resp = llm.complete(x, req);
-        cost_[0]++;
-        cost_[1] += resp.getInputTokens();
-        cost_[2] += resp.getCacheReadTokens();
-        cost_[3] += resp.getCacheWriteTokens();
-        cost_[4] += resp.getOutputTokens();
 
         if ( "length".equals(resp.getStopReason()) ) {
           Loggers.logger(x, this).warning("Response truncated, skipping chunk", item,

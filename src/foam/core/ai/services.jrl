@@ -37,6 +37,29 @@ p({
 //   "foam/llm/deepseek" + foam.core.ai.llm.provider.DeepSeekLLMService
 //   Ollama: no credential needed — OllamaLLMService.Builder(x).build() directly
 
+// ── LLM costs ──
+// In memory: the tokens of each LLM call since the server started, as
+// CostTrackingLLMService records them when it is in the llmService stack.
+// Capped at the newest 100,000 calls; an app can change the cap in its own CSpec.
+p({
+  "class": "foam.core.boot.CSpec",
+  "name": "llmCostDAO",
+  "serve": true,
+  "serviceScript": """
+    return new foam.dao.EasyDAO.Builder(x)
+      .setOf(foam.core.ai.llm.LLMCost.getOwnClassInfo())
+      .setSeqNo(true)
+      .setJournalType(foam.dao.JournalType.NO_JOURNAL)
+      .setFixedSize(new foam.dao.FixedSizeDAO.Builder(x)
+        .setComparator(foam.mlang.MLang.DESC(foam.core.ai.llm.LLMCost.ID))
+        .setSize(100000)
+        .build())
+      .setRuler(false)
+      .build();
+  """,
+  "client": "{\"of\":\"foam.core.ai.llm.LLMCost\"}"
+})
+
 // ── Embedding service — default provider: Ollama ──
 // To swap provider, replace OllamaEmbeddingServiceImpl with another EmbeddingService impl.
 p({

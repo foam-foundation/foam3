@@ -11,8 +11,7 @@ foam.CLASS({
 
   documentation: `A dataset generator writes the cost of its run, as
     CostTrackingLLMService totals it in llmCostDAO, to the job's output when
-    the run is complete. Each run has a label of its own, which a resumed run
-    keeps.`,
+    the run is complete. Each job has a label of its own.`,
 
   javaImports: [
     'foam.core.ai.dataset.AlpacaSample',
@@ -61,7 +60,7 @@ foam.CLASS({
         String label = gen.getRunCostLabel();
         expect(runOnce(y, gen).getOutput(),
           "Cost of " + label + ": 6 calls, 60 input tokens, 30 cache read, 18 cache write, 120 output tokens.",
-          "a resumed run keeps its label and adds to its total");
+          "the same generator adds to its own record");
 
         gen = generator(y, crawler, "test", true);
         expect(runOnce(y, gen).getOutput(),

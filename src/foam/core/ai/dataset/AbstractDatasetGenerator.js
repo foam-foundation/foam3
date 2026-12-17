@@ -121,8 +121,8 @@ foam.CLASS({
       class: 'String',
       name: 'costLabel',
       documentation: `
-        What this generator's runs are, e.g. dataset/foam3. Each run's cost is
-        totalled under runCostLabel, which adds the time the run started.
+        What this generator's runs are, e.g. dataset/foam3. Each job's cost is
+        totalled under runCostLabel, which adds the time.
       `,
       value: 'dataset'
     },
@@ -130,11 +130,11 @@ foam.CLASS({
       class: 'String',
       name: 'runCostLabel',
       documentation: `
-        The label this run's LLM cost is totalled under in llmCostDAO:
-        costLabel and the time it is first read, so each run has a record of
-        its own. The generator is saved with its job, so a resumed run keeps
-        the label and adds to the same total. Sent as the request's
-        agentName, which CostTrackingLLMService totals by.
+        The label this job's LLM cost is totalled under in llmCostDAO:
+        costLabel and the time the job first reads it, so each job has a
+        record of its own. A run resumed with the same runKey is a new job,
+        with a record of its own. Sent as the request's agentName, which
+        CostTrackingLLMService totals by.
       `,
       visibility: 'RO',
       javaFactory: `

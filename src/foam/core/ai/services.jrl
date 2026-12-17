@@ -54,6 +54,7 @@ p({
         .setComparator(foam.mlang.MLang.DESC(foam.core.ai.llm.LLMCost.ID))
         .setSize(100000)
         .build())
+      .setOrder(new foam.mlang.order.Comparator[] { foam.mlang.MLang.DESC(foam.core.ai.llm.LLMCost.ID) })
       .setRuler(false)
       .build();
   """,

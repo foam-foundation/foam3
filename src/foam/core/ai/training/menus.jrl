@@ -109,6 +109,14 @@ p({
   "authenticate": true,
   "handler": {
     "class": "foam.core.menu.DAOMenu2",
-    "config": {"class": "foam.comics.v2.DAOControllerConfig", "daoKey": "llmCostDAO"}
+    "config": {
+      "class": "foam.comics.v2.DAOControllerConfig",
+      "daoKey": "llmCostDAO",
+      "browseTitle": "LLM Costs",
+      "createPredicate": {"class": "foam.mlang.predicate.False"},
+      "copyPredicate":   {"class": "foam.mlang.predicate.False"},
+      "editPredicate":   {"class": "foam.mlang.predicate.False"},
+      "importPredicate": {"class": "foam.mlang.predicate.False"}
+    }
   }
 })

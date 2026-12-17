@@ -61,6 +61,7 @@ foam.CLASS({
 
         LLMCost first = (LLMCost) records.get(0);
         expect(first.getLabel(), "test", "a record is labelled by the call's agentName");
+        expect(first.getModel(), "fixed", "a record has the model that answered");
         test(! first.getDryRun(), "a real call's record is not a dry run");
         test(first.getCreated() != null, "a record has the time it was made");
         expect(first.getInputTokens() + " " + first.getCacheReadTokens() + " " + first.getCacheWriteTokens() + " " + first.getOutputTokens(),
@@ -72,6 +73,7 @@ foam.CLASS({
         test(SafetyUtil.isEmpty(response.getContent()), "a dry run's response has no content");
         test(response.getInputTokens() > 0, "a dry run estimates the input tokens, actual: " + response.getInputTokens());
         expect(response.getOutputTokens(), 100, "a dry run's output is at most maxTokens");
+        test(! SafetyUtil.isEmpty(response.getModel()), "a dry run's estimate names the model it is for");
       `
     },
     {

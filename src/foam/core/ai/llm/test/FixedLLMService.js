@@ -38,6 +38,7 @@ foam.CLASS({
         setCalls(getCalls() + 1);
         LLMResponse response = new LLMResponse();
         response.setContent("reply");
+        response.setModel("fixed");
         response.setInputTokens(10);
         response.setCacheReadTokens(5);
         response.setCacheWriteTokens(3);

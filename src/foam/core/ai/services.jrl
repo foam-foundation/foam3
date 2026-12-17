@@ -58,7 +58,7 @@ p({
       .setRuler(false)
       .build();
   """,
-  "client": "{\"of\":\"foam.core.ai.llm.LLMCost\"}"
+  "client": "{\"of\":\"foam.core.ai.llm.LLMCost\", \"cache\":false}"
 })
 
 // ── Embedding service — default provider: Ollama ──

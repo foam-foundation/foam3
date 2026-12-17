@@ -412,6 +412,7 @@ foam.CLASS({
         // quarter of the request's characters in, and at most maxTokens out.
         if ( options.getDryRun() ) {
           LLMResponse estimate = new LLMResponse();
+          estimate.setModel(body.optString("model"));
           estimate.setInputTokens(body.toString().length() / 4);
           estimate.setOutputTokens(options.getMaxTokens());
           return estimate;

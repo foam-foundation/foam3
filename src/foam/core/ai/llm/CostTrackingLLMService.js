@@ -50,6 +50,7 @@ foam.CLASS({
 
         LLMCost cost = new LLMCost();
         cost.setLabel(options.getAgentName());
+        cost.setModel(response.getModel());
         cost.setDryRun(options.getDryRun());
         cost.setInputTokens(response.getInputTokens());
         cost.setCacheReadTokens(response.getCacheReadTokens());

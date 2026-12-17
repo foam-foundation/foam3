@@ -2084,6 +2084,15 @@ Three things are handed to the formatter, and together they make it flexible:
 - **`value`** — the value of *this* property for the row (e.g. the `ingredient` id).
 - **`obj`** — the whole **row object** (the `IngredientAmount`), so you can read its *other* properties. (The cell's `data` is this same row object, which is why the formatter can equivalently reach it as `this.data`.)
 
+> ⚠️ **A table fetches only what it shows.** To stay fast, the browse table asks the DAO for just its visible columns, so in a table `obj` holds only those properties. A formatter that reads another property, say an `amount` cell that also prints `obj.unit` while the `unit` column is hidden, gets an empty value and no error. List the extra properties on the formatter's property, and the table fetches them too:
+>
+> ```javascript
+> dependsOnPropertiesWithNames: [ 'unit' ],
+> tableCellFormatter: function(value, obj) {
+>   this.add(value + ' ' + obj.unit);
+> }
+> ```
+
 Now the foreign-key problem comes back — in the table this time. The default formatter for `ingredient` prints `value`, which is the ingredient's **id** (a number): "what is ingredient 42?" all over again. We fixed the *form* with a picker; we fix the *table* with a custom `tableCellFormatter`, set on the same relationship `targetProperty` we configured above:
 
 ```javascript

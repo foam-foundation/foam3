@@ -17,7 +17,7 @@ foam.CLASS({
     kept apart. A dry run's tokens are an estimate.
   `,
 
-  tableColumns: [ 'created', 'label', 'dryRun', 'inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens' ],
+  tableColumns: [ 'created', 'label', 'model', 'inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens' ],
 
   properties: [
     {
@@ -33,6 +33,15 @@ foam.CLASS({
       class: 'String',
       name: 'label',
       documentation: 'The agentName of the call, such as a dataset generator\'s costLabel.'
+    },
+    {
+      class: 'String',
+      name: 'model',
+      documentation: 'The model that answered the call, or, for a dry run, the model the estimate is for.',
+      dependsOnPropertiesWithNames: [ 'dryRun' ],
+      tableCellFormatter: function(value, obj) {
+        this.add(obj.dryRun ? 'dry run: ' + value : value);
+      }
     },
     {
       class: 'Boolean',

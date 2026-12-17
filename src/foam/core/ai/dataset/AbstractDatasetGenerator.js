@@ -102,8 +102,7 @@ foam.CLASS({
     {
       class: 'String',
       name: 'llmModel',
-      documentation: 'Model id forwarded to LLMOptions. Empty = provider default.',
-      value: 'gpt-4o-mini'
+      documentation: 'Model id forwarded to LLMOptions. Empty = provider default.'
     },
     {
       class: 'Int',

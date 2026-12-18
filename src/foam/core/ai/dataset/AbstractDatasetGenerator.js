@@ -347,7 +347,7 @@ foam.CLASS({
       name: 'buildPrompt_',
       type: 'String',
       args: 'Context x, String chunk, String item, String category',
-      javaCode: `return "[category: " + category + "\\nSource chunk from " + item + ":\\n\\n" + chunk;`
+      javaCode: `return "[category: " + category + "]\\nSource chunk from " + item + ":\\n\\n" + chunk;`
     },
     {
       name: 'callLLM_',

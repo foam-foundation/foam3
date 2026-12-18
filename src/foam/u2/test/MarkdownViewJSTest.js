@@ -100,6 +100,16 @@ foam.CLASS({
       x.test(d && d.innerText.trim().replace(/ +/g, ' ') == 'hello there', 'the spans share one line, got ' + JSON.stringify(d && d.innerText));
       v.remove();
 
+      // Text sharing a line with a nested tag stays on that line, as **bold**
+      // does; only whole lines after it become paragraphs.
+      v = await render('<div>\nthis is a <b>test</b> **foo**bar\n\nSecond line.\n</div>\n');
+      d = q(v, 'div div');
+      var ps = d ? d.querySelectorAll('.mdParagraph') : [];
+      x.test(d && d.innerText.split('\n')[0].trim() == 'this is a test foobar', 'text around an inline tag stays on its line, got ' + JSON.stringify(d && d.innerText));
+      x.test(d && d.querySelector('b') && d.querySelector('strong'), 'the tag and inline markdown both render');
+      x.test(ps.length == 1 && ps[0].innerText.trim() == 'Second line.', 'a later whole line is a paragraph, got ' + ps.length);
+      v.remove();
+
       // A link target may hold one pair of parentheses, as a flow name does.
       v = await render('See [the guide](Client Programs (DOC)) for more.\n');
       var a = q(v, 'a');

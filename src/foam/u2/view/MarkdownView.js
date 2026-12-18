@@ -520,8 +520,35 @@ foam.CLASS({
         },
 
         function htmlContent(v) {
+          // v holds nested tags (functions) and the text between them (strings).
+          // The content is markdown, as in <details>, when some text has a line
+          // of its own; otherwise it stays plain text, or <b>x</b> would render
+          // as a paragraph. In markdown only whole lines are blocks: in
+          // "\nthis is a <b>test</b> foobar\n", "this is a " shares the <b>'s
+          // line, so it stays inline instead of becoming a paragraph above it.
+          // An element with an innerText property, like <example>, takes its
+          // text as source.
+          let g      = this.markdownGrammar;
+          let md     = v.some(p => foam.String.isInstance(p) && /\n\s*\S/.test(p));
+          let inline = s => ! s ? null : /\S/.test(s) ? g.parseString(s, 'inlineContent') : function() { this.add(s); };
+
+          let parts = v.map(p => {
+            if ( ! foam.String.isInstance(p) ) return p;
+            let first = p.indexOf('\n'), last = p.lastIndexOf('\n');
+            let head  = md && inline(first == -1 ? p : p.substring(0, first));
+            let body  = md && first != -1 && /\S/.test(p.substring(first, last + 1)) && g.parseString(p.substring(first, last + 1));
+            let tail  = md && first != -1 && inline(p.substring(last + 1));
+
+            return function() {
+              if ( ! md || this.cls_.getAxiomByName('innerText') ) { this.add(p); return; }
+              if ( head ) head.call(this);
+              if ( body ) body.forEach(f => this.call(f));
+              if ( tail ) tail.call(this);
+            };
+          });
+
           return function() {
-            v.forEach(f => this.call(f));
+            parts.forEach(f => this.call(f));
           };
         },
 
@@ -679,22 +706,6 @@ foam.CLASS({
         function inlineCode(v) {
           let self = this;
           return function() { this.start('code').addClass(self.myClass('inlineCode')).add(v); };
-        },
-
-        function htmlText(v) {
-          // Multi-line content inside a tag is block markdown -- the <details>
-          // case -- so parse it. A single line stays plain text, or <b>x</b>
-          // would render its text as a paragraph. An element with an innerText
-          // property, like <example>, takes its content as source text.
-          // A newline with nothing after it is only the line break before the
-          // closing tag: in "<h1>The <x>R</x>eactive documents.\n</h1>" the
-          // last piece, " documents.\n", stays text in the heading's line.
-          let fs = /\n\s*\S/.test(v) && this.markdownGrammar.parseString(v);
-
-          return function() {
-            if ( ! fs || this.cls_.getAxiomByName('innerText') ) this.add(v);
-            else fs.forEach(f => this.call(f));
-          };
         },
 
         function text(v) {

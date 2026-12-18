@@ -35,6 +35,7 @@ p({
       .setGuid(true)
       .setJournalType(foam.dao.JournalType.NO_JOURNAL)
       .setOf(foam.core.job.Job.getOwnClassInfo())
+      .setOrder(new foam.mlang.order.Comparator[] { foam.mlang.MLang.DESC(foam.core.job.Job.CREATED) })
       .build();
   """,
   "client": """

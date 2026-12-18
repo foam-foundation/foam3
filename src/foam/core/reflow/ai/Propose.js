@@ -109,6 +109,7 @@ foam.CLASS({
     {
       name: 'accept',
       label: '✓',
+      ariaLabel: 'Accept and run the proposed command',
       code: async function() {
         var made = await this.eval_(this.command);
         this.block.del();
@@ -118,6 +119,7 @@ foam.CLASS({
     {
       name: 'reject',
       label: '✕',
+      ariaLabel: 'Reject the proposed command',
       code: function() {
         this.block.del();
         this.decided_.resolve('The user rejected it, so it did not run.');

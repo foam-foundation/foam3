@@ -117,7 +117,6 @@ echo ${JAVA_OPTS} > ${APP_HOME}/logs/opts.txt
 # Get main class from the manifest
 MAIN_CLASS=$(unzip -p "${BIN_JAR}" META-INF/MANIFEST.MF | grep "Main-Class:" | awk '{print $2}' | tr -d '\r')
 
-# Launch using classpath with both JARs and library dependencies
-java -server -cp "${BIN_JAR}:${RES_JAR}:${APP_HOME}/lib/*" ${MAIN_CLASS}
-
-exit 0
+# Launch using classpath with both JARs and library dependencies.
+# exec makes the JVM the service's main process, so systemd sees its exit status.
+exec /usr/bin/java -server -cp "${BIN_JAR}:${RES_JAR}:${APP_HOME}/lib/*" ${MAIN_CLASS}

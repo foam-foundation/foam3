@@ -9,6 +9,8 @@ StartLimitBurst=3
 Type=simple
 Restart=always
 RestartSec=1
+# A JVM still running 10 s after SIGTERM is hung; send SIGKILL rather than wait the 90 s default.
+TimeoutStopSec=10
 ExecStart=FOAM_ROOT/bin/run.sh -AFOAM_ROOT -NAPP_NAME -VVERSION -WWEB_PORT
 User=USER
 Group=GROUP

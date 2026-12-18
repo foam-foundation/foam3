@@ -16,6 +16,8 @@ BACKUP=true
 CLUSTER=false
 UNIQUE=true
 RESTART=true
+STEP=all
+START_CHECK_SECONDS=15
 
 MACOS='darwin*'
 LINUXOS='linux-gnu'
@@ -54,6 +56,7 @@ function usage {
     info "  -N <app-name>     : Application name, also prefix of jar file"
     info "  -Q <true | false | path> : Persistent mnt path. true uses /mnt/name/HOSTNAME, false uses /mnt/name, path uses exact value. Defaults to true"
     info "  -R <true | false> : Issue systemd restart on succesful deployment, defaults to true"
+    info "  -S <all | stage | switch> : stage installs the new version beside the running one; switch stops, re-points and writes the unit; all does both. Defaults to all"
     info "  -U user name      : Configure to run application under this user (and group)"
     info "  -Y user id        : Confiugre to run application under this user id (and group id)"
     info "  -V version        : Application version"
@@ -61,7 +64,7 @@ function usage {
     info ""
 }
 
-while getopts "A:B:C:E:N:Q:R:T:U:V:W:Y:" opt ; do
+while getopts "A:B:C:E:N:Q:R:S:T:U:V:W:Y:" opt ; do
     case $opt in
         A) APP_HOME=${OPTARG};;
         B) BACKUP=${OPTARG};;
@@ -70,6 +73,7 @@ while getopts "A:B:C:E:N:Q:R:T:U:V:W:Y:" opt ; do
         N) APP_NAME=${OPTARG};;
         Q) UNIQUE=${OPTARG};;
         R) RESTART=${OPTARG};;
+        S) STEP=${OPTARG};;
         T) FOAM_TARBALL=${OPTARG};;
         U) USER=${OPTARG};;
         V) VERSION=${OPTARG};;
@@ -85,6 +89,7 @@ if [ -n "${APP_HOME}" ]; then
 fi
 info "FOAM_ROOT [$FOAM_ROOT]"
 FOAM_HOME=${FOAM_ROOT}-${VERSION}
+LIVE_HOME=$(readlink ${FOAM_ROOT})
 MNT_HOME=/mnt/${APP_NAME}
 if [[ -z "${UNIQUE}" || ${UNIQUE} = "false" ]]; then
     UNIQUE_HOME=${MNT_HOME}
@@ -175,7 +180,7 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/lib
     chmod 750 ${FOAM_HOME}/lib
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib
+    cp -r ${FOAM_REMOTE_OUTPUT}/lib/* ${FOAM_HOME}/lib || return 1
 
     if [ ! -d ${FOAM_HOME}/bin ]; then
         mkdir -p ${FOAM_HOME}/bin
@@ -183,12 +188,12 @@ function installFiles {
     chown $USER:$GROUP ${FOAM_HOME}/bin
     chmod 750 ${FOAM_HOME}/bin
 
-    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin
+    cp -r ${FOAM_REMOTE_OUTPUT}/bin/* ${FOAM_HOME}/bin || return 1
 
     if [ ! -d ${FOAM_HOME}/etc ]; then
         mkdir -p ${FOAM_HOME}/etc
     fi
-    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc
+    cp -r ${FOAM_REMOTE_OUTPUT}/etc/* ${FOAM_HOME}/etc || return 1
     chown $USER:$GROUP ${FOAM_HOME}/etc
     chmod -R 750 ${FOAM_HOME}/etc
 
@@ -251,6 +256,17 @@ function installFiles {
     chmod 750 ${SAF_HOME}
 }
 
+function checkJava {
+    # Load the main class without running it, so a build for a newer Java fails here and not after the stop.
+    BIN_JAR=${FOAM_REMOTE_OUTPUT}/lib/${APP_NAME}-${VERSION}.jar
+    MAIN_CLASS=$(unzip -p "${BIN_JAR}" META-INF/MANIFEST.MF | grep "Main-Class:" | awk '{print $2}' | tr -d '\r')
+    JAVA_CHECK=$(/usr/bin/java --dry-run -cp "${FOAM_REMOTE_OUTPUT}/lib/*" ${MAIN_CLASS} 2>&1)
+    if [ ! $? -eq 0 ]; then
+        error "[$HOSTNAME] ${BIN_JAR} does not load on /usr/bin/java: ${JAVA_CHECK}"
+        quit
+    fi
+}
+
 function setupUser {
     info "[$HOSTNAME] Verify user and group"
     if [[ $IS_LINUX -eq 1 ]]; then
@@ -294,17 +310,17 @@ function setupSymLink {
     elif [ -d ${FOAM_ROOT} ]; then
         BACKUP_DIR="${FOAM_ROOT}.$(date +%s).bak"
         info "[$HOSTNAME] Found old ${FOAM_ROOT} dir, moving to ${BACKUP_DIR}"
-        mv ${FOAM_ROOT} ${BACKUP_DIR}
+        mv ${FOAM_ROOT} ${BACKUP_DIR} || return 1
     fi
 
-    ln -s ${FOAM_HOME} ${FOAM_ROOT}
+    ln -s ${FOAM_HOME} ${FOAM_ROOT} || return 1
 
     if [ -h ${FOAM_HOME}/journals ]; then
         unlink ${FOAM_HOME}/journals
     fi
 
     if [ -d ${JOURNAL_HOME} ]; then
-        ln -s ${JOURNAL_HOME} ${FOAM_HOME}/journals
+        ln -s ${JOURNAL_HOME} ${FOAM_HOME}/journals || return 1
     fi
 
     if [ -h ${FOAM_HOME}/logs ]; then
@@ -312,7 +328,7 @@ function setupSymLink {
     fi
 
     if [ -d ${LOG_HOME} ]; then
-        ln -s ${LOG_HOME} ${FOAM_HOME}/logs
+        ln -s ${LOG_HOME} ${FOAM_HOME}/logs || return 1
     fi
 
     if [ -h ${FOAM_HOME}/conf ]; then
@@ -320,7 +336,7 @@ function setupSymLink {
     fi
 
     if [ -d ${CONF_HOME} ]; then
-        ln -s ${CONF_HOME} ${FOAM_HOME}/conf
+        ln -s ${CONF_HOME} ${FOAM_HOME}/conf || return 1
     fi
 
     if [ -h ${FOAM_HOME}/var ]; then
@@ -328,7 +344,7 @@ function setupSymLink {
     fi
 
     if [ -d ${VAR_HOME} ]; then
-        ln -s ${VAR_HOME} ${FOAM_HOME}/var
+        ln -s ${VAR_HOME} ${FOAM_HOME}/var || return 1
     fi
 
     if [ -h ${JOURNAL_HOME}/largefiles ]; then
@@ -336,18 +352,31 @@ function setupSymLink {
     fi
 
     if [ -d ${JOURNAL_HOME} ]; then
-        ln -s ${FILES_HOME} ${JOURNAL_HOME}/largefiles
+        ln -s ${FILES_HOME} ${JOURNAL_HOME}/largefiles || return 1
     fi
 
     if [ -d ${SAF_HOME} ]; then
-        ln -f -s ${SAF_HOME} ${FOAM_HOME}/saf
+        ln -f -s ${SAF_HOME} ${FOAM_HOME}/saf || return 1
     fi
 }
 
-function setupSystemd {
-    info "[$HOSTNAME] Running Systemd setup"
+function checkStaged {
+    for f in lib/${APP_NAME}-${VERSION}.jar bin/run.sh etc/system.service; do
+        if [ ! -f ${FOAM_HOME}/${f} ]; then
+            error "[$HOSTNAME] ${FOAM_HOME}/${f} is missing, run the stage step first"
+            quit
+        fi
+    done
+}
+
+function stopService {
+    # all stops early when it redeploys the live version; the switch must not stop twice.
+    if [ "${STOPPED}" == "true" ]; then
+        return 0
+    fi
+    info "[$HOSTNAME] Stopping ${APP_NAME}"
     if [[ ${CLUSTER} = "true" ]]; then
-        # Allow mediator to offline gracefully 
+        # Allow mediator to offline gracefully
         touch /tmp/OFFLINE;
         sleep 5;
         rm /tmp/OFFLINE;
@@ -355,16 +384,20 @@ function setupSystemd {
 
     systemctl list-units | grep ${APP_NAME}.service &> /dev/null
     if [ $? -eq 0 ]; then
-        sudo systemctl stop $APP_NAME
-        sudo systemctl disable $APP_NAME
+        sudo systemctl stop $APP_NAME || return 1
+        sudo systemctl disable $APP_NAME || return 1
     fi
+    STOPPED=true
+}
 
+function setupSystemd {
+    info "[$HOSTNAME] Running Systemd setup"
     if [ -h ${SYSTEM_SERVICE_FILE} ]; then
         sudo rm "${SYSTEM_SERVICE_FILE}"
     fi
 
     SERVICE_FILE="${FOAM_HOME}/etc/${APP_NAME}.service"
-    sudo -- sh -c "cd ${FOAM_HOME}/etc; cp system.service ${APP_NAME}.service; chown ${USER}:${GROUP} ${APP_NAME}.service"
+    sudo -- sh -c "cd ${FOAM_HOME}/etc && cp system.service ${APP_NAME}.service && chown ${USER}:${GROUP} ${APP_NAME}.service" || return 1
     sed -i -e "s/FOAM_ROOT/${FOAM_ROOT//\//\\\/}/g" ${SERVICE_FILE}
     sed -i -e "s/APP_NAME/${APP_NAME}/g" ${SERVICE_FILE}
     sed -i -e "s/VERSION/${VERSION}/g" ${SERVICE_FILE}
@@ -373,54 +406,150 @@ function setupSystemd {
     sed -i -e "s/WEB_PORT/${WEB_PORT}/g" ${SERVICE_FILE}
     sed -i -e "s/CLUSTER/${CLUSTER}/g" ${SERVICE_FILE}
 
-    sudo ln -s ${SERVICE_FILE} ${SYSTEM_SERVICE_FILE}
+    sudo ln -s ${SERVICE_FILE} ${SYSTEM_SERVICE_FILE} || return 1
 
-    sudo systemctl daemon-reload
-    sudo systemctl enable ${APP_NAME}
+    sudo systemctl daemon-reload || return 1
+    sudo systemctl enable ${APP_NAME} || return 1
+}
+
+function keepLive {
+    # Keep the running release's files until the new ones are installed, so a failed redeploy can put them back.
+    PREV_HOME=${FOAM_HOME}.prev
+    sudo rm -rf ${PREV_HOME}
+    mkdir -p ${PREV_HOME} || return 1
+    if [ -d ${FOAM_HOME}/lib ]; then
+        mv ${FOAM_HOME}/lib ${PREV_HOME}/lib || return 1
+    fi
+    for d in bin etc; do
+        if [ -d ${FOAM_HOME}/${d} ]; then
+            cp -a ${FOAM_HOME}/${d} ${PREV_HOME}/${d} || return 1
+        fi
+    done
+}
+
+function restoreLive {
+    info "[$HOSTNAME] Restoring the previous files of ${FOAM_HOME}"
+    for d in lib bin etc; do
+        if [ -d ${PREV_HOME}/${d} ]; then
+            sudo rm -rf ${FOAM_HOME}/${d}
+            mv ${PREV_HOME}/${d} ${FOAM_HOME}/${d}
+        fi
+    done
+    sudo rm -rf ${PREV_HOME}
 }
 
 function restart {
-    sudo systemctl restart ${APP_NAME}
+    sudo systemctl restart ${APP_NAME} || return 1
+    # Type=simple reports the start once run.sh runs, so check the JVM is still the same process after its first seconds.
+    PID=$(systemctl show -p MainPID --value ${APP_NAME})
+    sleep ${START_CHECK_SECONDS}
+    if [ "${PID}" == "0" ] || ! systemctl is-active --quiet ${APP_NAME} || [ "$(systemctl show -p MainPID --value ${APP_NAME})" != "${PID}" ]; then
+        error "[$HOSTNAME] ${APP_NAME} did not stay up for ${START_CHECK_SECONDS} s after the restart"
+        return 1
+    fi
 }
 
-info "[$HOSTNAME] Installing ${APP_NAME} on remote server"
-
-if [ ! -f ${FOAM_TARBALL} ]; then
-    error "[$HOSTNAME] Tarball ${FOAM_TARBALL} doesn't exist on remote server"
+function rollbackSwitch {
+    error "[$HOSTNAME] Install of ${FOAM_HOME} failed"
+    if [ -n "${PREV_HOME}" ]; then
+        restoreLive
+    fi
+    if [ -n "${LIVE_HOME}" ]; then
+        info "[$HOSTNAME] Restoring ${FOAM_ROOT} -> ${LIVE_HOME}"
+        ln -sfn ${LIVE_HOME} ${FOAM_ROOT}
+        # enable left /etc/systemd/system links to the new unit, which win over ${SYSTEM_SERVICE_FILE} and which a later enable keeps.
+        sudo systemctl disable ${APP_NAME}
+        if [ -f ${LIVE_HOME}/etc/${APP_NAME}.service ]; then
+            sudo ln -sfn ${LIVE_HOME}/etc/${APP_NAME}.service ${SYSTEM_SERVICE_FILE}
+        fi
+        sudo systemctl daemon-reload
+        sudo systemctl enable ${APP_NAME}
+        # A release that kept exiting hits StartLimitBurst, and systemd refuses a start until the failure is reset.
+        sudo systemctl reset-failed ${APP_NAME}
+        restart
+    elif [ -n "${BACKUP_DIR}" ]; then
+        info "[$HOSTNAME] Restoring ${FOAM_ROOT} from ${BACKUP_DIR}"
+        rm -f ${FOAM_ROOT}
+        mv ${BACKUP_DIR} ${FOAM_ROOT}
+    fi
     quit
+}
+
+case "${STEP}" in
+    all|stage|switch) ;;
+    *) error "[$HOSTNAME] Unknown step ${STEP}, expected all, stage or switch"; quit;;
+esac
+
+info "[$HOSTNAME] Installing ${APP_NAME} on remote server, step ${STEP}"
+
+if [ "${STEP}" != "switch" ]; then
+    if [ ! -f ${FOAM_TARBALL} ]; then
+        error "[$HOSTNAME] Tarball ${FOAM_TARBALL} doesn't exist on remote server"
+        quit
+    fi
+
+    if [ -d ${FOAM_REMOTE_OUTPUT} ]; then
+        rm -rf ${FOAM_REMOTE_OUTPUT}
+    fi
+
+    mkdir -p ${FOAM_REMOTE_OUTPUT}
+
+    info "[$HOSTNAME] Extracting tarball ${FOAM_TARBALL}"
+
+    tar -xzf ${FOAM_TARBALL} -C ${FOAM_REMOTE_OUTPUT}
+
+    if [ ! $? -eq 0 ]; then
+        error "[$HOSTNAME] Extracting tarball failed"
+        quit
+    fi
+
+    checkJava
+
+    setupUser
+
+    if [ "${BACKUP}" == "true" ]; then
+        backupFiles
+    fi
+
+    if [ "${LIVE_HOME}" == "${FOAM_HOME}" ]; then
+        if [ "${STEP}" == "stage" ]; then
+            error "[$HOSTNAME] ${FOAM_HOME} is the running release; stage another version, or redeploy it with step all"
+            quit
+        fi
+        # Redeploying the running version replaces the libraries it has loaded, so stop it first.
+        stopService || rollbackSwitch
+        keepLive || rollbackSwitch
+    fi
+
+    cleanupFiles
+
+    if ! installFiles; then
+        error "[$HOSTNAME] Copying ${FOAM_REMOTE_OUTPUT} to ${FOAM_HOME} failed"
+        # Nothing is stopped yet for a new version; a redeploy of the live one has stopped it.
+        if [ "${STOPPED}" == "true" ]; then
+            rollbackSwitch
+        fi
+        quit
+    fi
 fi
 
-if [ -d ${FOAM_REMOTE_OUTPUT} ]; then
-    rm -rf ${FOAM_REMOTE_OUTPUT}
+if [ "${STEP}" != "stage" ]; then
+    checkStaged
+
+    # Stop before re-pointing ${FOAM_ROOT}, so the old JVM never loads the new release's files.
+    stopService || rollbackSwitch
+
+    setupSymLink || rollbackSwitch
+
+    setupSystemd || rollbackSwitch
+
+    if [ "${RESTART}" == "true" ]; then
+        restart || rollbackSwitch
+    fi
 fi
 
-mkdir -p ${FOAM_REMOTE_OUTPUT}
-
-info "[$HOSTNAME] Extracting tarball ${FOAM_TARBALL}"
-
-tar -xzf ${FOAM_TARBALL} -C ${FOAM_REMOTE_OUTPUT}
-
-if [ ! $? -eq 0 ]; then
-    error "[$HOSTNAME] Extracting tarball failed"
-    quit
-fi
-
-setupUser
-
-if [ "${BACKUP}" == "true" ]; then
-    backupFiles
-fi
-
-cleanupFiles
-
-installFiles
-
-setupSymLink
-
-setupSystemd
-
-if [ "${RESTART}" == "true" ]; then
-    restart
+if [ -n "${PREV_HOME}" ]; then
+    sudo rm -rf ${PREV_HOME}
 fi
 
 exit 0

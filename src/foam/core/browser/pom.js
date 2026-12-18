@@ -7,6 +7,10 @@
 foam.POM({
   name: "browser",
 
+  projects: [
+    { name: 'test/pom', flags: 'test' }
+  ],
+
   files: [
     { name: 'BrowserAgent',                         flags: "js|java" },
     { name: 'BrowserConfig',                        flags: "js|java" }

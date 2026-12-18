@@ -19,6 +19,14 @@ foam.CLASS({
     'foam.mlang.Expressions'
   ],
 
+  requires: [
+    'foam.u2.EnumView'
+  ],
+
+  imports: [
+    'auth?'
+  ],
+
   css: `
     <<container-search {
       padding: 24px 16px;
@@ -91,6 +99,19 @@ foam.CLASS({
       required: true
     },
     {
+      class: 'Boolean',
+      name: 'permissioned',
+      documentation: 'Offers only the values the user holds <enum>.read.<label> for, as foam.u2.EnumView does.'
+    },
+    {
+      class: 'Array',
+      name: 'permittedOptions',
+      documentation: 'The values offered before search and selection narrow them.',
+      factory: function() {
+        return this.permissioned ? [] : this.property.of.VALUES;
+      }
+    },
+    {
       class: 'String',
       name: 'search'
     },
@@ -103,8 +124,8 @@ foam.CLASS({
     },
     {
       name: 'filteredOptions',
-      expression: function(property, search, selectedOptions) {
-        var options = property.of.VALUES;
+      expression: function(permittedOptions, search, selectedOptions) {
+        var options = permittedOptions.slice();
         options.sort(function(a, b){
           if(a.label < b.label) { return -1; }
           if(a.label > b.label) { return 1; }
@@ -159,6 +180,16 @@ foam.CLASS({
   ],
 
   methods: [
+    function init() {
+      this.SUPER();
+      if ( this.permissioned ) this.loadPermittedOptions();
+    },
+
+    async function loadPermittedOptions() {
+      var of = this.property.of;
+      this.permittedOptions = this.auth ? await this.EnumView.getPermittedValues(this.auth, of) : of.VALUES;
+    },
+
     function render() {
       var self = this;
       this.addClass()

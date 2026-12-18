@@ -67,6 +67,7 @@ foam.POM({
     { name: "test/TreeViewOpenJSTest",                            flags: "js&test|java&test" },
     { name: "test/TreeViewSearchJSTest",                          flags: "js&test|java&test" },
     { name: "test/JSONTextViewJSTest",                            flags: "js&test|java&test" },
+    { name: "test/ColumnConfigPermissionJSTest",                  flags: "js&test|java&test" },
     { name: "test/RORelativeDateTimeViewTest",                    flags: "js&test|java&test" },
     { name: "test/ColorSchemeToggleTest",                         flags: "js&test|java&test" },
     { name: "test/MarkdownViewJSTest",                            flags: "js&test|java&test" },

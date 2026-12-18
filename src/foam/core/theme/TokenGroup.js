@@ -27,7 +27,7 @@ foam.CLASS({
     {
       class: 'foam.u2.ViewSpec',
       name: 'sample',
-      documentation: 'Draws one value; it is given value (the resolved value) and token.',
+      documentation: 'Draws one value; it is given value (the resolved value) and token. A function picks per token.',
       value: { class: 'foam.core.theme.TokenSample' }
     },
     {

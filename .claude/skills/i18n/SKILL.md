@@ -122,6 +122,10 @@ Fixing the whole file balloons the MR. Note the rest; do not port it.
    # build the key from the file's package+name and the entry's name, then:
    comm -23 <(sort -u /tmp/message-keys) /tmp/fr-sources        # keys with no fr row = findings
 
+   # model_.label rows with no model_.plural row (detection.md, "Checks per entry")
+   comm -23 <(grep '\.model_\.label$' /tmp/fr-sources | sed 's/\.label$//') \
+            <(grep '\.model_\.plural$' /tmp/fr-sources | sed 's/\.plural$//')
+
    # inline messageMap blocks missing fr (the fallback shape, still must be complete)
    awk '
    FNR == 1 { inb = 0 }

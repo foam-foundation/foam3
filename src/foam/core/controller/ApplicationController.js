@@ -593,8 +593,16 @@ foam.CLASS({
 
           for ( var i = 0 ; node && i < path.length-1 ; i++ ) node = node[path[i]];
           if ( node ) {
+            // A translated model label with no plural row: English pluralize rules, or an English
+            // plural: on the model, would be wrong, so the translated label is the safer plural.
+            var pluralFromLabel = path[path.length-1] === 'label' && path[path.length-2] === 'model_' &&
+              foam.locale && ! foam.locale.startsWith('en') &&
+              ! map[key.slice(0, -'label'.length) + 'plural'];
+            if ( pluralFromLabel ) this.languageDefaults_.push([node, 'plural', node.plural]);
+
             this.languageDefaults_.push([node, path[path.length-1], node[path[path.length-1]]]);
             node[path[path.length-1]] = map[key];
+            if ( pluralFromLabel ) node.plural = map[key];
           }
         } catch (x) {
           console.error('Error installing locale message.', key, x);

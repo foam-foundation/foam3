@@ -54,7 +54,11 @@ foam.CLASS({
   ],
 
   messages: [
-    { name: 'NO_DATA', message: 'No ${modelName} found', template: true },
+    {
+      name: 'NO_DATA',
+      messageMap: { en: 'No ${modelName} found', fr: 'Aucun résultat : ${modelName}' },
+      template: true
+    },
     { name: 'LOAD_FAILED_MSG', message: 'Unable to load data. Refresh to try again.' }
   ],
 

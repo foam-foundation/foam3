@@ -28,6 +28,7 @@ foam.CLASS({
     'foam.ai.llm.LLMResponse',
     'foam.ai.llm.LLMService',
     'foam.core.ai.llm.LLMCost',
+    'foam.core.job.Job',
     'foam.core.logger.Loggers',
     'foam.dao.DAO',
     'foam.dao.Sink',
@@ -37,7 +38,6 @@ foam.CLASS({
     'java.util.ArrayList',
     'java.util.Arrays',
     'java.util.Collections',
-    'java.util.Date',
     'java.util.HashMap',
     'java.util.List',
     'java.util.Locale',
@@ -131,15 +131,6 @@ foam.CLASS({
       value: 'dataset'
     },
     {
-      class: 'DateTime',
-      name: 'startedAt',
-      documentation: `
-        When the run started, set by collectBatches. completeBatches adds up
-        the calls recorded under costLabel from then on.
-      `,
-      visibility: 'RO'
-    },
-    {
       class: 'StringArray',
       name: 'priorityPaths',
       documentation: `
@@ -195,8 +186,6 @@ foam.CLASS({
       type: 'List',
       args: 'Context x',
       javaCode: `
-        setStartedAt(new Date());
-
         String[] explicit = getItems();
         List items = new ArrayList<>(explicit.length > 0
           ? Arrays.asList(explicit)
@@ -302,8 +291,8 @@ foam.CLASS({
     {
       name: 'completeBatches',
       args: 'Context x, foam.core.job.Job job',
-      documentation: `Writes a summary of the calls recorded under costLabel while the job ran.
-        It is approximate: other calls under the same label in that time are included.`,
+      documentation: `Writes a summary of the job's LLM calls: those recorded with the job's
+        id as their sessionId.`,
       javaCode: `
         Sink[] sums = new Sink[] {
           COUNT(),
@@ -314,11 +303,8 @@ foam.CLASS({
         };
         DAO costs = (DAO) x.get("llmCostDAO");
         if ( costs != null ) {
-          costs.where(AND(
-            EQ(LLMCost.LABEL,    getCostLabel()),
-            EQ(LLMCost.DRY_RUN,  getDryRun()),
-            GTE(LLMCost.CREATED, getStartedAt())
-          )).select(new Sequence.Builder(x).setArgs(sums).build());
+          costs.where(EQ(LLMCost.SESSION_ID, job.getId()))
+            .select(new Sequence.Builder(x).setArgs(sums).build());
         }
 
         long calls = ((Count) sums[0]).getValue();
@@ -375,6 +361,10 @@ foam.CLASS({
         opts.setTemperature(0.7f);
         opts.setDryRun(getDryRun());
         opts.setAgentName(getCostLabel());
+
+        // The job's id groups its calls in llmCostDAO; completeBatches sums them.
+        Job job = (Job) x.get("job");
+        if ( job != null ) opts.setSessionId(job.getId());
 
         CompletionRequest req = new CompletionRequest();
         req.setOptions(opts);

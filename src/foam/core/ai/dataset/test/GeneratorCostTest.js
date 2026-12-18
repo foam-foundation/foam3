@@ -9,8 +9,8 @@ foam.CLASS({
   name: 'GeneratorCostTest',
   extends: 'foam.core.test.Test',
 
-  documentation: `A dataset generator writes a summary of the calls recorded
-    under its costLabel in llmCostDAO while its job ran to the job's output.`,
+  documentation: `A dataset generator writes a summary of its job's calls, those
+    recorded in llmCostDAO with the job's id as their sessionId, to the job's output.`,
 
   javaImports: [
     'foam.core.ai.dataset.AlpacaSample',
@@ -19,6 +19,7 @@ foam.CLASS({
     'foam.core.ai.llm.LLMCost',
     'foam.core.ai.llm.test.FixedLLMService',
     'foam.core.job.BatchJob',
+    'foam.dao.ArraySink',
     'foam.dao.DAO',
     'foam.dao.EasyDAO',
     'foam.dao.JournalType',
@@ -62,12 +63,13 @@ foam.CLASS({
 
         // Each FixedLLMService reply: 10 new input, 5 cache read, 3 cache write, 20 output tokens.
         String cost = "LLM usage of test during this job: 3 calls, 30 input tokens, 15 cache read, 9 cache write, 60 output tokens.";
-        expect(runOnce(y, generator(y, crawler, "test", false)).getOutput(), cost, "the job's output has the run's totals");
+        BatchJob first = runOnce(y, generator(y, crawler, "test", false));
+        expect(first.getOutput(), cost, "the job's output has the run's totals");
+        LLMCost call = (LLMCost) ((ArraySink) costs.select(new ArraySink())).getArray().get(0);
+        expect(call.getSessionId(), first.getId(), "a call is recorded with its job's id as the sessionId");
 
-        // A call in the same millisecond as the next run's start would count for that run too.
-        try { Thread.sleep(5); } catch ( InterruptedException e ) { }
         expect(runOnce(y, generator(y, crawler, "test", false)).getOutput(), cost,
-          "a second run under the same label adds up only its own calls");
+          "a second job under the same label adds up only its own calls");
 
         expect(runOnce(y, generator(y, crawler, "test", true)).getOutput(),
           "LLM usage of test during this job (dry run, estimate): 3 calls, 30 input tokens, 15 cache read, 9 cache write, at most 60 output tokens.",
@@ -93,13 +95,16 @@ foam.CLASS({
     },
     {
       name: 'runOnce',
-      documentation: 'Drives the generator the way BatchJob does, and returns the job it reported to.',
+      documentation: `Runs the generator in a BatchJob, directly rather than submitted,
+        and returns the job.`,
       type: 'foam.core.job.BatchJob',
       args: 'X x, ParagraphDatasetGenerator gen',
       javaCode: `
         BatchJob job = new BatchJob();
-        for ( Object item : gen.collectBatches(x) ) gen.processBatch(x, (String) item);
-        gen.completeBatches(x, job);
+        job.setId(java.util.UUID.randomUUID().toString());
+        job.setDelegate(gen);
+        // Not in this jobDAO, so the job's saves are skipped.
+        job.execute(x.put("jobDAO", new MDAO(BatchJob.getOwnClassInfo())));
         return job;
       `
     }

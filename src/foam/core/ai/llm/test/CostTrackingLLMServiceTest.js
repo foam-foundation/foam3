@@ -10,8 +10,8 @@ foam.CLASS({
   extends: 'foam.core.test.Test',
 
   documentation: `CostTrackingLLMService records the tokens of each response
-    as an LLMCost in llmCostDAO, labelled by agentName and marked when a dry
-    run; a provider answers a dry run with an estimate, without sending it.`,
+    as an LLMCost in llmCostDAO, with its agentName and sessionId, and marked
+    when a dry run; a provider answers a dry run with an estimate, without sending it.`,
 
   javaImports: [
     'foam.ai.llm.ChatMessage',
@@ -61,6 +61,7 @@ foam.CLASS({
 
         LLMCost first = (LLMCost) records.get(0);
         expect(first.getLabel(), "test", "a record is labelled by the call's agentName");
+        expect(first.getSessionId(), "session", "a record has the call's sessionId");
         expect(first.getModel(), "fixed", "a record has the model that answered");
         test(! first.getDryRun(), "a real call's record is not a dry run");
         test(first.getCreated() != null, "a record has the time it was made");
@@ -112,6 +113,7 @@ foam.CLASS({
         options.setMaxTokens(100);
         options.setDryRun(dryRun);
         options.setAgentName("test");
+        options.setSessionId("session");
         return options;
       `
     }

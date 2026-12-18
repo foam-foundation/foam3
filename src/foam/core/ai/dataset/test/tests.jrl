@@ -1,1 +1,1 @@
-p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes a summary of the calls recorded under its costLabel while its job ran to the job's output, marking a dry run as an estimate"})
+p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes a summary of its job's calls, recorded with the job's id as their sessionId, to the job's output, marking a dry run as an estimate"})

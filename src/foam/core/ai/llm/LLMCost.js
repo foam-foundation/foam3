@@ -36,6 +36,11 @@ foam.CLASS({
     },
     {
       class: 'String',
+      name: 'sessionId',
+      documentation: 'The sessionId of the call, such as the id of the job that made it.'
+    },
+    {
+      class: 'String',
       name: 'model',
       documentation: 'The model that answered the call, or, for a dry run, the model the estimate is for.',
       dependsOnPropertiesWithNames: [ 'dryRun' ],

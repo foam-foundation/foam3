@@ -182,7 +182,7 @@ foam.CLASS({
     {
       class: 'String',
       name: 'sessionId',
-      documentation: 'Groups the calls of one user session, for a gateway that reports usage per session.'
+      documentation: 'Groups related calls, such as those of one user session or one job, for a gateway that reports usage per session, and in llmCostDAO.'
     },
     {
       class: 'String',

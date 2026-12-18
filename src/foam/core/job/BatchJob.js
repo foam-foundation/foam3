@@ -20,6 +20,9 @@ foam.CLASS({
     Set runKey to a stable string (e.g. "foam-dataset-2026-10-20") to identify
     the run. Restarting with the same runKey resumes from where it left off.
     Change it to start fresh. When runKey is empty, checkpointing is disabled.
+
+    The job itself is in the delegate's context as "job", so a Batchable can
+    tell its job's calls apart, for example by the job's id.
   `,
 
   javaImports: [
@@ -48,6 +51,8 @@ foam.CLASS({
       name: 'execute',
       args: 'X x',
       javaCode: `
+        x = x.put("job", this);
+
         DAO          jobDAO        = (DAO) x.get("jobDAO");
         DAO          checkpointDAO = (DAO) x.get("batchRecordDAO");
         Batchable    batchable     = (Batchable) getDelegate();

@@ -10,8 +10,8 @@ foam.CLASS({
   extends: 'foam.ai.llm.ProxyLLMService',
 
   documentation: `
-    Decorator that records the tokens of every call, labelled by its
-    agentName, as an LLMCost in llmCostDAO, the way PMLLMService hands its
+    Decorator that records the tokens of every call, with its agentName
+    and sessionId, as an LLMCost in llmCostDAO, the way PMLLMService hands its
     timings to pmLogger. Stack via CSpec decorators like LoggingLLMService.
 
     A dry run (options.dryRun) records the provider's estimate.
@@ -50,6 +50,7 @@ foam.CLASS({
 
         LLMCost cost = new LLMCost();
         cost.setLabel(options.getAgentName());
+        cost.setSessionId(options.getSessionId());
         cost.setModel(response.getModel());
         cost.setDryRun(options.getDryRun());
         cost.setInputTokens(response.getInputTokens());

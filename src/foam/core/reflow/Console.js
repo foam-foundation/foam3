@@ -1549,7 +1549,8 @@ foam.CLASS({
       // If flowChildren changes
       //   update this.value.script
 
-      this.value.script$.sub(this.onScriptChange);
+      // The value outlives this Console, so detach with it.
+      this.onDetach(this.value.script$.sub(this.onScriptChange));
       this.onScriptChange();
       var layout = this.start(this.Layout);
 
@@ -1565,7 +1566,8 @@ foam.CLASS({
       layout.middle.call(this.renderSelf, [this]);
 
       let setupEditMode = () => {
-        this.deepSub(this.onFlowChildrenChange, [this.FLOW_CHILDREN, this.VALUE]);
+        // deepSub listens on objects shared with other pages; detach with this Console.
+        this.onDetach(this.deepSub(this.onFlowChildrenChange, [this.FLOW_CHILDREN, this.VALUE]));
         layout.left.tag(this.FlowableTree, {data: this, selected$: this.selected$, softSelected$: this.softSelected$, isMenuOpen$: layout.isMenuOpen$});
         layout.right.tag(this.ReflowConfigView, { data$: this.selected$, flowMode$: this.flowMode$});
       };

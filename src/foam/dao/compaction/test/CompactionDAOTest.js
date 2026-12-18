@@ -129,6 +129,7 @@ foam.CLASS({
       testZeroAwareness(x);
       testKeepSuperseded(x);
       testBusySkipped(x);
+      testThresholds(x);
       testZeroSoftDeleteStaysDeleted(x);
       `
     },
@@ -230,6 +231,67 @@ foam.CLASS({
       test( again.awaitCompletion(60000), "busy: second attempt finished");
       test( again.getCompactedCount() == 1, "busy: compacts once the flag clears");
       test( x.get(Storage.class).get("busytest.1.snap.gz").exists(), "busy: snapshot committed after release");
+      `
+    },
+    {
+      documentation: `With maxBytes or maxAgeHours set, a journal is compacted
+        only once it passes one of them; a journal never compacted counts as old.`,
+      name: 'testThresholds',
+      args: 'X x',
+      javaCode: `
+      x = x.put(Storage.class, x.get(FileSystemStorage.class));
+      String serviceName = "thresholdTestDAO";
+
+      JDAO     jdao  = new JDAO(x, User.getOwnClassInfo(), "thresholdtest");
+      ProxyDAO proxy = new ProxyDAO.Builder(x).setDelegate(jdao).build();
+      x = x.put(serviceName, proxy);
+
+      for ( int i = 1 ; i <= 3 ; i++ ) {
+        User u = new User();
+        u.setId(i);
+        u.setFirstName("Threshold" + i);
+        jdao.put_(x, u);
+      }
+
+      CompactionCmd small = new CompactionCmd();
+      small.setServiceName(serviceName);
+      small.setMaxBytes(1024L * 1024L);
+      proxy.cmd_(x, small);
+      test( small.awaitCompletion(60000) && small.getCompactedCount() == 0, "threshold: under maxBytes, not compacted");
+      test( ! x.get(Storage.class).get("thresholdtest.1").exists(), "threshold: under maxBytes, journal not rolled");
+
+      CompactionCmd big = new CompactionCmd();
+      big.setServiceName(serviceName);
+      big.setMaxBytes(1L);
+      proxy.cmd_(x, big);
+      test( big.awaitCompletion(60000) && big.getCompactedCount() == 1, "threshold: over maxBytes, compacted");
+      test( x.get(Storage.class).get("thresholdtest.1.snap.gz").exists(), "threshold: over maxBytes, snapshot committed");
+
+      User u4 = new User();
+      u4.setId(4);
+      u4.setFirstName("Threshold4");
+      jdao.put_(x, u4);
+
+      CompactionCmd young = new CompactionCmd();
+      young.setServiceName(serviceName);
+      young.setMaxAgeHours(1L);
+      proxy.cmd_(x, young);
+      test( young.awaitCompletion(60000) && young.getCompactedCount() == 0, "threshold: younger than maxAgeHours, not compacted");
+      test( ! x.get(Storage.class).get("thresholdtest.2").exists(), "threshold: younger than maxAgeHours, journal not rolled");
+
+      // A journal with no generation yet has never been compacted, so it is due.
+      JDAO     fresh      = new JDAO(x, User.getOwnClassInfo(), "thresholdagetest");
+      ProxyDAO freshProxy = new ProxyDAO.Builder(x).setDelegate(fresh).build();
+      User f = new User();
+      f.setId(1);
+      f.setFirstName("Fresh");
+      fresh.put_(x, f);
+      CompactionCmd never = new CompactionCmd();
+      never.setServiceName("thresholdAgeTestDAO");
+      never.setMaxAgeHours(1L);
+      freshProxy.cmd_(x, never);
+      test( never.awaitCompletion(60000) && never.getCompactedCount() == 1, "threshold: never compacted counts as older than maxAgeHours");
+      test( x.get(Storage.class).get("thresholdagetest.1.snap.gz").exists(), "threshold: never compacted, snapshot committed");
       `
     },
     {

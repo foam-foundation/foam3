@@ -126,6 +126,7 @@ The compaction deployment provides:
 | `compactions.jrl` | Per-DAO compaction configuration entries |
 | `scripts.jrl` | The `DAOCompaction` BeanShell script |
 | `scriptparameters.jrl` | Script parameter with the `daos` list |
+| `cronjobs.jrl` | `journalCompactionCron`, off by default: compacts listed DAOs when a size or age threshold is passed |
 
 Without these journals, the compaction script and `compactionDAO` service will not be available.
 
@@ -189,6 +190,19 @@ Compaction is controlled by the `DAOCompaction` Script and its `ScriptParameter`
 - Compaction no longer needs a maintenance window: nothing is blocked, and it can run as slowly as it likes beside live traffic
 - A held MDAO snapshot retains every row version superseded while it runs, so memory grows with write churn during compaction -- pace long runs by write volume, not wall clock
 - If the DAO stack contains a `FixedSizedDAO`, only retained records are compacted
+
+### On a schedule, by size or age
+
+`CompactionCmd` takes two optional thresholds. With either set, a journal is compacted only when it passes one:
+
+| Property | Compacts when |
+|---|---|
+| `maxBytes` | the live journal has reached this many bytes |
+| `maxAgeHours` | the live journal is non-empty and the newest generation is this many hours old, or there is none yet |
+
+With neither set, the journal is always compacted, as the `DAOCompaction` script does. Each JDAO checks its own file, so a partitioned DAO compacts only the partitions past a threshold.
+
+`journalCompactionCron` in `deployment/compaction/cronjobs.jrl` runs hourly and sends the command to every DAO in its script parameter's `DAOS` list, with `MAX_BYTES` and `MAX_AGE_HOURS`. It ships disabled; a deployment enables it and sets `DAOS`.
 
 ---
 
@@ -348,3 +362,4 @@ Compaction Report
 | `deployment/compaction/compactions.jrl` | Per-DAO compaction configuration |
 | `deployment/compaction/scripts.jrl` | DAOCompaction script |
 | `deployment/compaction/scriptparameters.jrl` | Script parameters |
+| `deployment/compaction/cronjobs.jrl` | `journalCompactionCron`, compaction by size or age |

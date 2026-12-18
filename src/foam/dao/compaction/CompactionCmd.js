@@ -30,6 +30,19 @@ foam.CLASS({
       name: 'compaction'
     },
     {
+      documentation: `Compact only once the live journal is this many hours past
+        the newest generation, or was never compacted. 0 leaves age out. With
+        maxBytes set too, either one is enough; with neither, the journal is
+        always compacted.`,
+      class: 'Long',
+      name: 'maxAgeHours'
+    },
+    {
+      documentation: 'Compact only once the live journal has reached this many bytes. 0 leaves size out.',
+      class: 'Long',
+      name: 'maxBytes'
+    },
+    {
       documentation: 'Human-readable report, one block per journal compacted.',
       class: 'String',
       name: 'report'

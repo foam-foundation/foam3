@@ -66,6 +66,11 @@ foam.CLASS({
         ['label', 'Button'],
       ],
       methods: [
+        function toSummary() {
+          var line = this.script.split('\n').find(l => l.trim()) || '';
+          return this.label + ( line ? ' · ' + line.trim() : '' );
+        },
+
         function toE(args, X) {
           var view = foam.u2.ViewSpec.createView(this.view, {
             ...(args || {}),
@@ -88,7 +93,9 @@ foam.CLASS({
   ],
 
   properties: [
-    [ 'description', 'Button with custom logic' ]
+    [ 'description', 'Button with custom logic' ],
+    [ 'category', 'input' ],
+    [ 'color', '$success400' ]
   ],
 
   methods: [

@@ -23,6 +23,11 @@ foam.CLASS({
                          input('Note?', { blocking: false })
   `,
 
+  properties: [
+    [ 'category', 'input' ],
+    [ 'color', '$success400' ]
+  ],
+
   methods: [
     function execute(prompt, config) {
       if ( foam.String.isInstance(config) )

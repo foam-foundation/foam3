@@ -428,6 +428,24 @@ foam.CLASS({
       c.installConstant(prop.name, prop);
     },
 
+    function installDeepSlot(proto) {
+      /**
+        Defines name$deep$, a deep Slot (Slot.deep()) of this property, so an
+        expression or validateObj argument named <name>$deep reruns when the
+        value or anything inside it changes, e.g.
+        validateObj: function(people$deep) { ... } reruns on an edit to
+        people[0].address.city. Called by the properties that hold objects.
+        Each edit inside the value walks it again, so keep it for small
+        objects (see DeepSlot).
+      **/
+      var name = this.name;
+      Object.defineProperty(proto, name + '$deep$', {
+        get: function deepSlotGetter() { return this[name + '$'].deep(); },
+        configurable: true,
+        enumerable: false
+      });
+    },
+
     /**
       Install a property onto a prototype from a Property definition.
       (Property is 'this').

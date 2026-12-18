@@ -4,7 +4,7 @@ p({
   name: "diskSpaceMonitoringCron",
   parameters: {
     "THRESHOLD_PERCENT": 90,
-    "PATH":"/"
+    "PATH":""
   },
   enabled:true
 })

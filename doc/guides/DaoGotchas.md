@@ -189,10 +189,10 @@ A multi-element array is a **compound** index with `props[0]` outermost, built a
 
 ### Never add an index to the MDAO you got from `getMdao()`
 
-An index added straight to the store can vanish. A journalled DAO that can unload (the lazy-reload `NotPartitionedDAO` wrapper) rebuilds its `MDAO` from scratch after a reload, and the new store gets only the indexes that were **sent as commands**: `cmd_` records each `AddIndexCommand` (`src/foam/core/partition/NotPartitionedDAO.java:149-150`) and the rebuild replays them (`:96`). An `addIndex` called on the object `getMdao()` returned is not recorded, so it is lost at the first rebuild, or never reaches the live store at all when the real store has not been built yet.
+An index added straight to the store can vanish. A journalled DAO that can unload (the lazy-reload `NotPartitionedDAO` wrapper) rebuilds its `MDAO` from scratch after a reload, and the new store gets only the indexes that were **sent as commands**: `cmd_` records each `AddIndexCommand` (`src/foam/core/partition/NotPartitionedDAO.java:149-150`) and the rebuild replays them (`:96`). On such a DAO `getMdao()` is never the live store: the rebuild keeps its `MDAO` only inside the chain the wrapper holds softly, so an unload can free the rows (`src/foam/dao/EasyDAO.js`, `createJournalledDelegate`). An `addIndex` called on what `getMdao()` returned never reaches the rows.
 
 ```java
-// wrong: the index lives on whichever MDAO instance happened to be current
+// wrong: on an unloadable DAO this MDAO is not the one holding the rows
 ((MDAO) easyDAO.getMdao()).addIndex(new PropertyInfo[] { Model.SCOPE_ID });
 
 // right: a command through the chain, recorded and replayed on every rebuild

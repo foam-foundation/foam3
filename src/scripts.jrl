@@ -469,6 +469,8 @@ p({
 import foam.dao.DAO;
 import foam.dao.EasyDAO;
 import foam.dao.NullDAO;
+import foam.dao.ProxyDAO;
+import foam.core.partition.NotPartitionedDAO;
 import foam.mlang.MLang;
 import foam.core.boot.CSpec;
 import foam.util.SafetyUtil;
@@ -495,6 +497,13 @@ for ( s : a ) {
   ed = delegate;
   if ( ed.getNullify() ) continue;
   if ( ed.getMdao() == null ) continue;
+  // an unloadable DAO keeps its rows inside the NotPartitionedDAO, and counting them would load it
+  inner = ed.getDelegate();
+  while ( inner instanceof ProxyDAO ) inner = inner.getDelegate();
+  if ( inner instanceof NotPartitionedDAO ) {
+    print(s.name + ", unloadable");
+    continue;
+  }
   m = ed.getMdao();
   c = m.select(MLang.COUNT());
   print(s.name + ", "+c.value);

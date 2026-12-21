@@ -14,11 +14,12 @@ For the basics, start with [Axioms.md](Axioms.md), [Slots.md](Slots.md) and [Ref
 
 | Need | Use | Why not the others |
 |---|---|---|
-| Recompute on every read, both runtimes | `getter` + `javaGetter` | A `factory` caches; an `expression` is JS-only |
+| Recompute on every read, both runtimes | `getter` + `javaGetter` | A `factory` caches |
+| Derived until set, cleared back to derived, both runtimes | `expression` + `javaExpression` | A `javaGetter` ignores a set value; Java recomputes on every read where JS caches until an input changes |
 | Compute once at first read, both runtimes | `factory` + `javaFactory` | Safe on frozen objects, see below |
 | React to a live change | `postSet` | Dead on initial state, see below |
 | Derived value that must push to a passive consumer | `dynamic()` writing a plain property | An `expression` goes cold, see below |
-| Server-side compute | `javaGetter` / `javaFactory` | `expression` generates no Java (`src/foam/lang/Property.js:657`) |
+| Server-side compute | `javaGetter` / `javaFactory` / `javaExpression` | `expression` generates no Java (`src/foam/lang/Property.js:657`); write its Java twin in `javaExpression` |
 
 ### `postSet` is transition-only
 

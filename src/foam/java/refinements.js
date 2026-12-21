@@ -245,6 +245,13 @@ foam.CLASS({
       name: 'javaFactory'
     },
     {
+      class: 'String',
+      name: 'javaExpression',
+      documentation: `Java counterpart of a JS expression: a method body that computes the value while the
+        property is unset. It runs on every read, so it never goes stale. A set value wins over it,
+        and clear goes back to it.`
+    },
+    {
       class: 'Boolean',
       name: 'synchronized'
     },
@@ -478,6 +485,7 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
       var constantize = foam.String.constantize(this.name);
       var isSet       = this.name + 'IsSet_';
       var factoryName = capitalized + 'Factory_';
+      var exprName    = capitalized + 'Expression_';
 
       // An empty initializer can't be passed through: CodeProperty adapts the
       // empty string into a Code object, which Field then reads as truthy and
@@ -504,7 +512,8 @@ if ( ! ((foam.mlang.predicate.Predicate) parser.parse(sps,px).value()).f(obj) ) 
           synchronized: this.synchronized,
           forceJavaOutputter: true,
           body: this.javaGetter || ('if ( ! ' + isSet + ' ) {\n' +
-            ( this.javaFactory ?
+            ( this.javaExpression ? '  return ' + exprName + '();\n' :
+              this.javaFactory ?
                 '  set' + capitalized + '(' + factoryName + '());\n' :
                 ' return ' + this.javaValue + ';\n' ) + '}\n' + this.javaInnerGetter )
 
@@ -540,6 +549,15 @@ ${isSet} = false;`
           visibility: 'public',
           type: this.javaType,
           body: this.javaFactory
+        });
+      }
+
+      if ( this.javaExpression ) {
+        cls.method({
+          name: exprName,
+          visibility: 'public',
+          type: this.javaType,
+          body: this.javaExpression
         });
       }
 

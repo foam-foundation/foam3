@@ -208,6 +208,14 @@ foam.CLASS({
         and an estimate of the call's tokens: a quarter of the request's
         characters as input, and maxTokens as the most output.
       `
+    },
+    {
+      class: 'Boolean',
+      name: 'trace',
+      documentation: `
+        Log this call's prompts and response, for debugging. LoggingLLMService
+        logs them when it is in the llmService stack.
+      `
     }
   ]
 });

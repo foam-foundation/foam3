@@ -37,6 +37,8 @@ foam.CLASS({
     {
       name: 'complete',
       javaCode: `
+        // Bail out early when disabled: it avoids a check at each log call, and a NullLogger
+        // would still build the trace only to discard it.
         if ( ! getEnabled() ) return getDelegate().complete(x, request);
 
         Logger logger = (Logger) x.get("logger");

@@ -952,6 +952,7 @@ foam.CLASS({
     'scrollToBottom',
     'selected',
     'selectFromTree',
+    'sidebarView',
     'softSelected',
     'showPrompts',
     'titlePrefix',
@@ -1122,6 +1123,12 @@ foam.CLASS({
       expression: function(flowMode) {
         return flowMode.showDetail;
       }
+    },
+    {
+      name: 'sidebarView',
+      documentation: `A view a command puts in the right sidebar. It shows in the modes
+        with a prompt line and no block properties, CHAT included, which otherwise hide
+        the sidebar; modes that show the properties keep them. Cleared with the flow.`
     },
     {
       class: 'StringArray',
@@ -1485,6 +1492,8 @@ foam.CLASS({
     },
 
     function clearFlow() {
+      // a replay of the flow's commands sets it again
+      this.clearProperty('sidebarView');
       this.removeAllFlowChildren();
 
       // Remove stale flowScope bindings so a script replay (undo/redo)
@@ -1560,14 +1569,24 @@ foam.CLASS({
       }));
 
       layout.showLeft$   = this.showTree$;
-      layout.showRight$  = this.showDetail$;
+      layout.showRight$  = this.slot(function(showDetail, showPrompts, sidebarView) {
+        return showDetail || !! ( showPrompts && sidebarView );
+      });
       layout.showHeader$ = this.flowMode$.map(m => m.showsHeader);
       layout.middle.call(this.renderSelf, [this]);
 
       let setupEditMode = () => {
         this.deepSub(this.onFlowChildrenChange, [this.FLOW_CHILDREN, this.VALUE]);
         layout.left.tag(this.FlowableTree, {data: this, selected$: this.selected$, softSelected$: this.softSelected$, isMenuOpen$: layout.isMenuOpen$});
-        layout.right.tag(this.ReflowConfigView, { data$: this.selected$, flowMode$: this.flowMode$});
+        // both stay built, so switching modes keeps the command's view and its state
+        layout.right
+          .start(this.ReflowConfigView, { data$: this.selected$, flowMode$: this.flowMode$ })
+            .show(this.slot(function(showDetail, sidebarView) { return showDetail || ! sidebarView; }))
+          .end()
+          .start()
+            .show(this.slot(function(showDetail, sidebarView) { return ! showDetail && !! sidebarView; }))
+            .add(this.sidebarView$)
+          .end();
       };
 
       if ( this.showPrompts ) {

@@ -11,6 +11,10 @@ foam.CLASS({
 
   imports: [ 'block', 'currentBlock' ],
 
+  properties: [
+    [ 'category', 'layout' ]
+  ],
+
   methods: [
     function execute(...args) {
       // Take over old block and replace it

@@ -25,6 +25,16 @@ foam.CLASS({
   properties: [
     { class: 'String',  name: 'id' },
     { class: 'String',  name: 'description' },
+    {
+      class: 'String',
+      name: 'category',
+      documentation: 'The family of block this command makes, e.g. dao, transform, script, input, doc. The graph badges a node with it; unset means a plain block.'
+    },
+    {
+      class: 'String',
+      name: 'color',
+      documentation: 'Colour of the graph node\'s kind bar: a CSS token ($primary400) or a literal. Unset takes the theme\'s block colour.'
+    },
     { class: 'String',  name: 'icon', value: 'rectangle' },
     { class: 'Code',    name: 'script' },
     { class: 'Boolean', name: 'linkable', value: true },

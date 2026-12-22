@@ -15,6 +15,7 @@ foam.POM({
 
   files: [
     { name: "map2d/RelationshipGridPlacementStrategy",            flags: "web" },
+    { name: "map2d/LayeredGridPlacementStrategy",                 flags: "web" },
     { name: "map2d/ScaleNodeSecondaryRelationshipStrategy",       flags: "web" },
     { name: "Graph",                                              flags: "js" },
     { name: "GraphNode",                                          flags: "js" },

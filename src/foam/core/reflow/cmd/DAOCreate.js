@@ -18,6 +18,8 @@ foam.CLASS({
 
   properties: [
     [ 'description', 'Add a row to a DAO (requires a DAO name)' ],
+    [ 'category', 'dao' ],
+    [ 'color', '$primary400' ],
     {
       name: 'parser',
       factory: function() { return this.DAOTargetParser.create(); }

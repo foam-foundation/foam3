@@ -169,7 +169,9 @@ foam.CLASS({
 
   methods: [
     function render() {
-      this.tooltip$.follow(this.action.createToolTip$(this.__context__, this.data));
+      // The action belongs to its class and outlives this button, so detach the
+      // follow with the button; left attached, the action keeps every button drawn.
+      this.onDetach(this.tooltip$.follow(this.action.createToolTip$(this.__context__, this.data)));
 
       this.SUPER();
 

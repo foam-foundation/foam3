@@ -133,6 +133,10 @@ foam.CLASS({
     'contextMenuVisible'
   ],
 
+  listeners: [
+    function hideContextMenu() { this.contextMenuVisible = false; }
+  ],
+
   methods: [
     function renderClosed(e) {
       var self = this;
@@ -199,9 +203,10 @@ foam.CLASS({
       }));
 
       // Hide context menu on click outside
-      this.document.addEventListener('click', () => {
-        this.contextMenuVisible = false;
-      });
+      // The document outlives this view, so take the listener off when the
+      // view goes; left on, it keeps the tree and its data in memory.
+      this.document.addEventListener('click', this.hideContextMenu);
+      this.onDetach(() => this.document.removeEventListener('click', this.hideContextMenu));
     },
 
     function branch(self, data, depth) {

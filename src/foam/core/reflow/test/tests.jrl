@@ -74,3 +74,15 @@ p({
   "id": "BlockCmdSaveTest",
   "language": 0
 })
+p({
+  "class": "foam.core.reflow.test.FlowableTreeDetachJSTest",
+  "id": "FlowableTreeDetachJSTest",
+  "description": "A removed FlowableTree stops hiding its context menu on a click of the document",
+  "language": 0
+})
+p({
+  "class": "foam.core.reflow.test.ConsoleDetachJSTest",
+  "id": "ConsoleDetachJSTest",
+  "description": "A removed Console stops watching its value: deepSub and the script listener",
+  "language": 0
+})

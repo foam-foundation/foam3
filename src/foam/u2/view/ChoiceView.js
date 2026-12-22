@@ -266,7 +266,10 @@ foam.CLASS({
     },
     function renderContent() {
       var self = this;
-      this.add(this.slot(function(mode, text) {
+      // The select is drawn again only when the mode changes. A choice changes text,
+      // and a new select for it would lose the keyboard focus, so text is read
+      // by the read-only words alone.
+      this.add(this.slot(function(mode) {
         if ( mode !== foam.u2.DisplayMode.RO ) {
           return self.E()
             .start(self.selectSpec, {
@@ -285,7 +288,9 @@ foam.CLASS({
             .end();
         }
 
-        return text ? self.E().translate(text + '.name', text) : '';
+        return self.E().add(self.slot(function(text) {
+          return text ? self.E().translate(text + '.name', text) : '';
+        }));
       }));
     },
 

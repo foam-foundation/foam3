@@ -102,7 +102,9 @@ foam.CLASS({
       try {
         result = await this.llmService.complete(this.__subContext__, request);
       } catch (e) {
-        throw 'LLM error: ' + e;
+        // An Error, not a string: eval_ builds the BadBlock from x.message, so a
+        // thrown string renders an error block with nothing in it.
+        throw new Error('LLM error: ' + ( e.message || e ));
       }
 
       // ── 3. Parse response into command lines ──

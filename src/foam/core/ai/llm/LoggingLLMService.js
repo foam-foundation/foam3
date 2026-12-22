@@ -15,8 +15,18 @@ foam.CLASS({
   `,
 
   javaImports: [
+    'foam.ai.llm.ChatMessage',
     'foam.ai.llm.LLMResponse',
     'foam.core.logger.Logger'
+  ],
+
+  properties: [
+    {
+      class: 'Boolean',
+      name: 'logContent',
+      documentation: `Also logs each request's prompts and the response's text. For
+        debugging only: the log then holds everything sent to and returned by the model.`
+    }
   ],
 
   methods: [
@@ -36,6 +46,11 @@ foam.CLASS({
             "out=" + response.getOutputTokens(),
             ms + "ms"
           );
+          if ( getLogContent() ) {
+            logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
+            logger.info(this.getClass().getSimpleName(), "prompt", request.getPrompt());
+            logger.info(this.getClass().getSimpleName(), "response", response.getContent());
+          }
           return response;
         } catch ( Exception e ) {
           long ms = System.currentTimeMillis() - start;
@@ -65,6 +80,12 @@ foam.CLASS({
             "out=" + response.getOutputTokens(),
             ms + "ms"
           );
+          if ( getLogContent() ) {
+            logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
+            for ( ChatMessage m : request.getMessages() )
+              logger.info(this.getClass().getSimpleName(), m.getRole().getLabel(), m.getContent());
+            logger.info(this.getClass().getSimpleName(), "response", response.getContent());
+          }
           return response;
         } catch ( Exception e ) {
           long ms = System.currentTimeMillis() - start;

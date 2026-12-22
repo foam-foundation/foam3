@@ -8,6 +8,7 @@ foam.POM({
   name: 'test',
   files: [
     { name: 'FixedLLMService',            flags: 'js|java' },
-    { name: 'CostTrackingLLMServiceTest', flags: 'js|java' }
+    { name: 'CostTrackingLLMServiceTest', flags: 'js|java' },
+    { name: 'LoggingLLMServiceTest',      flags: 'js|java' }
   ]
 });

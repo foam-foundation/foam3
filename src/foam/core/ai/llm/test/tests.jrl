@@ -1,1 +1,2 @@
 p({"class":"foam.core.ai.llm.test.CostTrackingLLMServiceTest","id":"CostTrackingLLMServiceTest","description":"CostTrackingLLMService records the tokens of each response as an LLMCost in llmCostDAO, with its agentName and sessionId, and marked when a dry run, and a provider answers a dry run with an estimate without sending it"})
+p({"class":"foam.core.ai.llm.test.LoggingLLMServiceTest","id":"LoggingLLMServiceTest","description":"LoggingLLMService logs each call's prompts and response only when logContent is on"})

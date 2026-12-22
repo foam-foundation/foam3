@@ -1,1 +1,2 @@
 p({"class":"foam.core.ai.dataset.test.GeneratorCostTest","id":"GeneratorCostTest","description":"A dataset generator writes a summary of its job's calls, recorded with the job's id as their sessionId, to the job's output, marking a dry run as an estimate"})
+p({"class":"foam.core.ai.dataset.test.GeneratorStoreTest","id":"GeneratorStoreTest","description":"A sample rejected by datasetDAO, such as a near-duplicate, is skipped; the response's other samples are still stored and counted"})

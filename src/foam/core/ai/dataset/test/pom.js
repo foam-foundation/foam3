@@ -8,6 +8,7 @@ foam.POM({
   name: 'test',
   files: [
     { name: 'ParagraphDatasetGenerator', flags: 'js|java' },
-    { name: 'GeneratorCostTest',         flags: 'js|java' }
+    { name: 'GeneratorCostTest',         flags: 'js|java' },
+    { name: 'GeneratorStoreTest',        flags: 'js|java' }
   ]
 });

@@ -445,8 +445,14 @@ foam.CLASS({
           // id is AlpacaSample's javaFactory hash of instruction + output
           if ( dao.find(sample.getId()) != null ) continue;
 
-          dao.put(sample);
-          count++;
+          // A rule on the DAO may reject a sample, such as a near-duplicate;
+          // the response's other samples are still stored.
+          try {
+            dao.put(sample);
+            count++;
+          } catch ( RuntimeException e ) {
+            Loggers.logger(x, this).info("Skipping sample", sourceId, e.getMessage());
+          }
         }
         return count;
       `

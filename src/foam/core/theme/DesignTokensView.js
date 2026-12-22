@@ -25,6 +25,9 @@ foam.CLASS({
     Switches: every other variant axis (a token's variantKey other than color) with at least one variant, from the
     token's own variants or from override rows (cssTokenOverrideService.variantsOf), gets a radio group. Its first
     choice is the default, which deletes the axis from activeVariants; defaultLabels names it per axis.
+    Each pick publishes variantPicked with the axis and the value ('' for the default), after the theme holds it.
+    An app adds to a pick with a listener, on: [ 'this.variantPicked' ], called with (sub, topic, axis, value),
+    instead of replacing pickVariant.
   `,
 
   requires: [ 'foam.u2.view.RadioView' ],
@@ -88,6 +91,7 @@ foam.CLASS({
     { name: 'DARK',     message: 'Dark' },
     { name: 'SAME',     message: 'Same' },
     { name: 'DEFAULT',  message: 'Default' },
+    { name: 'CONTROL',  message: 'Control' },
     { name: 'FILTER_PLACEHOLDER', message: 'Filter by name' }
   ],
 
@@ -168,6 +172,8 @@ foam.CLASS({
           return foam.core.theme.TokenGroup.create(g, self);
         };
         var colour = sample('background');
+        // Controls: inputHeight draws a control box that high; the paddings, radius and icon show their values.
+        var control = function(args) { return sample(args.token.name === 'inputHeight' ? 'height' : '', self.CONTROL); };
         return [
           group(this.SURFACES, named(/^background/), colour),
           group(this.TEXT,     named(/^(text|link$)/), colour),
@@ -175,7 +181,7 @@ foam.CLASS({
           group(this.STATUS,   named(/^(status|destructive$|info$|warn$|success$)/), colour),
           group(this.HINTS,    named(/^hint/), colour),
           // Controls before Palette: dropdownIcon is a ColorToken, and Palette takes every ColorToken left.
-          group(this.CONTROLS, named(/^(input|dropdownIcon$)/)),
+          group(this.CONTROLS, named(/^(input|dropdownIcon$)/), control),
           group(this.PALETTE,  this.INSTANCE_OF(foam.u2.ColorToken), colour, { class: 'foam.core.theme.TokenRampsView' }),
           group(this.TYPE,     named(/^(header|body)-/), sample('font-size', 'Aa')),
           group(this.FONTS,    named(/^font/)),
@@ -233,12 +239,14 @@ foam.CLASS({
     },
 
     function pickVariant(axis, value) {
-      /** Sets the live theme's variant for axis to value; '' (the default) deletes the axis. */
+      /** Sets the live theme's variant for axis to value; '' (the default) deletes the axis. Then publishes
+          variantPicked(axis, value), when the theme already holds the pick. */
       var variants = Object.assign({}, this.theme.activeVariants);
       if ( value ) variants[axis] = value; else delete variants[axis];
       this.theme.activeVariants = variants;
       // With useVariants on, the window already reloads the styles on every activeVariants change (Window.js).
       if ( ! this.theme.useVariants ) foam.u2.CSS.reloadStyles(this.__subContext__);
+      this.variantPicked.pub(axis, value);
     },
 
     function makeColumns_() {
@@ -336,5 +344,7 @@ foam.CLASS({
         this.columns = this.makeColumns_();
       }
     }
-  ]
+  ],
+
+  topics: [ 'variantPicked' ]
 });

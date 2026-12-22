@@ -62,6 +62,8 @@ foam.POM({
     { name: "foam/lang/test/DateTimeUTCTest",                         flags: "js&test|java&test" },
     { name: "foam/lang/test/JSONEscapeTest",                          flags: "js&test|java&test" },
     { name: "foam/lang/test/SlotlessValidationTest",                  flags: "js&test|java&test" },
+    { name: "foam/lang/test/DeepSubTest",                             flags: "js&test|java&test" },
+    { name: "foam/lang/test/DeepSlotTest",                            flags: "js&test|java&test" },
     { name: "foam/lang/test/FObjectArrayErrorsTest",                  flags: "js&test|java&test" },
     { name: "foam/lang/test/ClassInfoImplConcurrencyTest",            flags: "js&test|java&test" },
     { name: "foam/lang/test/MapPropertyCompareTest",                  flags: "js&test|java&test" },

@@ -25,6 +25,7 @@ foam.CLASS({
   methods: [
     function installInProto(proto) {
       this.SUPER(proto);
+      this.installDeepSlot(proto);
       var self = this;
       Object.defineProperty(proto, self.name + '$errors$', {
         get: function getArrayErrorSlot() {

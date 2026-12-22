@@ -9,8 +9,8 @@ foam.CLASS({
   name: 'LoggingLLMServiceTest',
   extends: 'foam.core.test.Test',
 
-  documentation: `LoggingLLMService logs each call's prompts and response only when
-    logContent is on.`,
+  documentation: `LoggingLLMService logs a call's prompts and response only when the
+    call's options have trace on, and nothing when it is disabled.`,
 
   javaImports: [
     'foam.ai.llm.ChatMessage',
@@ -41,22 +41,27 @@ foam.CLASS({
         LoggingLLMService service = new LoggingLLMService(y);
         service.setDelegate(new FixedLLMService());
 
-        service.complete(y, completion());
+        service.complete(y, completion(false));
         expect(log(lines), "LoggingLLMService,complete,model=fixed,in=10,out=20",
-          "without logContent, a call logs its model and tokens only");
+          "without trace, a call logs its model and tokens only");
 
-        service.setLogContent(true);
         lines.clear();
-        service.complete(y, completion());
+        service.complete(y, completion(true));
         expect(log(lines),
           "LoggingLLMService,complete,model=fixed,in=10,out=20 | LoggingLLMService,system,Write samples. | LoggingLLMService,prompt,the chunk | LoggingLLMService,response,reply",
-          "with logContent, a completion also logs its system prompt, prompt and response");
+          "with trace, a completion also logs its system prompt, prompt and response");
 
         lines.clear();
-        service.chat(y, chat());
+        service.chat(y, chat(true));
         expect(log(lines),
           "LoggingLLMService,chat,model=fixed,in=10,out=20 | LoggingLLMService,system,Write samples. | LoggingLLMService,user,the chunk | LoggingLLMService,response,reply",
-          "with logContent, a chat also logs its system prompt, each message and the response");
+          "with trace, a chat also logs its system prompt, each message and the response");
+
+        service.setEnabled(false);
+        lines.clear();
+        service.complete(y, completion(true));
+        service.chat(y, chat(true));
+        expect(log(lines), "", "disabled, the service logs nothing, not even a traced call");
       `
     },
     {
@@ -71,9 +76,10 @@ foam.CLASS({
     {
       name: 'completion',
       type: 'foam.ai.llm.CompletionRequest',
+      args: 'boolean trace',
       javaCode: `
         CompletionRequest request = new CompletionRequest();
-        request.setOptions(options());
+        request.setOptions(options(trace));
         request.setPrompt("the chunk");
         return request;
       `
@@ -81,12 +87,13 @@ foam.CLASS({
     {
       name: 'chat',
       type: 'foam.ai.llm.ChatRequest',
+      args: 'boolean trace',
       javaCode: `
         ChatMessage message = new ChatMessage();
         message.setContent("the chunk");
 
         ChatRequest request = new ChatRequest();
-        request.setOptions(options());
+        request.setOptions(options(trace));
         request.setMessages(new ChatMessage[] { message });
         return request;
       `
@@ -95,9 +102,11 @@ foam.CLASS({
       name: 'options',
       documentation: 'A request\'s options must be set in Java: LLMRequest.options has only a JS factory.',
       type: 'foam.ai.llm.LLMOptions',
+      args: 'boolean trace',
       javaCode: `
         LLMOptions options = new LLMOptions();
         options.setSystemPrompt("Write samples.");
+        options.setTrace(trace);
         return options;
       `
     }

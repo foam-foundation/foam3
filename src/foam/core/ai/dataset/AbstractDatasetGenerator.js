@@ -121,6 +121,14 @@ foam.CLASS({
       `
     },
     {
+      class: 'Boolean',
+      name: 'trace',
+      documentation: `
+        Log each LLM call's prompts and response, to see what the model was
+        given and what it returned. See LLMOptions.trace.
+      `
+    },
+    {
       class: 'String',
       name: 'costLabel',
       documentation: `
@@ -360,6 +368,7 @@ foam.CLASS({
         opts.setMaxTokens(getMaxTokens());
         opts.setTemperature(0.7f);
         opts.setDryRun(getDryRun());
+        opts.setTrace(getTrace());
         opts.setAgentName(getCostLabel());
 
         // The job's id groups its calls in llmCostDAO; completeBatches sums them.

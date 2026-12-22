@@ -9,9 +9,14 @@ foam.CLASS({
   name: 'LoggingLLMService',
   extends: 'foam.ai.llm.ProxyLLMService',
 
+  implements: [
+    'foam.core.auth.EnabledAware'
+  ],
+
   documentation: `
-    Decorator that logs LLM requests, token usage, latency, and errors.
-    Stack via CSpec decorators just like DAO decorators.
+    Decorator that logs LLM requests, token usage, latency, and errors, and
+    a traced call's prompts and response (LLMOptions.trace). Disabled, it
+    logs nothing. Stack via CSpec decorators just like DAO decorators.
   `,
 
   javaImports: [
@@ -23,9 +28,8 @@ foam.CLASS({
   properties: [
     {
       class: 'Boolean',
-      name: 'logContent',
-      documentation: `Also logs each request's prompts and the response's text. For
-        debugging only: the log then holds everything sent to and returned by the model.`
+      name: 'enabled',
+      value: true
     }
   ],
 
@@ -33,6 +37,8 @@ foam.CLASS({
     {
       name: 'complete',
       javaCode: `
+        if ( ! getEnabled() ) return getDelegate().complete(x, request);
+
         Logger logger = (Logger) x.get("logger");
         long   start  = System.currentTimeMillis();
         try {
@@ -46,7 +52,7 @@ foam.CLASS({
             "out=" + response.getOutputTokens(),
             ms + "ms"
           );
-          if ( getLogContent() ) {
+          if ( request.getOptions().getTrace() ) {
             logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
             logger.info(this.getClass().getSimpleName(), "prompt", request.getPrompt());
             logger.info(this.getClass().getSimpleName(), "response", response.getContent());
@@ -67,6 +73,8 @@ foam.CLASS({
     {
       name: 'chat',
       javaCode: `
+        if ( ! getEnabled() ) return getDelegate().chat(x, request);
+
         Logger logger = (Logger) x.get("logger");
         long   start  = System.currentTimeMillis();
         try {
@@ -80,7 +88,7 @@ foam.CLASS({
             "out=" + response.getOutputTokens(),
             ms + "ms"
           );
-          if ( getLogContent() ) {
+          if ( request.getOptions().getTrace() ) {
             logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
             for ( ChatMessage m : request.getMessages() )
               logger.info(this.getClass().getSimpleName(), m.getRole().getLabel(), m.getContent());

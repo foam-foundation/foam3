@@ -15,6 +15,7 @@ foam.CLASS({
     'foam.core.logger.Loggers',
     'foam.dao.ArraySink',
     'foam.dao.DAO',
+    'foam.dao.search.Corpus',
     'java.util.List'
   ],
 
@@ -51,9 +52,10 @@ foam.CLASS({
           return;
         }
 
+        String          text = Corpus.textOf(sample);
         VectorEmbedding candidate;
         try {
-          candidate = embedder.embed(x, sample.getInstruction());
+          candidate = embedder.embed(x, text);
           logger.debug("embedded", "dims", candidate.getVector().length);
         } catch ( Exception e ) {
           logger.warning("embedding failed, sample stays NEW", e);
@@ -94,7 +96,7 @@ foam.CLASS({
         candidate.setId(sample.getId());
         candidate.setDaoKey("datasetDAO");
         candidate.setSourceId(sample.getId());
-        candidate.setText(sample.getInstruction());
+        candidate.setText(text);
         candidate.setKind("alpaca");
         // Synchronous put — status=CREATED must only be set after the embedding is durably stored.
         // Using agency.submit would make the vectorStore write asynchronous, so the sample would

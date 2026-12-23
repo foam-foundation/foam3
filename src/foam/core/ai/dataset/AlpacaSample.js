@@ -38,6 +38,8 @@ foam.CLASS({
 
   searchColumns: [ 'category', 'sourceFile' ],
 
+  corpus: [ 'instruction' ],
+
   properties: [
     {
       class: 'String',

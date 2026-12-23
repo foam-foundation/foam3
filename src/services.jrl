@@ -187,13 +187,6 @@ p({
 })
 
 p({
-  "class": "foam.core.boot.CSpec",
-  "name": "static",
-  "authenticate": false,
-  "serviceClass": "foam.core.http.FileWebAgent"
-})
-
-p({
   "class":"foam.core.boot.CSpec",
   "name":"blobStore",
   "serviceClass":"foam.blob.BlobStore"

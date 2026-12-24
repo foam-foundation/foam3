@@ -65,9 +65,8 @@ foam.CLASS({
         test(maxVal != null && maxVal == Double.MAX_VALUE,
           "DoubleParser: Double.MAX_VALUE round-trips");
 
-        // Exact: within the long-safe digit range the arithmetic path is
-        // bit-for-bit equal to Double.valueOf (single correctly-rounded
-        // division), verified by a 2M-value random sweep.
+        // Bit-for-bit equal to Double.valueOf (testEveryDecimalUpTo below reads
+        // every short decimal).
         Double oneTenth = (Double) parseDouble(x, "0.1");
         test(oneTenth != null
           && Double.doubleToRawLongBits(oneTenth) == Double.doubleToRawLongBits(0.1),
@@ -98,6 +97,17 @@ foam.CLASS({
           "DoubleParser: 1e22 exponent boundary is bit-exact");
         assertExact(x, "3.14159e-100",
           "DoubleParser: small exponent value is bit-exact");
+
+        // A decimal is rounded once. Reading the whole and the fraction apart
+        // and adding them rounds twice, and gave 1.1400000000000001 for 1.14.
+        assertExact(x, "1.14",               "DoubleParser: 1.14 is rounded once");
+        assertExact(x, "-1.14",              "DoubleParser: -1.14 is rounded once");
+        assertExact(x, "9007199254740993",   "DoubleParser: 2^53 + 1 is bit-exact");
+        assertExact(x, "0.30000000000000004", "DoubleParser: 17 significant digits are bit-exact");
+        assertExact(x, "123456789012.345678", "DoubleParser: 18 digits are bit-exact");
+        assertExact(x, "1.1400000000000001",  "DoubleParser: digits above 2^53 go to Double.valueOf");
+        testEveryDecimalUpTo(x, 100, 100);
+        testEveryDecimalUpTo(x, 10, 10000);
 
         // Malformed exponent must backtrack, not crash: the Double.valueOf
         // fallback would throw NumberFormatException on "1e" if the bare
@@ -266,6 +276,24 @@ foam.CLASS({
         FObject c2 = p.parseString("{class:\\""+klass+"\\",id: // after colon\\n\\"cn\\",source:\\"S2\\"}");
         test(c2 != null && "cn".equals(((foam.core.test.Test) c2).getId()) && "S2".equals(((foam.core.test.Test) c2).getSource()),
           "JSON roundtrip: // comment between ':' and the value");
+      `
+    },
+    {
+      name: 'testEveryDecimalUpTo',
+      documentation: 'Every decimal below whole, in steps of 1 / scale, reads as Double.valueOf reads it.',
+      args: 'Context x, int whole, int scale',
+      javaCode: `
+        int    places = String.valueOf(scale).length() - 1;
+        int    wrong  = 0;
+        String first  = null;
+        for ( int i = 0 ; i < whole * scale ; i++ ) {
+          String input = java.math.BigDecimal.valueOf(i, places).toPlainString();
+          if ( ! Double.valueOf(input).equals(parseDouble(x, input)) ) {
+            wrong++;
+            if ( first == null ) first = input + " read as " + parseDouble(x, input);
+          }
+        }
+        test(wrong == 0, "DoubleParser: every decimal below " + whole + " with " + places + " places is bit-exact (wrong: " + wrong + ", first: " + first + ")");
       `
     },
     {

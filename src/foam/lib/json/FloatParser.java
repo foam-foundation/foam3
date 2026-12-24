@@ -54,6 +54,13 @@ public class FloatParser implements Parser {
         if ( exponentFound ) return null;
         exponentFound = true;
         n.append(c);
+
+        // Java writes a small Float as 5.0E-4: the sign belongs to the exponent.
+        PStream sign = ps.tail();
+        if ( sign.valid() && ( sign.head() == '-' || sign.head() == '+' ) ) {
+          ps = sign;
+          n.append(ps.head());
+        }
       } else {
         break;
       }

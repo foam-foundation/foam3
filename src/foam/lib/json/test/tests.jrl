@@ -1,5 +1,6 @@
 p({"class":"foam.lib.json.test.FObjectParserJavaTest", "id":"FObjectParserJavaTest"})
 p({"class":"foam.lib.json.test.ParserOptimizationTest", "id":"ParserOptimizationTest"})
+p({"class":"foam.lib.json.test.FloatParserTest", "id":"FloatParserTest", "description":"Every Float that Java writes is read back, small ones (5.0E-4) too"})
 p({
   class:"foam.lib.json.test.JSONDateParserTest",
   id:"JSONDateParserTest",

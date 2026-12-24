@@ -15,11 +15,13 @@ public class DoubleParser
 
   public static Parser instance() { return instance__; }
 
-  // A long safely holds 18 decimal digits (10^18 < Long.MAX_VALUE). Numbers with
-  // more integer or fractional digits than this overflow the arithmetic
-  // accumulators, and any exponent goes through Math.pow which is not exact past
-  // 10^22 — all three fall back to Double.valueOf for a correctly-rounded result.
-  private static final int LONG_SAFE_DIGITS = 18;
+  // A long safely holds 18 decimal digits (10^18 < Long.MAX_VALUE); more overflow
+  // the accumulators.
+  private static final int  LONG_SAFE_DIGITS = 18;
+
+  // A double holds every whole number up to 2^53 exactly, and every power of ten
+  // used here (up to 10^18).
+  private static final long DOUBLE_EXACT_MAX = 1L << 53;
 
   public PStream parse(PStream ps, ParserContext x) {
     if ( ! ps.valid() ) return null;
@@ -39,14 +41,17 @@ public class DoubleParser
 
     if ( ! Character.isDigit(c) ) return null;
 
+    // All digits, read as one whole number: 1.14 is 114, with a scale of 100.
+    int  digits = 0;
+    long value  = 0;
+    long scale  = 1;
+
     // Integer part
-    int  intDigits = 0;
-    long intPart   = 0;
     while ( ps.valid() ) {
       c = ps.head();
       if ( Character.isDigit(c) ) {
-        intPart = intPart * 10 + (c - '0');
-        intDigits++;
+        value = value * 10 + (c - '0');
+        digits++;
         ps = ps.tail();
         consumed++;
       } else {
@@ -55,18 +60,15 @@ public class DoubleParser
     }
 
     // Decimal part
-    int  fracDigits = 0;
-    long fracPart   = 0;
-    long fracScale  = 1;
     if ( ps.valid() && ps.head() == '.' ) {
       ps = ps.tail();
       consumed++;
       while ( ps.valid() ) {
         c = ps.head();
         if ( Character.isDigit(c) ) {
-          fracPart = fracPart * 10 + (c - '0');
-          fracScale *= 10;
-          fracDigits++;
+          value = value * 10 + (c - '0');
+          scale *= 10;
+          digits++;
           ps = ps.tail();
           consumed++;
         } else {
@@ -114,10 +116,11 @@ public class DoubleParser
     }
 
     // Fall back to correctly-rounded parsing when the arithmetic path can't be
-    // trusted: an exponent (Math.pow inexactness) or more digits than a long
-    // holds (accumulator overflow). Rebuilds the consumed span only on this
-    // path, so the common short-decimal case stays allocation-free.
-    if ( hasExp || intDigits > LONG_SAFE_DIGITS || fracDigits > LONG_SAFE_DIGITS ) {
+    // trusted: an exponent, more digits than a long holds
+    // (accumulator overflow), or a value a double cannot hold exactly. Rebuilds
+    // the consumed span only on this path, so the common short-decimal case
+    // stays allocation-free.
+    if ( hasExp || digits > LONG_SAFE_DIGITS || value > DOUBLE_EXACT_MAX ) {
       StringBuilder sb = new StringBuilder(consumed);
       PStream       p  = start;
       for ( int i = 0 ; i < consumed ; i++ ) {
@@ -127,7 +130,9 @@ public class DoubleParser
       return ps.setValue(Double.valueOf(sb.toString()));
     }
 
-    double val = (double) intPart + (double) fracPart / fracScale;
+    // Both sides are exact, so this one division is the only rounding. Adding a
+    // rounded fraction to the whole part rounds twice: 1.14 came out one step off.
+    double val = (double) value / scale;
     if ( negative ) val = -val;
 
     return ps.setValue(val);

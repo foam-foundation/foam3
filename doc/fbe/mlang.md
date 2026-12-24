@@ -33,6 +33,8 @@ MLangs serve multiple purposes:
 Create a singleton for convenient access to MLang expressions.
 
 <example id="setup">
+
+```javascript
 // Most MLang expressions are on foam.mlang.Expressions
 globalThis.M = foam.mlang.ExpressionsSingleton.create();
 
@@ -60,6 +62,8 @@ globalThis.dao = foam.dao.EasyDAO.create({
     { id: 'Dave2', name: 'Dave', age: 23, salary: 80 }
   ]
 });
+```
+
 </example>
 
 ---
@@ -100,8 +104,12 @@ globalThis.dao = foam.dao.EasyDAO.create({
 Constant predicates useful as defaults or in generated queries.
 
 <example id="true-false">
+
+```javascript
 log('TRUE:  ', M.TRUE.f());
 log('FALSE: ', M.FALSE.f());
+```
+
 </example>
 
 ### EQ (Equals)
@@ -109,22 +117,32 @@ log('FALSE: ', M.FALSE.f());
 The most common predicate — tests equality between a property and a value.
 
 <example id="eq">
+
+```javascript
 // Using M.EQ
 globalThis.dao.where(M.EQ(Person.NAME, 'John')).select().then(a => log(a.array));
 
 // EQ can also compare two properties
 globalThis.dao.where(M.EQ(Person.NAME, Person.ID)).select().then(a => log(a.array));
+```
+
 </example>
 
 ### NEQ (Not Equals)
 
 <example id="neq">
+
+```javascript
 globalThis.dao.where(M.NEQ(Person.NAME, 'John')).select().then(a => log(a.array));
+```
+
 </example>
 
 ### LT, LTE, GT, GTE (Comparisons)
 
 <example id="comparisons">
+
+```javascript
 // Less than
 globalThis.dao.where(M.LT(Person.AGE, 21)).select().then(a => log(a.array));
 
@@ -136,6 +154,8 @@ globalThis.dao.where(M.GT(Person.AGE, 21)).select().then(a => log(a.array));
 
 // Greater than or equal
 globalThis.dao.where(M.GTE(Person.AGE, 21)).select().then(a => log(a.array));
+```
+
 </example>
 
 ---
@@ -147,6 +167,8 @@ globalThis.dao.where(M.GTE(Person.AGE, 21)).select().then(a => log(a.array));
 Combines predicates — all must be true.
 
 <example id="and">
+
+```javascript
 // All conditions must match
 globalThis.dao.where(M.AND(
   M.EQ(Person.NAME, 'Dave'),
@@ -159,6 +181,8 @@ globalThis.dao.where(M.AND(
   M.LTE(Person.AGE, 25),
   M.GT(Person.SALARY, 50)
 )).select().then(a => log(a.array));
+```
+
 </example>
 
 ### OR
@@ -166,10 +190,14 @@ globalThis.dao.where(M.AND(
 Combines predicates — any can be true.
 
 <example id="or">
+
+```javascript
 globalThis.dao.where(M.OR(
   M.EQ(Person.NAME, 'John'),
   M.EQ(Person.NAME, 'Dave')
 )).select().then(a => log(a.array));
+```
+
 </example>
 
 ### NOT
@@ -177,10 +205,14 @@ globalThis.dao.where(M.OR(
 Negates a predicate.
 
 <example id="not">
+
+```javascript
 globalThis.dao.where(M.NOT(M.EQ(Person.NAME, 'John'))).select().then(a => log(a.array));
 
 // Equivalent to NEQ
 globalThis.dao.where(M.NEQ(Person.NAME, 'John')).select().then(a => log(a.array));
+```
+
 </example>
 
 ---
@@ -192,10 +224,14 @@ globalThis.dao.where(M.NEQ(Person.NAME, 'John')).select().then(a => log(a.array)
 Tests if a property has a non-empty value.
 
 <example id="has">
+
+```javascript
 var p = M.HAS(Person.NAME);
 log('HAS name "John":', p.f(Person.create({ name: 'John' })));
 log('HAS name "":', p.f(Person.create({ name: '' })));
 log('HAS no name:', p.f(Person.create()));
+```
+
 </example>
 
 ### CONTAINS and CONTAINS_IC
@@ -203,11 +239,15 @@ log('HAS no name:', p.f(Person.create()));
 Tests if a string property contains a substring.
 
 <example id="contains">
+
+```javascript
 // Case-sensitive
 globalThis.dao.where(M.CONTAINS(Person.NAME, 'oh')).select().then(a => log(a.array));
 
 // Case-insensitive
 globalThis.dao.where(M.CONTAINS_IC(Person.NAME, 'OH')).select().then(a => log(a.array));
+```
+
 </example>
 
 ### STARTS_WITH and STARTS_WITH_IC
@@ -215,11 +255,15 @@ globalThis.dao.where(M.CONTAINS_IC(Person.NAME, 'OH')).select().then(a => log(a.
 Tests if a string property starts with a prefix.
 
 <example id="starts-with">
+
+```javascript
 // Case-sensitive
 globalThis.dao.where(M.STARTS_WITH(Person.NAME, 'D')).select().then(a => log(a.array));
 
 // Case-insensitive
 globalThis.dao.where(M.STARTS_WITH_IC(Person.NAME, 'd')).select().then(a => log(a.array));
+```
+
 </example>
 
 ### ENDS_WITH
@@ -227,7 +271,11 @@ globalThis.dao.where(M.STARTS_WITH_IC(Person.NAME, 'd')).select().then(a => log(
 Tests if a string property ends with a suffix (case-sensitive).
 
 <example id="ends-with">
+
+```javascript
 globalThis.dao.where(M.ENDS_WITH(Person.NAME, 'e')).select().then(a => log(a.array));
+```
+
 </example>
 
 ### REG_EXP
@@ -235,8 +283,12 @@ globalThis.dao.where(M.ENDS_WITH(Person.NAME, 'e')).select().then(a => log(a.arr
 Tests against a regular expression.
 
 <example id="regexp">
+
+```javascript
 // Names containing 'a' or 'e'
 globalThis.dao.where(M.REG_EXP(Person.NAME, /[ae]/i)).select().then(a => log(a.array));
+```
+
 </example>
 
 ---
@@ -248,7 +300,11 @@ globalThis.dao.where(M.REG_EXP(Person.NAME, /[ae]/i)).select().then(a => log(a.a
 Tests if a value is in an array.
 
 <example id="in">
+
+```javascript
 globalThis.dao.where(M.IN(Person.NAME, ['John', 'Steve'])).select().then(a => log(a.array));
+```
+
 </example>
 
 ### INSTANCE_OF
@@ -256,9 +312,13 @@ globalThis.dao.where(M.IN(Person.NAME, ['John', 'Steve'])).select().then(a => lo
 Tests if an object is an instance of a class.
 
 <example id="instance-of">
+
+```javascript
 var p = M.INSTANCE_OF(Person);
 log('Person instance:', p.f(Person.create({ name: 'test' })));
 log('Plain object:', p.f({ name: 'test' }));
+```
+
 </example>
 
 ---
@@ -270,11 +330,15 @@ log('Plain object:', p.f({ name: 'test' }));
 Searches across all searchable properties of a model.
 
 <example id="keyword">
+
+```javascript
 // Searches name and other string properties
 globalThis.dao.where(M.KEYWORD('john')).select().then(a => log(a.array));
 
 // Partial match
 globalThis.dao.where(M.KEYWORD('dav')).select().then(a => log(a.array));
+```
+
 </example>
 
 ---
@@ -294,11 +358,15 @@ globalThis.dao.where(M.KEYWORD('dav')).select().then(a => log(a.array));
 ### DESC (Descending)
 
 <example id="desc">
+
+```javascript
 // Ascending (default)
 globalThis.dao.orderBy(Person.AGE).select().then(a => log(a.array));
 
 // Descending
 globalThis.dao.orderBy(M.DESC(Person.AGE)).select().then(a => log(a.array));
+```
+
 </example>
 
 ### THEN_BY (Compound Sort)
@@ -306,6 +374,8 @@ globalThis.dao.orderBy(M.DESC(Person.AGE)).select().then(a => log(a.array));
 Sort by multiple criteria — when the first comparator returns equal, use the second.
 
 <example id="then-by">
+
+```javascript
 // Sort by age, then by name
 globalThis.dao.orderBy(M.THEN_BY(Person.AGE, Person.NAME)).select().then(a => log(a.array));
 
@@ -314,6 +384,8 @@ globalThis.dao.orderBy(M.THEN_BY(
   M.DESC(Person.AGE),
   Person.SALARY
 )).select().then(a => log(a.array));
+```
+
 </example>
 
 ### Compound orderBy Shortcut
@@ -321,11 +393,15 @@ globalThis.dao.orderBy(M.THEN_BY(
 Multiple arguments to `orderBy()` are automatically combined with THEN_BY.
 
 <example id="orderby-shortcut">
+
+```javascript
 // Equivalent to THEN_BY
 globalThis.dao.orderBy(Person.AGE, Person.NAME).select().then(a => log(a.array));
 
 // With DESC
 globalThis.dao.orderBy(M.DESC(Person.AGE), Person.NAME).select().then(a => log(a.array));
+```
+
 </example>
 
 ---
@@ -339,11 +415,15 @@ globalThis.dao.orderBy(M.DESC(Person.AGE), Person.NAME).select().then(a => log(a
 Properties are expressions that extract their value from an object.
 
 <example id="property-expr">
+
+```javascript
 var john = Person.create({ name: 'John', age: 25 });
 
 // Property.f(obj) extracts the value
 log('Name:', Person.NAME.f(john));
 log('Age:', Person.AGE.f(john));
+```
+
 </example>
 
 ### Arithmetic Expressions
@@ -358,6 +438,8 @@ log('Age:', Person.AGE.f(john));
 | `MIN_FUNC(a, b)` | Minimum |
 
 <example id="arithmetic">
+
+```javascript
 var john = Person.create({ name: 'John', age: 25, salary: 100 });
 
 // Compute expressions
@@ -367,6 +449,8 @@ log('Age / 5:', M.DIV(Person.AGE, 5).f(john));
 
 // Use in predicates
 globalThis.dao.where(M.GT(M.MUL(Person.AGE, 2), 40)).select().then(a => log(a.array));
+```
+
 </example>
 
 ### DOT (Nested Property Access)
@@ -374,6 +458,8 @@ globalThis.dao.where(M.GT(M.MUL(Person.AGE, 2), 40)).select().then(a => log(a.ar
 Access properties of nested objects.
 
 <example id="dot">
+
+```javascript
 foam.CLASS({
   name: 'Company',
   properties: ['name', 'ceo']
@@ -387,6 +473,8 @@ var company = Company.create({
 // Access nested property
 var ceoAge = M.DOT(Company.CEO, Person.AGE);
 log('CEO Age:', ceoAge.f(company));
+```
+
 </example>
 
 ---
@@ -417,6 +505,8 @@ log('CEO Age:', ceoAge.f(company));
 ### COUNT
 
 <example id="count">
+
+```javascript
 globalThis.dao.select(M.COUNT()).then(function(count) {
   log('Total count:', count.value);
 });
@@ -425,11 +515,15 @@ globalThis.dao.select(M.COUNT()).then(function(count) {
 globalThis.dao.where(M.GT(Person.AGE, 20)).select(M.COUNT()).then(function(count) {
   log('Count age > 20:', count.value);
 });
+```
+
 </example>
 
 ### SUM
 
 <example id="sum">
+
+```javascript
 globalThis.dao.select(M.SUM(Person.SALARY)).then(function(sum) {
   log('Total salary:', sum.value);
 });
@@ -438,19 +532,27 @@ globalThis.dao.select(M.SUM(Person.SALARY)).then(function(sum) {
 globalThis.dao.where(M.GT(Person.AGE, 20)).select(M.SUM(Person.SALARY)).then(function(sum) {
   log('Salary where age > 20:', sum.value);
 });
+```
+
 </example>
 
 ### AVG (Average)
 
 <example id="avg">
+
+```javascript
 globalThis.dao.select(M.AVG(Person.AGE)).then(function(avg) {
   log('Average age:', avg.value);
 });
+```
+
 </example>
 
 ### MIN and MAX
 
 <example id="min-max">
+
+```javascript
 globalThis.dao.select(M.MIN(Person.AGE)).then(function(min) {
   log('Minimum age:', min.value);
 });
@@ -458,6 +560,8 @@ globalThis.dao.select(M.MIN(Person.AGE)).then(function(min) {
 globalThis.dao.select(M.MAX(Person.SALARY)).then(function(max) {
   log('Maximum salary:', max.value);
 });
+```
+
 </example>
 
 ---
@@ -469,6 +573,8 @@ globalThis.dao.select(M.MAX(Person.SALARY)).then(function(max) {
 Groups results by an expression, applying a sink to each group.
 
 <example id="group-by">
+
+```javascript
 // Group by age, count each group
 globalThis.dao.select(M.GROUP_BY(Person.AGE, M.COUNT())).then(function(groups) {
   log('Groups:', groups.groupKeys);
@@ -483,6 +589,8 @@ globalThis.dao.select(M.GROUP_BY(Person.AGE, M.MAP(Person.NAME, foam.dao.ArraySi
     log('Age', age, ':', groups.groups[age].delegate.array.join(', '));
   }
 });
+```
+
 </example>
 
 ### MAP
@@ -490,6 +598,8 @@ globalThis.dao.select(M.GROUP_BY(Person.AGE, M.MAP(Person.NAME, foam.dao.ArraySi
 Transforms each value through an expression before passing to another sink.
 
 <example id="map">
+
+```javascript
 // Extract just the names. select() resolves with the MAP sink, so keep a
 // reference to the ArraySink that receives the values.
 var names = foam.dao.ArraySink.create();
@@ -502,6 +612,8 @@ var salaries = foam.dao.ArraySink.create();
 globalThis.dao.select(M.MAP(M.MUL(Person.SALARY, 12), salaries)).then(function() {
   log('Annual salaries:', salaries.array);
 });
+```
+
 </example>
 
 ### UNIQUE
@@ -509,6 +621,8 @@ globalThis.dao.select(M.MAP(M.MUL(Person.SALARY, 12), salaries)).then(function()
 Passes on only the first object for each distinct value of an expression. The delegate receives whole objects, not the values.
 
 <example id="unique">
+
+```javascript
 // One person per unique age
 var byAge = foam.dao.ArraySink.create();
 globalThis.dao.select(M.UNIQUE(Person.AGE, byAge)).then(function() {
@@ -520,6 +634,8 @@ var byName = foam.dao.ArraySink.create();
 globalThis.dao.select(M.UNIQUE(Person.NAME, byName)).then(function() {
   log('Unique names:', byName.array.map(function(p) { return p.name; }));
 });
+```
+
 </example>
 
 ### SEQ (Sequence)
@@ -527,6 +643,8 @@ globalThis.dao.select(M.UNIQUE(Person.NAME, byName)).then(function() {
 Passes each result to multiple sinks.
 
 <example id="seq">
+
+```javascript
 var count = M.COUNT();
 var sum = M.SUM(Person.SALARY);
 
@@ -534,6 +652,8 @@ globalThis.dao.select(M.SEQ(count, sum)).then(function() {
   log('Count:', count.value);
   log('Sum:', sum.value);
 });
+```
+
 </example>
 
 ---
@@ -545,11 +665,15 @@ globalThis.dao.select(M.SEQ(count, sum)).then(function() {
 Combine expressions and predicates for complex conditions.
 
 <example id="computed-predicates">
+
+```javascript
 // Age times 2 is greater than 40
 globalThis.dao.where(M.GT(M.MUL(Person.AGE, 2), 40)).select().then(a => log(a.array));
 
 // Salary is more than age * 5
 globalThis.dao.where(M.GT(Person.SALARY, M.MUL(Person.AGE, 5))).select().then(a => log(a.array));
+```
+
 </example>
 
 ### Dynamic Queries
@@ -557,6 +681,8 @@ globalThis.dao.where(M.GT(Person.SALARY, M.MUL(Person.AGE, 5))).select().then(a 
 Build queries programmatically.
 
 <example id="dynamic-queries">
+
+```javascript
 function buildQuery(filters) {
   var predicates = [];
 
@@ -576,6 +702,8 @@ function buildQuery(filters) {
 // Use the dynamic query
 var query = buildQuery({ minAge: 20, maxSalary: 100 });
 globalThis.dao.where(query).select().then(a => log(a.array));
+```
+
 </example>
 
 ### Subqueries with MAP
@@ -583,6 +711,8 @@ globalThis.dao.where(query).select().then(a => log(a.array));
 Use MAP to extract IDs for subqueries (manual joins).
 
 <example id="subquery">
+
+```javascript
 // Get IDs of adults
 var adultIds = foam.dao.ArraySink.create();
 
@@ -595,6 +725,8 @@ globalThis.dao.where(M.GTE(Person.AGE, 21))
      return globalThis.dao.where(M.IN(Person.ID, adultIds.array)).select();
    })
    .then(a => log(a.array));
+```
+
 </example>
 
 ---

@@ -1,0 +1,1 @@
+p({"class":"foam.dao.search.test.CorpusTest","id":"CorpusTest","description":"A model's corpus text is its corpus columns' non-empty values, one per line; a subclass inherits the corpus or replaces it with its own"})

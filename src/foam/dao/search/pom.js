@@ -6,7 +6,13 @@
 
 foam.POM({
   name: 'search',
+  projects: [
+    { name: 'test/pom', flags: 'test' }
+  ],
   files: [
-    { name: 'SearchScoreAware', flags: 'js|java' }
+    { name: 'SearchScoreAware',      flags: 'js|java' },
+    { name: 'Corpus',                flags: 'js|java' },
+    { name: 'CorpusModelRefinement', flags: 'js' },
+    { name: 'CorpusRefinement',      flags: 'genjava' }
   ]
 });

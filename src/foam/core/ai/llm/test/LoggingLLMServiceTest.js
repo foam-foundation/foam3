@@ -10,7 +10,8 @@ foam.CLASS({
   extends: 'foam.core.test.Test',
 
   documentation: `LoggingLLMService logs a call's prompts and response only when the
-    call's options have trace on, and nothing when it is disabled.`,
+    call's options have trace on, as one record with a separator before each part,
+    and nothing when it is disabled.`,
 
   javaImports: [
     'foam.ai.llm.ChatMessage',
@@ -42,20 +43,30 @@ foam.CLASS({
         service.setDelegate(new FixedLLMService());
 
         service.complete(y, completion(false));
-        expect(log(lines), "LoggingLLMService,complete,model=fixed,in=10,out=20",
+        expect(log(lines), "LoggingLLMService,complete,model=fixed,in=10,out=20,Nms",
           "without trace, a call logs its model and tokens only");
 
         lines.clear();
         service.complete(y, completion(true));
         expect(log(lines),
-          "LoggingLLMService,complete,model=fixed,in=10,out=20 | LoggingLLMService,system,Write samples. | LoggingLLMService,prompt,the chunk | LoggingLLMService,response,reply",
-          "with trace, a completion also logs its system prompt, prompt and response");
+          "LoggingLLMService,complete,model=fixed,in=10,out=20,Nms | LoggingLLMService,trace,\\n" +
+          "===== start request: fixed =====\\n" +
+          "----- system -----\\nWrite samples.\\n" +
+          "----- prompt -----\\nthe chunk\\n" +
+          "===== response: in=10 out=20 Nms =====\\nreply\\n" +
+          "===== end request =====",
+          "with trace, a completion also logs its system prompt, prompt and response as one record");
 
         lines.clear();
         service.chat(y, chat(true));
         expect(log(lines),
-          "LoggingLLMService,chat,model=fixed,in=10,out=20 | LoggingLLMService,system,Write samples. | LoggingLLMService,user,the chunk | LoggingLLMService,response,reply",
-          "with trace, a chat also logs its system prompt, each message and the response");
+          "LoggingLLMService,chat,model=fixed,in=10,out=20,Nms | LoggingLLMService,trace,\\n" +
+          "===== start request: fixed =====\\n" +
+          "----- system -----\\nWrite samples.\\n" +
+          "----- user -----\\nthe chunk\\n" +
+          "===== response: in=10 out=20 Nms =====\\nreply\\n" +
+          "===== end request =====",
+          "with trace, a chat also logs its system prompt, each message by its role and the response as one record");
 
         service.setEnabled(false);
         lines.clear();
@@ -66,11 +77,11 @@ foam.CLASS({
     },
     {
       name: 'log',
-      documentation: 'The logged lines joined with " | ", without the call\'s time, which varies.',
+      documentation: 'The logged lines joined with " | ", with each time as Nms, since it varies.',
       type: 'String',
       args: 'List<String> lines',
       javaCode: `
-        return String.join(" | ", lines).replaceAll(",\\\\d+ms", "");
+        return String.join(" | ", lines).replaceAll("\\\\d+ms", "Nms");
       `
     },
     {

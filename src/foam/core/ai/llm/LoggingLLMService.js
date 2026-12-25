@@ -15,14 +15,16 @@ foam.CLASS({
 
   documentation: `
     Decorator that logs LLM requests, token usage, latency, and errors, and
-    a traced call's prompts and response (LLMOptions.trace). Disabled, it
-    logs nothing. Stack via CSpec decorators just like DAO decorators.
+    a traced call's prompts and response (LLMOptions.trace) as one record,
+    with a separator before each part. Disabled, it logs nothing. Stack via CSpec decorators just like DAO decorators.
   `,
 
   javaImports: [
     'foam.ai.llm.ChatMessage',
+    'foam.ai.llm.LLMOptions',
     'foam.ai.llm.LLMResponse',
-    'foam.core.logger.Logger'
+    'foam.core.logger.Logger',
+    'foam.util.SafetyUtil'
   ],
 
   properties: [
@@ -54,11 +56,9 @@ foam.CLASS({
             "out=" + response.getOutputTokens(),
             ms + "ms"
           );
-          if ( request.getOptions().getTrace() ) {
-            logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
-            logger.info(this.getClass().getSimpleName(), "prompt", request.getPrompt());
-            logger.info(this.getClass().getSimpleName(), "response", response.getContent());
-          }
+          if ( request.getOptions().getTrace() )
+            logger.info(this.getClass().getSimpleName(), "trace",
+              trace_(request.getOptions(), "----- prompt -----\\n" + request.getPrompt() + "\\n", response, ms));
           return response;
         } catch ( Exception e ) {
           long ms = System.currentTimeMillis() - start;
@@ -91,10 +91,10 @@ foam.CLASS({
             ms + "ms"
           );
           if ( request.getOptions().getTrace() ) {
-            logger.info(this.getClass().getSimpleName(), "system", request.getOptions().getSystemPrompt());
+            StringBuilder messages = new StringBuilder();
             for ( ChatMessage m : request.getMessages() )
-              logger.info(this.getClass().getSimpleName(), m.getRole().getLabel(), m.getContent());
-            logger.info(this.getClass().getSimpleName(), "response", response.getContent());
+              messages.append("----- ").append(m.getRole().getLabel()).append(" -----\\n").append(m.getContent()).append("\\n");
+            logger.info(this.getClass().getSimpleName(), "trace", trace_(request.getOptions(), messages.toString(), response, ms));
           }
           return response;
         } catch ( Exception e ) {
@@ -107,6 +107,24 @@ foam.CLASS({
           );
           throw e;
         }
+      `
+    },
+    {
+      name: 'trace_',
+      documentation: 'A traced call as one record: the request, its system prompt and its prompt or messages, then the response.',
+      type: 'String',
+      args: 'LLMOptions options, String request, LLMResponse response, long ms',
+      javaCode: `
+        StringBuilder sb = new StringBuilder("\\n===== start request: ").append(response.getModel()).append(" =====\\n");
+        if ( ! SafetyUtil.isEmpty(options.getSystemPrompt()) )
+          sb.append("----- system -----\\n").append(options.getSystemPrompt()).append("\\n");
+        return sb.append(request)
+          .append("===== response: in=").append(response.getInputTokens())
+          .append(" out=").append(response.getOutputTokens())
+          .append(" ").append(ms).append("ms =====\\n")
+          .append(response.getContent())
+          .append("\\n===== end request =====")
+          .toString();
       `
     }
   ]

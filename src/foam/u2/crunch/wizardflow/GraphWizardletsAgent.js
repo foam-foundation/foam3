@@ -55,7 +55,7 @@ foam.CLASS({
       // Step 1: Traverse capability graph to create wizardlets
       const traverser = this.GraphTraverser.create({
         graph: this.capabilityGraph,
-        order: this.TraversalOrder.POST_ORDER,
+        order: this.TraversalOrder.PRE_ORDER,
         weightPriorityStrategy: this.WeightPriorityStrategy.MIN
       });
 

@@ -8,35 +8,35 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// The last answer of each read, in one file for each call. Rows can be
-/// confidential, so the files are locked with the phone, are not in a backup,
-/// and go when the person signs out (`clear`).
+/// The last answer of each read, in one file for each call. The files are in
+/// the storage of the person, and go with it when they sign out.
 public struct AnswerCache: Sendable {
-  let folder: URL
+  let storage: FileSystemStorage
   private let gate = Gate()
 
   private final class Gate: Sendable { let state = Mutex(State()) }
 
   private struct State {
-    /// Shut for good when the person signed out.
-    var isShut = false
     /// How many writes there were, and at which of them a file was last
     /// written for a change of its row.
     var writes = 0
-    var changed: [URL: Int] = [:]
+    var changed: [String: Int] = [:]
   }
 
   /// Where the writes are, to take along with a read that is sent now.
   var mark: Int { gate.state.withLock { $0.writes } }
 
-  public init(folder: URL) { self.folder = folder }
+  /// - storage: the one of the context, so that `clear` deletes all copies
+  ///   of the person at once.
+  public init(storage: FileSystemStorage) { self.storage = storage }
+  public init(folder: URL) { storage = FileSystemStorage(folder: folder) }
 
   public func answer(to message: RPCMessage) -> JSON? {
-    (try? Data(contentsOf: file(message))).flatMap { try? JSON(parsing: $0) }
+    (try? storage.read(file(message))).flatMap { try? JSON(parsing: $0) }
   }
 
   public func keep(_ answer: JSON, to message: RPCMessage) {
-    write(answer.data, to: file(message))
+    try? storage.write(answer.data, to: file(message))
   }
 
   /// Keeps the answer of a read, unless its row was changed after the read was
@@ -44,8 +44,8 @@ public struct AnswerCache: Sendable {
   func keep(_ answer: JSON, to message: RPCMessage, sentAt mark: Int) {
     let file = file(message)
     gate.state.withLock { state in
-      if !state.isShut, state.changed[file] ?? 0 <= mark {
-        put(answer.data, to: file)
+      if state.changed[file] ?? 0 <= mark {
+        try? storage.write(answer.data, to: file)
       }
     }
   }
@@ -57,56 +57,25 @@ public struct AnswerCache: Sendable {
     gate.state.withLock { state in
       state.writes += 1
       state.changed[file] = state.writes
-      if let row, !state.isShut {
-        put(row.data, to: file)
+      if let row {
+        try? storage.write(row.data, to: file)
       } else {
-        try? FileManager.default.removeItem(at: file)
+        storage.remove(file)
       }
     }
   }
 
-  func forget(_ message: RPCMessage) {
-    try? FileManager.default.removeItem(at: file(message))
-  }
+  func forget(_ message: RPCMessage) { storage.remove(file(message)) }
 
-  private func write(_ data: Data, to file: URL) {
-    gate.state.withLock { state in
-      if !state.isShut { put(data, to: file) }
-    }
-  }
-
-  private func put(_ data: Data, to file: URL) {
-    try? FileManager.default.createDirectory(
-      at: folder,
-      withIntermediateDirectories: true
-    )
-    #if os(iOS)
-      try? data.write(
-        to: file,
-        options: [.atomic, .completeFileProtectionUnlessOpen]
-      )
-    #else
-      try? data.write(to: file, options: .atomic)
-    #endif
-    var written = file, values = URLResourceValues()
-    values.isExcludedFromBackup = true
-    try? written.setResourceValues(values)
-  }
-
-  /// Deletes everything. An answer that still comes in for the person who
-  /// signed out is not cached.
-  public func clear() {
-    gate.state.withLock { state in
-      state.isShut = true
-      try? FileManager.default.removeItem(at: folder)
-    }
-  }
+  /// Deletes everything in the storage. An answer that still comes in for the
+  /// person who signed out is not cached.
+  public func clear() { storage.clear() }
 
   /// Deletes the answers that are older than a date, so that the cache does not
   /// grow for ever.
   public func drop(before date: Date) {
     let files = try? FileManager.default.contentsOfDirectory(
-      at: folder,
+      at: storage.file(Self.folder),
       includingPropertiesForKeys: [.contentModificationDateKey]
     )
     for file in files ?? [] {
@@ -119,7 +88,11 @@ public struct AnswerCache: Sendable {
     }
   }
 
-  private func file(_ message: RPCMessage) -> URL {
+  /// A folder of its own: the journals beside it are not dropped when they are
+  /// old.
+  private static let folder = "answers"
+
+  private func file(_ message: RPCMessage) -> String {
     // a row is found by its number also as a text, as a screen does
     let args = message.args.map { arg in
       if message.name == "find_", case .int = arg {
@@ -131,7 +104,7 @@ public struct AnswerCache: Sendable {
     let call: JSON = .array(
       [.string(message.service), .string(message.name)] + args
     )
-    return folder.appending(path: call.fingerprint)
+    return Self.folder + "/" + call.fingerprint
   }
 
   fileprivate static func hash(_ data: Data) -> String {

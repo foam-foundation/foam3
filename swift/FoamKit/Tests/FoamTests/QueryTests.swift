@@ -37,21 +37,39 @@ struct Stall: FObject {
 /// Every DAO that answers a query on the phone, with the same rows. All of them
 /// must give the same answers.
 enum Answering: CaseIterable {
-  case MDAO, clientOfAServer
+  case MDAO, JDAO, clientOfAServer
 
-  func dao(_ rows: [Stall] = stalls) async throws -> any DAO<Stall> {
+  func dao(_ rows: [Stall] = threeStalls) async throws -> any DAO<Stall> {
     switch self {
     case .MDAO: Foam.MDAO(rows)
+    case .JDAO: try await fromAFile(rows)
     case .clientOfAServer:
       ClientDAO(daoKey: "stallDAO", box: MemoryBox(["stallDAO": rows]))
     }
   }
 }
 
+/// The rows were written by one JDAO, and another one reads them.
+private func fromAFile(_ rows: [Stall]) async throws -> any DAO<Stall> {
+  let folder = TemporaryFolder()
+  let first = Foam.JDAO<Stall>(filename: "stallDAO", storage: folder.storage)
+  for row in rows { try await first.put(row) }
+  return Kept(
+    delegate: Foam.JDAO(filename: "stallDAO", storage: folder.another),
+    folder: folder
+  )
+}
+
+/// Keeps the folder of a DAO as long as the DAO.
+private struct Kept: ProxyDAO {
+  var delegate: any DAO<Stall>
+  let folder: TemporaryFolder
+}
+
 func day(_ n: Double) -> Date { Date(timeIntervalSince1970: n * 86400) }
 
 /// The size of the second and the third one is not set, so it is the default.
-let stalls = [
+let threeStalls = [
   Stall {
     $0[Stall.ID_] = 1; $0[Stall.NAME] = "Oak"; $0[Stall.SIZE] = 9
     $0[Stall.PRICE] = 2.5; $0[Stall.CLEANED] = day(3)
@@ -300,7 +318,7 @@ private struct Names: Sink {
 
   @Test(arguments: Answering.allCases)
   func aListenerHearsEachChange(_ kind: Answering) async throws {
-    let dao = try await kind.dao(), stall = stalls[1]
+    let dao = try await kind.dao(), stall = threeStalls[1]
     var events = dao.where(EQ(Stall.ID_, 1)).listen().makeAsyncIterator()
     #expect(try await events.next() == .reset)
     try await dao.put(stall)

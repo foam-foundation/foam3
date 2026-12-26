@@ -340,7 +340,7 @@ struct BoxTests {
     cache.keep("late", to: read)
     #expect(cache.answer(to: read) == nil)
     // the next person has a cache of their own in the same place
-    let next = AnswerCache(folder: cache.folder)
+    let next = AnswerCache(folder: cache.storage.folder)
     defer { next.clear() }
     next.keep("b", to: read)
     #expect(next.answer(to: read) == "b")

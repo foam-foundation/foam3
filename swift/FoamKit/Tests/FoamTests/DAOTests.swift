@@ -29,7 +29,7 @@ private struct Cached: Box {
 }
 
 struct ContextTests {
-  private let box = MemoryBox(["stallDAO": stalls])
+  private let box = MemoryBox(["stallDAO": threeStalls])
 
   @Test func aDAOThatWasPutThereIsUsedAndTheOthersStay() async throws {
     let plain = Context(box: box, models: ["barnDAO": Note.self])
@@ -47,7 +47,7 @@ struct ContextTests {
 
   @Test func liveGoesThroughTheDecoratorsAndPastTheCopies() async throws {
     let newer = Stall {
-      $0 = stalls[0]; $0[Stall.NAME] = "New"
+      $0 = threeStalls[0]; $0[Stall.NAME] = "New"
     }
     let server = MemoryBox(["stallDAO": [newer]])
     let plain = Context(box: Cached(old: box, server: server))
@@ -72,7 +72,7 @@ struct ContextTests {
   /// An app can have the full model of a row where a screen reads only a part
   /// of it.
   @Test func aDAOOfAnotherClassIsAdapted() async throws {
-    let own = MDAO(stalls)
+    let own = MDAO(threeStalls)
     let x = Context(box: box).with(
       "stallDAO",
       OnlyNamedStalls(delegate: own)
@@ -145,7 +145,7 @@ struct SequenceNumberDAOTests {
   private func new(_ name: String) -> Stall { Stall { $0[Stall.NAME] = name } }
 
   @Test func aNewRowGetsTheNumberAfterTheHighestOne() async throws {
-    let rows = MDAO(stalls), dao = SequenceNumberDAO(delegate: rows)
+    let rows = MDAO(threeStalls), dao = SequenceNumberDAO(delegate: rows)
     let yew = try await dao.put(new("Yew"))
     #expect(yew[Stall.ID_] == 11)
     try await dao.remove(yew)
@@ -167,7 +167,10 @@ struct SequenceNumberDAOTests {
   }
 
   @Test func anotherPropertyCanHaveTheNumber() async throws {
-    let dao = SequenceNumberDAO(delegate: MDAO(stalls), property: Stall.SIZE)
+    let dao = SequenceNumberDAO(
+      delegate: MDAO(threeStalls),
+      property: Stall.SIZE
+    )
     let stall = Stall {
       $0[Stall.ID_] = 3; $0[Stall.SIZE] = 0
     }

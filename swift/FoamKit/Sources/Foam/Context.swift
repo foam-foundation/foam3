@@ -13,16 +13,25 @@ public struct Context: Sendable {
   public private(set) var models: [String: any FObject.Type]
   /// The DAOs that the app put in place of those of the server, by daoKey.
   private var daos: [String: any DAO] = [:]
+  /// Where the DAOs of this person have their files on the phone. An app that
+  /// signs the person out calls its `clear`, and makes a new context for the
+  /// next one.
+  public let storage: FileSystemStorage
 
-  public init(box: any Box, models: [String: any FObject.Type] = [:]) {
+  public init(
+    box: any Box,
+    models: [String: any FObject.Type] = [:],
+    storage: FileSystemStorage = FileSystemStorage()
+  ) {
     self.box = box
     self.models = models
+    self.storage = storage
   }
 
   /// The same DAOs with no cached answers, and with what the app put around
   /// them. A write that starts from a row reads the row here.
   public var live: Context {
-    var live = Context(box: box.live, models: models)
+    var live = Context(box: box.live, models: models, storage: storage)
     live.daos = daos.mapValues { $0.live }
     return live
   }

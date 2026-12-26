@@ -7,31 +7,66 @@
 import Foundation
 
 /// Rows in memory (foam3's foam.dao.MDAO). A query is answered here, by the
-/// same rules as on the server, and `listen` tells every change.
+/// same rules as on the server, and `listen` tells every change. With a journal
+/// it is what a `JDAO` works with.
 public actor MDAO<Of: FObject>: DAO {
   private var rows: [String: Of]
   private var listeners:
     [UUID: AsyncThrowingStream<DAOEvent, any Error>.Continuation] = [:]
 
-  public init(_ rows: [Of] = []) {
-    self.rows = Dictionary(rows.map { ($0.key, $0) }) { _, last in last }
+  private var journal: F3FileJournal<Of>?
+  private var isReplayed = false
+  public init(_ rows: [Of] = []) { self.rows = Self.byKey(rows) }
+
+  init(journal: F3FileJournal<Of>) {
+    rows = [:]
+    self.journal = journal
+  }
+
+  private static func byKey(_ rows: [Of]) -> [String: Of] {
+    Dictionary(rows.map { ($0.key, $0) }) { _, last in last }
+  }
+
+  /// Reads the journal before the first call. When it cannot be read now, the
+  /// next call tries again: to go on with no rows would overwrite the file.
+  private func replay() throws {
+    guard journal != nil else { return }
+    do { try journal?.storage.check() } catch {
+      rows = [:]
+      throw error
+    }
+    guard !isReplayed else { return }
+    if let found = try journal?.replay() { rows = found }
+    isReplayed = true
   }
 
   public func find(_ id: some FoamValue) async throws -> Of? {
-    rows[Self.key(id.json)]
+    try replay()
+    return rows[Self.key(id.json)]
   }
 
   @discardableResult
   public func put(_ object: Of) async throws -> Of {
-    rows[object.key] = object
-    tell(.put(object.json))
+    try replay()
+    try change(object.key, to: object)
     return object
   }
 
   public func remove(_ object: Of) async throws {
-    if let gone = rows.removeValue(forKey: object.key) {
-      tell(.remove(gone.json))
+    try replay()
+    try change(object.key, to: nil)
+  }
+
+  /// A change that the journal cannot take has not happened.
+  private func change(_ key: String, to new: Of?) throws {
+    let old = rows[key]
+    guard old != nil || new != nil else { return }
+    rows[key] = new
+    do { try journal?.write(new, over: old, rows: rows) } catch {
+      rows[key] = old
+      throw error
     }
+    tell(new.map { .put($0.json) } ?? .remove(old?.json ?? .null))
   }
 
   public func select_<S: Sink>(
@@ -68,6 +103,7 @@ public actor MDAO<Of: FObject>: DAO {
     _ order: Order?,
     _ predicate: Predicate?
   ) throws -> [Of] {
+    try replay()
     let id = Of.untypedID
     let matching = try rows.values.filter { try predicate?.f($0) ?? true }
       .map { (row: $0, id: $0[id]) }

@@ -165,7 +165,7 @@ struct DAOView<Of: FObject>: View {
       .unsentBar()
       .keepsInStep(names.unsent)
       .refreshable {
-        await x.sendUnsent()
+        await names.unsent.send()
         await list.refresh()
         await names.readAgain()
       }

@@ -376,6 +376,27 @@ struct UnsentTests {
     #expect(unsent.changes.map(\.objId) == ["north", "south"])
   }
 
+  @Test func aPersonHearsThatTheyHaveToSignIn() async throws {
+    let unsent = following(), record = try await record()
+    way.breaks()
+    #expect(await change(record, "Main"))
+    await unsent.send()
+    #expect(unsent.signedOut == nil)
+    way.breaks(
+      RemoteException(
+        id: "foam.core.auth.AuthenticationException",
+        message: ""
+      )
+    )
+    await unsent.refresh()
+    #expect(unsent.signedOut != nil)
+    #expect(try await x.unsent.select().map(\.waitsFor) == [.CONNECTION])
+    way.works()
+    await unsent.refresh()
+    #expect(unsent.signedOut == nil)
+    #expect(try await sam.barnDAO.find("north")?.name == "Main")
+  }
+
   @Test func whatWaitsGoesOutWhenTheConnectionIsBack() async throws {
     let unsent = Unsent(x: x), record = try await record()
     let (reaches, reach) = AsyncStream.makeStream(of: Bool.self)

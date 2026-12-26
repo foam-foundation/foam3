@@ -51,8 +51,13 @@ struct UnsentPage: View {
   @Environment(\.foamLook) private var look
 
   var body: some View {
-    List(names.unsent.changes) { change in
-      Section { UnsentRow(change: change) }.listRowBackground(look.row)
+    List {
+      if let problem = names.unsent.signedOut {
+        Section { SignedOut(problem: problem) }.listRowBackground(look.row)
+      }
+      ForEach(names.unsent.changes) { change in
+        Section { UnsentRow(change: change) }.listRowBackground(look.row)
+      }
     }
     .foamList()
     .overlay {
@@ -69,6 +74,20 @@ struct UnsentPage: View {
     .navigationTitle(Text("Not sent yet", bundle: #bundle))
     .refreshable { await names.unsent.refresh() }
     .keepsInStep(names.unsent)
+  }
+}
+
+/// Without this a person with a copy of the rows would never hear that the
+/// session ended.
+private struct SignedOut: View {
+  let problem: RemoteException
+
+  var body: some View {
+    Text(
+      "You were signed out. Sign in to send your changes.",
+      bundle: #bundle
+    )
+    SignInButton(problem: problem)
   }
 }
 
@@ -306,7 +325,9 @@ private struct UnsentBar: View {
       } label: {
         HStack {
           Label {
-            if questions > 0 {
+            if names.unsent.signedOut != nil {
+              Text("Sign in to send your changes", bundle: #bundle)
+            } else if questions > 0 {
               Text("\(questions) changes need your answer", bundle: #bundle)
             } else {
               Text("\(count) changes are not sent yet", bundle: #bundle)
@@ -356,7 +377,7 @@ private struct KeepsInStep: ViewModifier {
     content
       .task {
         unsent.follow()
-        await unsent.x.sendUnsent()
+        await unsent.send()
       }
       .onChange(of: phase) { old, new in
         if new == .active, old != .active { refresh() }

@@ -341,6 +341,9 @@
     "Sign in" : {
 
     },
+    "Sign in to send your changes" : {
+
+    },
     "Somebody else changed this before you deleted it. Keep yours to delete it, or take theirs to keep it." : {
 
     },
@@ -456,6 +459,9 @@
 
     },
     "You were signed out. Sign in, and try again." : {
+
+    },
+    "You were signed out. Sign in to send your changes." : {
 
     },
     "Yours" : {

@@ -64,17 +64,23 @@ public struct Context: Sendable {
   }
 
   /// Sends the changes that wait. FoamUI's screens call it, and an app with
-  /// its own screens calls `refresh`.
-  public func sendUnsent() async { await sender?.resume() }
+  /// its own screens calls `refresh`. It answers with the error when the
+  /// server gave no answer, such as a session that ended: then the changes
+  /// wait until the person signs in.
+  @discardableResult
+  public func sendUnsent() async -> (any Error)? { await sender?.resume() }
 
   /// Sends the changes that wait, and reads again every DAO that the phone has
   /// a copy of. An app calls it when it opens and when the connection is back.
-  /// A DAO that gives no answer keeps its copy.
-  public func refresh() async {
+  /// A DAO that gives no answer keeps its copy. The answer is that of
+  /// `sendUnsent`.
+  @discardableResult
+  public func refresh() async -> (any Error)? {
+    async let end = sendUnsent()
     await withTaskGroup { group in
-      group.addTask { await sendUnsent() }
       for dao in daos.values { group.addTask { try? await dao.refresh() } }
     }
+    return await end
   }
 
   /// Whether this person has a permission, such as `barn.create`. With no

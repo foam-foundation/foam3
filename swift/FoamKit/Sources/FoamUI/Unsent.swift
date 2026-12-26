@@ -21,6 +21,8 @@ final class Unsent {
   /// Those that wait for the person come first. Then the oldest is first.
   private(set) var changes: [UnsentChange] = []
   private var byRow: [Row: UnsentChange] = [:]
+  /// The session ended, so nothing goes out until the person signs in.
+  private(set) var signedOut: RemoteException?
   @ObservationIgnored private var work: [Task<Void, Never>] = []
 
   init(x: Context) { self.x = x }
@@ -79,7 +81,13 @@ final class Unsent {
 
   /// Sends what waits, and reads the copies on the phone again. Many screens
   /// can ask at the same time: they share one round, and one reading.
-  func refresh() async { await x.refresh() }
+  func refresh() async { hear(await x.refresh()) }
+  func send() async { hear(await x.sendUnsent()) }
+
+  private func hear(_ end: (any Error)?) {
+    let end = end as? RemoteException
+    signedOut = end?.isSignedOut == true ? end : nil
+  }
 }
 
 extension DAO {

@@ -25,8 +25,8 @@ final class Sender: Sendable {
     var forwarders: [String: any Forwarder] = [:]
     /// The server said that the session is that of the person.
     var isConfirmed = false
-    /// It answers whether the server could be reached.
-    var round: Task<Bool, Never>?
+    /// It answers with the error that ended it early.
+    var round: Task<(any Error)?, Never>?
     var retry: Task<Void, Never>?
     /// How many rounds in a row ended with something left to send.
     var failures = 0
@@ -120,8 +120,10 @@ final class Sender: Sendable {
     }
   }
 
-  /// Sends everything that can go out. Two callers at once share one round.
-  func sendAll() async {
+  /// Sends everything that can go out, and answers with the error when the
+  /// server gave no answer. Two callers at once share one round.
+  @discardableResult
+  func sendAll() async -> (any Error)? {
     let (round, isShared) = state.withLock { state in
       if let round = state.round { return (round, true) }
       state.retry?.cancel()
@@ -130,10 +132,11 @@ final class Sender: Sendable {
       return (round, false)
     }
     // the other round can have failed before this caller had a connection
-    if await !round.value, isShared { await sendAll() }
+    let end = await round.value
+    return end != nil && isShared ? await sendAll() : end
   }
 
-  private func round() async -> Bool {
+  private func round() async -> (any Error)? {
     var tried: Set<String> = [], end: (any Error)?
     while end == nil, let ready = await ready(besides: tried) {
       for (change, forwarder) in ready where end == nil {
@@ -147,7 +150,7 @@ final class Sender: Sendable {
     if let end { log.info("the round ended: \(end)") }
     state.withLock { $0.round = nil }
     await retry(after: end)
-    return end == nil
+    return end
   }
 
   /// Only an error of the server that can be over the next time is worth
@@ -190,9 +193,9 @@ final class Sender: Sendable {
   }
 
   /// The person is back, or the connection: the waiting time starts again.
-  func resume() async {
+  func resume() async -> (any Error)? {
     state.withLock { $0.failures = 0 }
-    await sendAll()
+    return await sendAll()
   }
 
   /// The changes that can go out, in their order, or nil when there are none.

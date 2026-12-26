@@ -7,7 +7,7 @@
 /// Where a screen finds the DAOs and services, as `x` in foam3. The generated
 /// models add one name for each.
 public struct Context: Sendable {
-  public let box: any Box
+  public private(set) var box: any Box
   /// The class of the rows in each DAO that the app has a model for, by daoKey.
   /// The generator writes the list.
   public private(set) var models: [String: any FObject.Type]
@@ -17,6 +17,9 @@ public struct Context: Sendable {
   /// signs the person out calls its `clear`, and makes a new context for the
   /// next one.
   public let storage: FileSystemStorage
+  /// Sends the changes that wait on the phone. nil when nobody knows who is
+  /// signed in.
+  let sender: Sender?
 
   public init(
     box: any Box,
@@ -26,12 +29,19 @@ public struct Context: Sendable {
     self.box = box
     self.models = models
     self.storage = storage
+    if let userId = box.userId {
+      storage.belong(to: userId)
+      sender = Sender(box: box, userId: userId, storage: storage)
+    } else {
+      sender = nil
+    }
   }
 
   /// The same DAOs with no cached answers, and with what the app put around
   /// them. A write that starts from a row reads the row here.
   public var live: Context {
-    var live = Context(box: box.live, models: models, storage: storage)
+    var live = self
+    live.box = box.live
     live.daos = daos.mapValues { $0.live }
     return live
   }
@@ -46,11 +56,23 @@ public struct Context: Sendable {
     return x
   }
 
-  /// Reads again every DAO that the phone has a copy of. An app calls it when
-  /// it opens and when the connection is back. A DAO that gives no answer keeps
-  /// its copy.
+  /// The changes of this person that the server does not have yet, for all
+  /// DAOs with `saf`. A screen can query it and listen to it as to any other
+  /// DAO. What a person decides about one is a method of `UnsentChange`.
+  public var unsent: any DAO<UnsentChange> {
+    ReadOnlyDAO(delegate: sender?.list.rows ?? MDAO())
+  }
+
+  /// Sends the changes that wait. FoamUI's screens call it, and an app with
+  /// its own screens calls `refresh`.
+  public func sendUnsent() async { await sender?.resume() }
+
+  /// Sends the changes that wait, and reads again every DAO that the phone has
+  /// a copy of. An app calls it when it opens and when the connection is back.
+  /// A DAO that gives no answer keeps its copy.
   public func refresh() async {
     await withTaskGroup { group in
+      group.addTask { await sendUnsent() }
       for dao in daos.values { group.addTask { try? await dao.refresh() } }
     }
   }

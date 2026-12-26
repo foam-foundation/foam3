@@ -8,7 +8,7 @@ import Foundation
 
 /// DAOs in memory, by daoKey. It is a Box that answers as a server does, so a
 /// `Context(box: MemoryBox(…))` works with no server: for a test, and for a
-/// preview of a screen. It has no users, so a person has every permission.
+/// preview of a screen. A person has every permission.
 ///
 /// Each DAO is an `MDAO`. It has the class of its first rows, so a value that
 /// is not set reads as the default of the model. Rows that come as JSON have no
@@ -18,7 +18,12 @@ public actor MemoryBox: Box {
   private var listeners:
     [UUID: AsyncThrowingStream<DAOEvent, any Error>.Continuation] = [:]
 
-  public init(_ rows: [String: [any FObject]] = [:]) {
+  public nonisolated let userId: Int?
+
+  /// - userId: who is signed in. Changes can wait for a connection only when
+  ///   somebody is.
+  public init(_ rows: [String: [any FObject]] = [:], userId: Int? = nil) {
+    self.userId = userId
     daos = rows.mapValues { rows in
       rows.first.map { Self.dao(like: $0, rows) } ?? Self.untyped()
     }
@@ -26,12 +31,15 @@ public actor MemoryBox: Box {
 
   public func send(_ message: RPCMessage) async throws -> JSON {
     if message.service == "auth" {
-      return try Self.answerOfAuth(message)
+      return try answerOfAuth(message)
     }
     return try await SkeletonBox(data: dao(message.service)).send(message)
   }
 
-  private static func answerOfAuth(_ message: RPCMessage) throws -> JSON {
+  private func answerOfAuth(_ message: RPCMessage) throws -> JSON {
+    if message.name == "getCurrentSubject", let userId {
+      return ["user": ["id": .int(userId)]]
+    }
     guard message.name == "check" else {
       throw RemoteException(
         id: "",

@@ -21,6 +21,8 @@ public struct AnswerCache: Sendable {
     /// written for a change of its row.
     var writes = 0
     var changed: [String: Int] = [:]
+    /// At which of the writes the rows of a service were last forgotten.
+    var forgotten: [String: Int] = [:]
   }
 
   /// Where the writes are, to take along with a read that is sent now.
@@ -44,7 +46,10 @@ public struct AnswerCache: Sendable {
   func keep(_ answer: JSON, to message: RPCMessage, sentAt mark: Int) {
     let file = file(message)
     gate.state.withLock { state in
-      if state.changed[file] ?? 0 <= mark {
+      let isForgotten =
+        message.name == "find_"
+        && state.forgotten[message.service] ?? 0 > mark
+      if state.changed[file] ?? 0 <= mark, !isForgotten {
         try? storage.write(answer.data, to: file)
       }
     }
@@ -61,6 +66,22 @@ public struct AnswerCache: Sendable {
         try? storage.write(row.data, to: file)
       } else {
         storage.remove(file)
+      }
+    }
+  }
+
+  /// Deletes what `find_` of each row of a DAO answered.
+  func forgetRows(of service: String) {
+    gate.state.withLock { state in
+      state.writes += 1
+      state.forgotten[service] = state.writes
+      let files = try? FileManager.default.contentsOfDirectory(
+        at: storage.file(Self.folder),
+        includingPropertiesForKeys: nil
+      )
+      for file in files ?? []
+      where file.lastPathComponent.hasPrefix(Self.rows(of: service)) {
+        try? FileManager.default.removeItem(at: file)
       }
     }
   }
@@ -104,7 +125,14 @@ public struct AnswerCache: Sendable {
     let call: JSON = .array(
       [.string(message.service), .string(message.name)] + args
     )
-    return Self.folder + "/" + call.fingerprint
+    let isRow = message.name == "find_"
+    return Self.folder + "/" + (isRow ? Self.rows(of: message.service) : "")
+      + call.fingerprint
+  }
+
+  /// How the names of the files with the rows of a DAO start.
+  private static func rows(of service: String) -> String {
+    JSON.string(service).fingerprint.prefix(16) + "-"
   }
 
   fileprivate static func hash(_ data: Data) -> String {
@@ -126,6 +154,7 @@ public struct CachingBox: Box {
   /// Called after each message to the server, with true when the server could
   /// be reached.
   let onReach: @Sendable (Bool) -> Void
+  public var userId: Int? { delegate.userId }
 
   public init(
     _ delegate: any Box,
@@ -156,9 +185,17 @@ public struct CachingBox: Box {
 }
 
 extension CachingBox {
+  public func listen(
+    to service: String
+  ) -> AsyncThrowingStream<DAOEvent, any Error> {
+    delegate.listen(to: service)
+  }
+
   /// The kept `find_` of a row that was saved or removed would show it as it
   /// was before, so it gets the new row, or null for a removed one.
   private func keepChange(_ message: RPCMessage, _ answer: JSON) {
+    // nobody knows which rows are left
+    if message.name == "removeAll_" { cache.forgetRows(of: message.service) }
     guard ["put_", "remove_"].contains(message.name),
       let sent = message.args.first
     else { return }
@@ -201,10 +238,17 @@ public struct OfflineBox: Box {
   let delegate: any Box
   let cached: CacheOnlyBox
   public var live: any Box { delegate }
+  public var userId: Int? { delegate.userId }
 
   public init(_ delegate: any Box, cache: AnswerCache) {
     self.delegate = delegate
     cached = CacheOnlyBox(cache: cache)
+  }
+
+  public func listen(
+    to service: String
+  ) -> AsyncThrowingStream<DAOEvent, any Error> {
+    delegate.listen(to: service)
   }
 
   /// Nobody knows what the server would say, so an older answer is the best

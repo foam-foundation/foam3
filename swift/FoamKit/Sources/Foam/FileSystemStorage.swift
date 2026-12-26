@@ -13,7 +13,18 @@ import Synchronization
 /// backup, and go when the person signs out (`clear`).
 public final class FileSystemStorage: Sendable {
   public let folder: URL
-  private let isCleared = Mutex(false)
+  private let state = Mutex(State())
+
+  private struct State {
+    var isCleared = false
+    var owner: Int?
+    /// What the folder has from an earlier time is of this owner.
+    var isSettled = false
+  }
+
+  /// Whose files are in each folder in this run of the app.
+  private static let owners = Mutex<[String: Int]>([:])
+  private static let ownerFile = ".owner"
 
   /// The person signed out, and what belongs to them is deleted.
   struct Cleared: Error {}
@@ -26,10 +37,35 @@ public final class FileSystemStorage: Sendable {
   /// signed out is not kept. The next person has a storage of their own, which
   /// can be in the same folder.
   public func clear() {
-    isCleared.withLock { isCleared in
-      isCleared = true
+    state.withLock { state in
+      state.isCleared = true
       try? FileManager.default.removeItem(at: folder)
     }
+  }
+
+  /// The files are of this person from here on. Those of somebody else are
+  /// deleted before the first read, and an older storage in the same folder
+  /// neither reads nor writes any more.
+  func belong(to userId: Int) {
+    Self.owners.withLock { $0[path] = userId }
+    state.withLock { state in
+      if state.owner != userId { state.isSettled = false }
+      state.owner = userId
+    }
+  }
+
+  private var path: String { folder.standardizedFileURL.path }
+
+  private func settle(_ userId: Int) throws {
+    let owner = folder.appending(path: Self.ownerFile),
+      name = Data(String(userId).utf8)
+    do { if try Data(contentsOf: owner) == name { return } } catch let error
+      as CocoaError where error.code == .fileReadNoSuchFile
+    {}
+    if FileManager.default.fileExists(atPath: folder.path) {
+      try FileManager.default.removeItem(at: folder)
+    }
+    try put(name, in: owner)
   }
 
   /// nil when there is no such file. A file that cannot be read now, because
@@ -74,8 +110,15 @@ public final class FileSystemStorage: Sendable {
   private func unlessCleared<Answer>(_ work: () throws -> Answer) throws
     -> Answer
   {
-    try isCleared.withLock { isCleared in
-      if isCleared { throw Cleared() }
+    try state.withLock { state in
+      if state.isCleared { throw Cleared() }
+      if let owner = state.owner {
+        guard Self.owners.withLock({ $0[path] }) == owner else {
+          throw Cleared()
+        }
+        if !state.isSettled { try settle(owner) }
+        state.isSettled = true
+      }
       return try work()
     }
   }

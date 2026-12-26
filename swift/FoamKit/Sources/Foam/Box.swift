@@ -40,6 +40,8 @@ public protocol Box: Sendable {
   var live: any Box { get }
   /// The changes of a DAO as they happen. The first event is `.reset`.
   func listen(to service: String) -> AsyncThrowingStream<DAOEvent, any Error>
+  /// Who is signed in, or nil when nobody is or no box in the chain knows it.
+  var userId: Int? { get }
 }
 
 /// Thrown by `listen` when no box in the chain can report changes.
@@ -47,6 +49,7 @@ public struct ListenUnsupported: Error {}
 
 extension Box {
   public var live: any Box { self }
+  public var userId: Int? { nil }
   public func listen(
     to service: String
   ) -> AsyncThrowingStream<DAOEvent, any Error> {
@@ -133,7 +136,8 @@ extension URLSession {
     Data, URLResponse
   ) {
     do { return try await data(for: request) } catch let error as URLError
-      where error.code == .cancelled {
+      where error.code == .cancelled
+    {
       throw CancellationError()
     }
   }
@@ -159,6 +163,7 @@ extension RemoteException {
 public struct RetryBox: Box {
   let delegate: any Box
   let pause: Duration
+  public var userId: Int? { delegate.userId }
 
   public init(_ delegate: any Box, pause: Duration = .milliseconds(400)) {
     self.delegate = delegate
@@ -180,7 +185,7 @@ public struct RetryBox: Box {
 public struct SessionClientBox: Box {
   let delegate: any Box
   let session: SessionedMessage
-  let userId: Int?
+  public let userId: Int?
   let onExpired: @Sendable () -> Void
 
   /// - userId: whose session it is, once they signed in.

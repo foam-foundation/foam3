@@ -14,6 +14,8 @@ public struct ReadOnlyDAO<Of: FObject>: ProxyDAO {
 
   public init(delegate: any DAO<Of>) { self.delegate = delegate }
 
+  public var traits: DAOTraits { delegate.traits.union(.readOnly) }
+
   public func put(_: Of) async throws -> Of { throw CannotChange() }
   public func remove(_: Of) async throws { throw CannotChange() }
   public func removeAll_(

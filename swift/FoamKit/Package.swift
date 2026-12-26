@@ -22,7 +22,7 @@ let package = Package(
     .target(name: "FoamUI", dependencies: ["Foam"], resources: [.process("Localizable.xcstrings")], swiftSettings: [.defaultIsolation(MainActor.self)]),
     // The models of the tests of FoamUI, written by tools/SwiftMaker.js from Tests/models. Never edited.
     .target(name: "FarmModel", dependencies: ["Foam"], path: "Tests/FarmModel"),
-    .testTarget(name: "FoamTests", dependencies: ["Foam"]),
+    .testTarget(name: "FoamTests", dependencies: ["Foam", "FarmModel"]),
     .testTarget(name: "FoamUITests", dependencies: ["FoamUI", "FarmModel"], swiftSettings: [.defaultIsolation(MainActor.self)]),
   ],
   swiftLanguageModes: [.v6]

@@ -81,6 +81,33 @@ struct OfflineAfterSaveTests {
     #expect(try await dao.find("n")?.text == "new")
   }
 
+  @Test func afterARemoveAllNoRowOfTheDAOIsKept() async throws {
+    defer { cache.clear() }
+    let other = ClientDAO<Note>(
+      daoKey: "otherDAO",
+      box: OfflineBox(CachingBox(line, cache: cache), cache: cache)
+    )
+    for daoKey in ["noteDAO", "otherDAO"] {
+      await line.rows.put(daoKey, note("old").json)
+    }
+    _ = try await (dao.find("n"), other.find("n"))
+    await line.holdNextAnswer()
+    let slow = Task { try await dao.find("n") }
+    while !(await line.isHolding) { await Task.yield() }
+    try await dao.removeAll()
+    await line.release()
+    _ = try await slow.value
+    await line.cut()
+    await #expect(throws: URLError.self) { try await dao.find("n") }
+    #expect(try await other.find("n")?.text == "old")
+  }
+
+  @Test func theBoxesPassTheListeningOn() async throws {
+    let box = OfflineBox(CachingBox(MemoryBox(), cache: cache), cache: cache)
+    var events = box.listen(to: "noteDAO").makeAsyncIterator()
+    #expect(try await events.next() == .reset)
+  }
+
   /// A screen asks for a row by its key, a text, also where the id is a number.
   @Test func aRowWithANumberIsTheSameRowAskedByItsKey() async throws {
     defer { cache.clear() }

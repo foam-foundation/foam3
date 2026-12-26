@@ -54,15 +54,6 @@ final class Connection: Box {
   }
 }
 
-/// Waits until something is true, and gives up after five seconds.
-private func until(_ isTrue: () async throws -> Bool) async throws -> Bool {
-  for _ in 0..<1000 {
-    if try await isTrue() { return true }
-    try await Task.sleep(for: .milliseconds(5))
-  }
-  return false
-}
-
 private func stall(_ id: Int, _ name: String) -> Stall {
   Stall {
     $0[Stall.ID_] = id; $0[Stall.NAME] = name
@@ -388,8 +379,8 @@ struct CachingDAOTests {
 /// is in this place.
 private struct Waiting: ProxyDAO {
   var delegate: any DAO<Stall>
-  let changes: [UnsentChange<Stall>]
-  func unsentChanges() async throws -> [UnsentChange<Stall>] { changes }
+  let changes: [UnsentChange]
+  func unsentChanges() async throws -> [UnsentChange] { changes }
 }
 
 struct UnsentChangeTests {
@@ -403,7 +394,11 @@ struct UnsentChangeTests {
     return row
   }
 
-  private func dao(_ changes: [UnsentChange<Stall>], listens: Bool = false)
+  private var edit: UnsentChange {
+    .edit(nil, "stallDAO", from: .row(before), to: wanted)!
+  }
+
+  private func dao(_ changes: [UnsentChange], listens: Bool = false)
     -> CachingDAO<Stall>
   {
     CachingDAO(
@@ -419,9 +414,8 @@ struct UnsentChangeTests {
 
   @Test func aWaitingChangeIsLaidOverTheRowsThatArrive() async throws {
     let changes = [
-      UnsentChange(before: before, wanted: wanted),
-      UnsentChange(before: stall(2, "Elm"), wanted: nil),
-      UnsentChange(before: nil, wanted: stall(4, "Yew"))
+      edit, UnsentChange.removal(nil, "stallDAO", of: stall(2, "Elm"))!,
+      UnsentChange.edit(nil, "stallDAO", from: .new, to: stall(4, "Yew"))!
     ]
     let dao = dao(changes)
     #expect(try await names(dao) == ["Oak", "Fir", "Yew"])
@@ -431,10 +425,7 @@ struct UnsentChangeTests {
 
   @Test func whatAnotherPersonChangedStays() async throws {
     let client = ClientDAO<Stall>(daoKey: "stallDAO", box: server)
-    let dao = dao(
-      [UnsentChange(before: before, wanted: wanted)],
-      listens: true
-    )
+    let dao = dao([edit], listens: true)
     #expect(try await dao.find(1)?[Stall.SIZE] == 9)
     try await client.put(stall(1, "Main"))
     #expect(try await until { try await dao.find(1)?[Stall.NAME] == "Main" })
@@ -442,14 +433,13 @@ struct UnsentChangeTests {
   }
 
   @Test func aRowThatIsGoneStaysInSightWithItsChange() {
-    let change = UnsentChange(before: before, wanted: wanted)
-    #expect(change.laid(over: nil) == wanted)
+    #expect(edit.laid(over: nil as Stall?) == wanted)
     var lost = before
     lost.instance_.values["name"] = nil
     #expect(
-      UnsentChange(before: before, wanted: lost).laid(over: wanted)?[
-        Stall.NAME
-      ] == ""
+      UnsentChange.edit(nil, "stallDAO", from: .row(before), to: lost)!.laid(
+        over: wanted
+      )?[Stall.NAME] == ""
     )
   }
 }

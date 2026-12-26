@@ -80,9 +80,11 @@ extension ProxyDAO {
 
   public func refresh() async throws { try await delegate.refresh() }
 
-  public func unsentChanges() async throws -> [UnsentChange<Of>] {
+  public func unsentChanges() async throws -> [UnsentChange] {
     try await delegate.unsentChanges()
   }
+
+  public var traits: DAOTraits { delegate.traits }
 
   public var live: any DAO<Of> {
     var live = self

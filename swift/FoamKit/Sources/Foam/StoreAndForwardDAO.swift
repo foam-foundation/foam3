@@ -1,0 +1,297 @@
+/**
+ * @license
+ * Copyright 2026 The FOAM Authors. All Rights Reserved.
+ * http://www.apache.org/licenses/LICENSE-2.0
+ */
+
+import Foundation
+import OSLog
+
+/// A write that cannot be sent waits on the phone, and is sent later (foam3's
+/// foam.dao.StoreAndForwardDAO). foam3's keeps the calls in memory and repeats
+/// them. This one keeps them in a file, so a change is still there when the
+/// app ended, and it sends only what the person changed: the row of the server
+/// is read, the changed values go on it, and that is saved.
+///
+/// All DAOs of a person share one list, `x.unsent`. `EasyDAO(saf: true)` puts
+/// this DAO in its place: outside the client of the server, and inside the
+/// cache.
+public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
+  public var delegate: any DAO<Of>
+  private let daoKey: String
+  /// nil when nobody knows who is signed in. Then nothing waits.
+  private var sender: Sender?
+
+  public init(delegate: any DAO<Of>, daoKey: String, x: Context) {
+    (self.delegate, self.daoKey, sender) = (delegate, daoKey, x.sender)
+    if let sender {
+      var forwarder = self
+      // the sender has the forwarder, and not the other way round
+      forwarder.sender = nil
+      sender.register(forwarder, daoKey)
+    } else {
+      log.error("\(daoKey): no change can wait, because no box has a userId")
+    }
+  }
+
+  public var traits: DAOTraits {
+    sender == nil ? delegate.traits : delegate.traits.union(.saf)
+  }
+
+  public func unsentChanges() async throws -> [UnsentChange] {
+    try await sender?.list.changes().filter { $0.daoKey == daoKey } ?? []
+  }
+
+  /// The row as the server saved it, or as it is on the phone while the change
+  /// waits.
+  @discardableResult
+  public func put(_ object: Of) async throws -> Of {
+    guard let sender else { return try await delegate.put(object) }
+    var row = object
+    let start = await start(of: object)
+    guard !start.isNew || Self.setID(&row) else {
+      return try await delegate.put(object)
+    }
+    let id = UnsentChange.id(daoKey, row.key), daoKey = daoKey, wanted = row
+    let (old, new) = try await sender.list.update(id) { change in
+      let old = change
+      change = UnsentChange.edit(old, daoKey, from: start, to: wanted)
+      return (old, change)
+    }
+    guard let new else { return try await unchanged(row) }
+    let answer = try await send(new, over: old, by: sender)
+    if case .saved(let json) = answer, let saved = Of(json: json) {
+      return saved
+    }
+    return Of(json: new.wanted) ?? row
+  }
+
+  /// Without a copy nobody knows whether a row is new, so the server is asked.
+  private func start(of row: Of) async -> UnsentChange.Start<Of> {
+    let start = Edit.start(of: row)
+    guard case .unknown = start else { return start }
+    do {
+      return try await delegate.live.find(row.objectID) == nil ? .new : start
+    } catch { return start }
+  }
+
+  /// Nothing goes out, and the server's row is the newest one there is.
+  private func unchanged(_ row: Of) async throws -> Of {
+    (try? await delegate.live.find(row.objectID)) ?? row
+  }
+
+  public func remove(_ object: Of) async throws {
+    guard let sender else { return try await delegate.remove(object) }
+    let start = Edit.start(of: object).row ?? object, daoKey = daoKey
+    let id = UnsentChange.id(daoKey, object.key)
+    let (old, new) = try await sender.list.update(id) { change in
+      let old = change
+      change = UnsentChange.removal(old, daoKey, of: start)
+      return (old, change)
+    }
+    if let new { _ = try await send(new, over: old, by: sender) }
+  }
+
+  /// Sends a change while the person waits. When the server refuses it, the
+  /// person hears it here, and what waited before stays as it was.
+  private func send(
+    _ new: UnsentChange,
+    over old: UnsentChange?,
+    by sender: Sender
+  ) async throws -> Forwarded {
+    let answer = await sender.forward(new.id, self)
+    switch answer {
+    case .refused(let error, let edits):
+      try await sender.list.update(new.id) { change in
+        // a newer edit is on its way already
+        guard change?.edits == edits else { return }
+        if old?.waitsFor == .REFUSAL {
+          change?.isRefused(error)
+        } else {
+          change = old
+        }
+      }
+      throw error
+    case .waits(let error): await sender.retry(after: error)
+    case .saved, .removed:
+      // the connection is there, so the others can go too
+      Task { await sender.sendAll() }
+    case .asks: break
+    }
+    return answer
+  }
+
+  /// The changes of the source, and the rows that this phone sent.
+  public func listen() -> AsyncThrowingStream<DAOEvent, any Error> {
+    guard let list = sender?.list else { return delegate.listen() }
+    return AsyncThrowingStream { events in
+      let id = list.listen(to: daoKey, events)
+      let work = Task {
+        do {
+          for try await event in delegate.listen() { events.yield(event) }
+        } catch is ListenUnsupported {
+          // the rows that this phone sends are still worth listening for
+        } catch { events.finish(throwing: error) }
+      }
+      events.onTermination = { _ in
+        work.cancel()
+        list.leave(id)
+      }
+    }
+  }
+}
+
+// MARK: New rows
+
+extension StoreAndForwardDAO {
+  /// Gives a new row its id, so that it can be found again when the answer
+  /// gets lost. False when the row needs a connection: its id is a number from
+  /// the server, or a text that a person types.
+  private static func setID(_ row: inout Of) -> Bool {
+    if Of.isJunction { return true }
+    guard
+      let id = Of.properties.first(where: { $0.name == "id" })
+        as? Property<String>, id.visibility(.CREATE, row) != .RW
+    else { return false }
+    if id.get(row).isEmpty { id.set(&row, randomGUID()) }
+    return true
+  }
+}
+
+// MARK: Sending
+
+extension StoreAndForwardDAO: Forwarder {
+  func forward(_ id: String, by sender: Sender) async -> Forwarded {
+    let list = sender.list
+    guard let change = try? await list.rows.find(id) else {
+      return .waits(nil)
+    }
+    do {
+      let there = try await rowOfServer(change, sender)
+      let step: UnsentChange.Step<Of> = try await list.update(id) { change in
+        guard let step = change?.start(over: there) else { return .ask }
+        if case .done = step { change = nil }
+        return step
+      }
+      return try await take(step, id, list)
+    } catch  where Self.isNoAnswer(error) { return .waits(error) } catch {
+      return .refused(error, edits: change.edits)
+    }
+  }
+
+  private func rowOfServer(_ change: UnsentChange, _ sender: Sender)
+    async throws -> Of?
+  {
+    try await sender.confirm()
+    let there = try await delegate.live.find(change.objectID(in: Of.self))
+    // a person must not be asked about a row that only another user cannot see
+    if there == nil, !change.isNew { try await sender.confirm(again: true) }
+    return there
+  }
+
+  private func take(
+    _ step: UnsentChange.Step<Of>,
+    _ id: String,
+    _ list: UnsentList
+  ) async throws -> Forwarded {
+    switch step {
+    case .ask: return .asks
+    case .done(let row?): return isSaved(row, list)
+    case .done(nil): return isRemoved(id, list)
+    case .put(let row):
+      let answer = try await delegate.put(row)
+      try await list.update(id) { $0 = $0?.isSaved(row, as: answer) }
+      return isSaved(answer, list)
+    case .remove(let row):
+      try await delegate.remove(row)
+      try await list.update(id) { $0 = $0?.isRemoved() }
+      list.tell(daoKey, .remove(row.json))
+      return .removed
+    }
+  }
+
+  private func isSaved(_ row: Of, _ list: UnsentList) -> Forwarded {
+    list.tell(daoKey, .put(row.json))
+    return .saved(row.json)
+  }
+
+  private func isRemoved(_ id: String, _ list: UnsentList) -> Forwarded {
+    let key = id.dropFirst(UnsentChange.id(daoKey, "").count)
+    list.tell(daoKey, .remove(["id": .string(String(key))]))
+    return .removed
+  }
+
+  /// Nobody knows what the server says, or the phone could not write down what
+  /// it said.
+  private static func isNoAnswer(_ error: any Error) -> Bool {
+    OfflineBox.isNoAnswer(error) || error is CancellationError
+      || error is CocoaError || error is FileSystemStorage.Cleared
+  }
+
+  func references(of change: UnsentChange) -> [String] {
+    guard let row = Of(json: change.wanted) else { return [] }
+    return Of.properties.compactMap { property in
+      guard case .reference(let daoKey) = property.view else { return nil }
+      return UnsentChange.id(daoKey, Self.text(of: property, in: row))
+    }
+  }
+
+  private static func text(of property: some PropertyInfo, in row: Of) -> String
+  { property.get(row).json.text }
+
+  func canRead(_ change: UnsentChange) -> Bool {
+    change.isReadable(as: Of.self)
+  }
+}
+
+// MARK: What a person decides
+
+extension StoreAndForwardDAO {
+  func keepMine(_ change: UnsentChange, by sender: Sender) async throws {
+    try await decide(change, sender) { $0?.takeMine(as: Of.self) }
+  }
+
+  func takeTheirs(_ change: UnsentChange, by sender: Sender) async throws {
+    try await decide(change, sender) { change in
+      change = change?.takingTheirs(as: Of.self)
+    }
+  }
+
+  /// What is left of the change goes out, and the row that the person was shown
+  /// is the newest one that this phone knows.
+  private func decide(
+    _ shown: UnsentChange,
+    _ sender: Sender,
+    _ decision: @Sendable (inout UnsentChange?) -> Void
+  ) async throws {
+    guard let left = try await sender.list.replace(shown, decision) else {
+      return
+    }
+    if !shown.theirs.isNull {
+      sender.list.tell(daoKey, .put(shown.theirs))
+    } else if left.isEmpty {
+      _ = isRemoved(shown.id, sender.list)
+    }
+    if let change = left.first { await sender.sendDecided(change, self) }
+  }
+
+  /// The change goes, and the row is again what the server has.
+  func giveUp(_ shown: UnsentChange, by sender: Sender) async throws {
+    guard try await sender.list.replace(shown, { $0 = nil }) != nil else {
+      return
+    }
+    let known = shown.theirs.isNull ? shown.before : shown.theirs
+    if known.isNull || shown.waitsFor == .REMOVED_ROW {
+      _ = isRemoved(shown.id, sender.list)
+    } else {
+      sender.list.tell(daoKey, .put(known))
+    }
+    if let there = try? await delegate.live.find(
+      shown.objectID(in: Of.self)
+    ) {
+      sender.list.tell(daoKey, .put(there.json))
+    }
+  }
+}
+
+private let log = Logger(subsystem: "foam", category: "saf")

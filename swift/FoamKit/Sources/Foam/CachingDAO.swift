@@ -71,11 +71,16 @@ public struct CachingDAO<Of: FObject>: ProxyDAO {
     )
   }
 
+  public var traits: DAOTraits { delegate.traits.union(.cache) }
+
   @discardableResult
   public func put(_ object: Of) async throws -> Of {
-    let row = try await delegate.put(object)
-    await copy.rows.mirror(row, key: row.key)
-    return row
+    var start = Edit.start(of: object)
+    if case .unknown = start { start = await copy.start(of: object) }
+    let row = try await Edit.starting(start, object) {
+      try await delegate.put(object)
+    }
+    return await copy.isSaved(row)
   }
 
   public func remove(_ object: Of) async throws {
@@ -170,6 +175,26 @@ extension CachingDAO {
       return rows
     }
 
+    /// The row that a change starts from when nobody says it: the one that
+    /// the
+    /// phone shows.
+    func start(of object: Of) async -> UnsentChange.Start<Of> {
+      guard (try? await rows.isLoaded()) == true else { return .unknown }
+      return (try? await rows.find(object.key)).map { .row($0) } ?? .new
+    }
+
+    /// The row to show after a save. A change that waits is laid over the row
+    /// that is here, which can be newer than the one that was saved.
+    func isSaved(_ row: Of) async -> Of {
+      let waiting = try? await src.unsentChanges().first {
+        $0.objId == row.key
+      }
+      let here = try? await rows.find(row.key)
+      let shown = waiting?.laid(over: here) ?? row
+      await rows.mirror(shown, key: row.key)
+      return shown
+    }
+
     /// Reads the source again when there is a copy of it. While it runs, a read
     /// gets the old rows.
     func refresh() async throws {
@@ -261,7 +286,7 @@ extension CachingDAO {
     /// A row that arrives, with the change of this phone that the source does
     /// not have yet.
     private func mirror(_ row: Of?, key: String) async {
-      let unsent = try? await src.unsentChanges().first { $0.key == key }
+      let unsent = try? await src.unsentChanges().first { $0.objId == key }
       await rows.mirror(unsent.map { $0.laid(over: row) } ?? row, key: key)
     }
 

@@ -20,11 +20,15 @@ import SwiftUI
 
   /// What the menu sets and the phone does not do. The server checks the
   /// permissions of a menu, and the phone does not get a menu that this person
-  /// may not open.
+  /// may not open. The words to find a menu by and its icon belong to the menu
+  /// bar of the web, and almost every menu has them.
   func notFollowed(for model: any FObject.Type) -> [String] {
     let known = Self.properties.map(\.name)
     let onServer = ["readPredicate", "authenticate", "authorizationStatus"]
-    let own = instance_.settings.filter { !(known + onServer).contains($0) }
+    let menuBar = ["keywords", "icon", "themeIcon"]
+    let own = instance_.settings.filter {
+      !(known + onServer + menuBar).contains($0)
+    }
     // foam3 has one other handler with the settings of a list
     let handler = String(json: handler["class"]) ?? DAOMenu2.classInfo.id
     return own

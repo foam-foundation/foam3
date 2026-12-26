@@ -6,7 +6,7 @@
 
 /// A DAO read as rows of another class (foam3's foam.dao.AdapterDAO). An app
 /// can put a DAO of its own `Menu` in place, and a screen asks the same daoKey
-/// for a `FoamMenu`. A row keeps every value on the way, also one that the
+/// for foam3's `Menu`. A row keeps every value on the way, also one that the
 /// other class does not have.
 struct AdapterDAO<Of: FObject, Delegate: DAO>: DAO {
   let delegate: Delegate

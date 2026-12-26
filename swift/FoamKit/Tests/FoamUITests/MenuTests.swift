@@ -165,7 +165,7 @@ struct MenuTests {
 
     let loud = Self.menu(
       "loud",
-      ["icon": "gate.svg"],
+      ["icon": "gate.svg", "parameters": ["a": 1]],
       [
         "cannedQueries": [["label": "Open"]], "hideQueryBar": true,
         "editPredicate": ["class": "foam.mlang.predicate.Eq"],
@@ -176,7 +176,7 @@ struct MenuTests {
     let settings = loud.notFollowed(for: Gate.self)
     #expect(
       settings == [
-        "icon", "cannedQueries", "hideQueryBar",
+        "parameters", "cannedQueries", "hideQueryBar",
         "editPredicate: the action is not offered", "summaryView: x.Cards",
         "the column noSuch", "order: only its first column is used"
       ]

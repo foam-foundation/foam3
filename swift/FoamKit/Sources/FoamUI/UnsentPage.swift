@@ -28,19 +28,22 @@ private struct UnsentLabel: View {
   let isForPerson: Bool
 
   var body: some View {
-    Label {
-      if isForPerson {
-        Text("Needs your answer", bundle: #bundle)
-      } else {
-        Text("Not sent yet", bundle: #bundle)
-      }
-    } icon: {
+    HStack(alignment: .firstTextBaseline, spacing: 4) {
       Image(
         systemName: isForPerson
           ? "exclamationmark.arrow.circlepath" : "arrow.up.circle.dotted"
       )
+      .foregroundStyle(isForPerson ? Color.orange : .secondary)
+      .accessibilityHidden(true)
+      // orange words on white are hard to read
+      if isForPerson {
+        Text("Needs your answer", bundle: #bundle)
+      } else {
+        Text("Not sent yet", bundle: #bundle).foregroundStyle(.secondary)
+      }
     }
-    .foregroundStyle(isForPerson ? Color.orange : .secondary)
+    // else the line under a row starts at these words
+    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
   }
 }
 
@@ -350,7 +353,8 @@ private struct UnsentBar: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .background(.bar)
+      // by default it goes up to the top of the screen, over the title
+      .background(.bar, ignoresSafeAreaEdges: .horizontal)
     }
   }
 }

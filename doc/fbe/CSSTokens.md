@@ -29,6 +29,8 @@
 Any CSS value that begins with `$` is considered a token and is replaced when the CSS is added to the DOM.
 
 <example id="basic-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example',
   extends: 'foam.u2.Element',
@@ -56,6 +58,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example'});
+```
+
 </example>
 
 ---
@@ -73,6 +77,8 @@ This code is in `stdlib.js` → `foam.CSS` LIB. You can use `returnTokenValue` d
 > **Note:** Setting the token value in your code does nothing and will not change the value in the CSS.
 
 <example id="programmatic-tokens">
+
+```javascript
 foam.CLASS({
   name: 'ProgramaticTokenValues',
   extends: 'foam.u2.Element',
@@ -103,6 +109,8 @@ foam.CLASS({
 });
 
 tag({class: 'ProgramaticTokenValues'});
+```
+
 </example>
 
 ---
@@ -112,6 +120,8 @@ tag({class: 'ProgramaticTokenValues'});
 Tokens can be inherited by subclasses and overridden. Changes in subclasses do not affect the parent class.
 
 <example id="inheriting-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example2',
   extends: 'Example',
@@ -125,6 +135,8 @@ foam.CLASS({
 
 tag({class: 'Example'});
 tag({class: 'Example2'});
+```
+
 </example>
 
 ---
@@ -134,6 +146,8 @@ tag({class: 'Example2'});
 Tokens can point to other tokens to get their values using the `$ClassName.tokenName` syntax.
 
 <example id="referencing-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example3',
   extends: 'foam.u2.Element',
@@ -156,6 +170,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example3'});
+```
+
 </example>
 
 ---
@@ -165,6 +181,8 @@ tag({class: 'Example3'});
 Tokens that reference other tokens can provide fallback values if the referenced token is not found.
 
 <example id="fallback-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example4',
   extends: 'foam.u2.Element',
@@ -193,6 +211,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example4'});
+```
+
 </example>
 
 ---
@@ -207,6 +227,8 @@ Admin, Design tokens shows every base token with its sample and its light and da
 Tag the same screen anywhere with `foam.core.theme.DesignTokensView`.
 
 <example id="base-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example5',
   extends: 'foam.u2.Element',
@@ -229,6 +251,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example5'});
+```
+
 </example>
 
 ---
@@ -242,6 +266,8 @@ The preferred method for complex apps is using <term term="CSSTokenOverride"></t
 > **Note:** While it's possible to override with `theme = ''`, it's not recommended as it creates a global override across themes.
 
 <example id="token-override">
+
+```javascript
 foam.CLASS({
   name: 'TokenOverrideExample',
   extends: 'foam.u2.Element',
@@ -324,6 +350,8 @@ foam.CLASS({
 });
 
 tag({class: 'TokenOverrideExample'});
+```
+
 </example>
 
 ---
@@ -337,6 +365,8 @@ Token values can be functions that return a valid CSS value or another token. Fu
 The various expressions available are in `src/foam/css/TokenUtils.js` — useful for lightening, darkening, and changing hues of colors.
 
 <example id="function-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example6',
   extends: 'foam.u2.Element',
@@ -374,6 +404,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example6'});
+```
+
 </example>
 
 ---
@@ -392,6 +424,8 @@ tag({class: 'Example6'});
 | `$token$hover$foreground` | Foreground for hover state |
 
 <example id="color-tokens">
+
+```javascript
 foam.CLASS({
   name: 'Example7',
   extends: 'foam.u2.Element',
@@ -437,6 +471,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example7'});
+```
+
 </example>
 
 ---
@@ -454,6 +490,8 @@ ColorTokens support customization when defaults aren't suitable.
 | `disabledModifier` | Disabled state adjustment |
 
 <example id="color-token-customization">
+
+```javascript
 foam.CLASS({
   name: 'Example8',
   extends: 'foam.u2.Element',
@@ -502,6 +540,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example8'});
+```
+
 </example>
 
 ---
@@ -520,6 +560,8 @@ To configure a token for variants:
 | `variants` | Map of token values for different variant values |
 
 <example id="variants">
+
+```javascript
 foam.CLASS({
   name: 'Example9',
   extends: 'foam.u2.Element',
@@ -552,6 +594,8 @@ foam.CLASS({
 });
 
 tag({class: 'Example9'});
+```
+
 </example>
 
 ---
@@ -568,6 +612,8 @@ Base tokens are split into two types:
 This separation allows enabling dark mode by only setting variants on semantic tokens. App theming becomes as simple as overriding the "primary" atomic tokens and tweaking semantic token values.
 
 <example id="base-tokens-variants">
+
+```javascript
 foam.CLASS({
   name: 'BaseTokenOverrideExample',
   extends: 'foam.u2.Element',
@@ -640,6 +686,8 @@ foam.CLASS({
 });
 
 tag({class: 'BaseTokenOverrideExample'});
+```
+
 </example>
 
 ---

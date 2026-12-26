@@ -38,6 +38,8 @@ FOAM models are created with `foam.CLASS()`. Every model can include:
 The simplest class has just a name. Use `create()` to instantiate.
 
 <example id="basic-class">
+
+```javascript
 foam.CLASS({
   name: 'Point'
 });
@@ -48,6 +50,8 @@ log('Created:', p.cls_.name);
 
 // All FOAM objects have cls_ pointing to their class
 log('Class ID:', p.cls_.id);
+```
+
 </example>
 
 ---
@@ -70,6 +74,8 @@ log('Class ID:', p.cls_.id);
 | `transient` | Exclude from serialization |
 
 <example id="properties">
+
+```javascript
 foam.CLASS({
   name: 'Person',
   properties: [
@@ -106,6 +112,8 @@ log('Age:', person.age);
 log('Country:', person.country);
 log('ID:', person.id);
 log('Is Adult:', person.isAdult);
+```
+
 </example>
 
 ### Property Slots
@@ -113,6 +121,8 @@ log('Is Adult:', person.isAdult);
 Every property has an associated <term term="Slot"></term> accessed via `property$`. Slots enable reactive data binding.
 
 <example id="property-slots">
+
+```javascript
 foam.CLASS({
   name: 'Counter',
   properties: [
@@ -131,6 +141,8 @@ counter.count$.sub(function(_, __, ___, slot) {
 counter.count = 1;
 counter.count = 2;
 counter.count = 3;
+```
+
 </example>
 
 ---
@@ -140,6 +152,8 @@ counter.count = 3;
 <term term="Methods"></term> define behavior. They can be defined in shorthand or long form.
 
 <example id="methods">
+
+```javascript
 foam.CLASS({
   name: 'Calculator',
   properties: [
@@ -176,6 +190,8 @@ foam.CLASS({
 var calc = Calculator.create();
 calc.add(5).multiply(3).add(2);
 log('Result:', calc.value);  // 17
+```
+
 </example>
 
 ---
@@ -197,6 +213,8 @@ log('Result:', calc.value);  // 17
 | `keyboardShortcuts` | Keyboard triggers |
 
 <example id="actions">
+
+```javascript
 foam.CLASS({
   name: 'TodoItem',
   properties: [
@@ -233,6 +251,8 @@ var todo = TodoItem.create({ title: 'Learn FOAM' });
 log('Can complete:', foam.Function.withArgs(todo.COMPLETE.isEnabled, todo));
 todo.complete();
 log('Can complete:', foam.Function.withArgs(todo.COMPLETE.isEnabled, todo));
+```
+
 </example>
 
 ---
@@ -242,6 +262,8 @@ log('Can complete:', foam.Function.withArgs(todo.COMPLETE.isEnabled, todo));
 <term term="Constants"></term> define immutable values on the class. They're accessed via the class or instances.
 
 <example id="constants">
+
+```javascript
 foam.CLASS({
   name: 'HttpStatus',
   constants: [
@@ -269,6 +291,8 @@ log('Not Found:', HttpStatus.NOT_FOUND);
 
 var status = HttpStatus.create();
 log('Message:', status.getMessage(404));
+```
+
 </example>
 
 ---
@@ -278,6 +302,8 @@ log('Message:', status.getMessage(404));
 Use <term term="extends"></term> for single inheritance. Child classes inherit all features and can override them.
 
 <example id="inheritance">
+
+```javascript
 foam.CLASS({
   name: 'Animal',
   properties: [
@@ -327,6 +353,8 @@ var cat = Cat.create({ name: 'Whiskers', age: 3 });
 log(dog.speak());
 log(cat.speak());
 log(dog.describe());
+```
+
 </example>
 
 ---
@@ -336,6 +364,8 @@ log(dog.describe());
 <term term="Interfaces"></term> define contracts that classes must fulfill. Use `implements` to declare interface compliance.
 
 <example id="interfaces">
+
+```javascript
 foam.INTERFACE({
   name: 'Drawable',
   methods: [
@@ -374,6 +404,8 @@ circle.draw();
 // Check interface compliance
 log('Is Drawable:', Drawable.isInstance(circle));
 log('Is Resizable:', Resizable.isInstance(circle));
+```
+
 </example>
 
 ---
@@ -383,6 +415,8 @@ log('Is Resizable:', Resizable.isInstance(circle));
 <term term="Mixins"></term> provide reusable functionality that can be added to multiple classes. Unlike inheritance, a class can use multiple mixins.
 
 <example id="mixins">
+
+```javascript
 foam.CLASS({
   name: 'Timestamped',
 
@@ -448,6 +482,8 @@ log('Has foam tag:', post.hasTag('foam'));
 
 post.touch();
 log('Modified:', post.modified);
+```
+
 </example>
 
 ---
@@ -457,6 +493,8 @@ log('Modified:', post.modified);
 <term term="Refinements"></term> modify existing classes without subclassing. Useful for extending third-party classes or adding features to built-in types.
 
 <example id="refinements">
+
+```javascript
 // Original class
 foam.CLASS({
   name: 'Product',
@@ -492,6 +530,8 @@ var product = Product.create({ name: 'Widget', price: 19.99, quantity: 5 });
 log('Name:', product.name);
 log('Price:', product.formatPrice());
 log('Total:', product.totalValue);
+```
+
 </example>
 
 ---
@@ -501,6 +541,8 @@ log('Total:', product.totalValue);
 <term term="Inner Classes"></term> are classes defined within another class. Creating one through `this.Inner.create()` uses the outer instance as the context, so the inner object can import what the outer object exports.
 
 <example id="inner-classes">
+
+```javascript
 foam.CLASS({
   name: 'Outer',
 
@@ -542,6 +584,8 @@ log('Outer name:', inner.getOuterName());
 // Can also create from class directly (no outer reference)
 var standalone = Outer.Inner.create({ value: 'standalone' });
 log('Standalone outer:', standalone.getOuterName());
+```
+
 </example>
 
 ---
@@ -553,6 +597,8 @@ log('Standalone outer:', standalone.getOuterName());
 <term term="requires"></term> declares class dependencies with optional aliases.
 
 <example id="requires">
+
+```javascript
 foam.CLASS({
   name: 'App',
   requires: [
@@ -578,6 +624,8 @@ foam.CLASS({
 
 var app = App.create();
 log('Timer:', app.timer.cls_.name);
+```
+
 </example>
 
 ### Imports and Exports
@@ -585,6 +633,8 @@ log('Timer:', app.timer.cls_.name);
 <term term="imports"></term> and <term term="exports"></term> enable dependency injection through the context.
 
 <example id="imports-exports">
+
+```javascript
 foam.CLASS({
   name: 'ServiceProvider',
   exports: [
@@ -629,6 +679,8 @@ foam.CLASS({
 var provider = ServiceProvider.create();
 var consumer = ServiceConsumer.create({}, provider);
 consumer.doWork();
+```
+
 </example>
 
 ---
@@ -638,6 +690,8 @@ consumer.doWork();
 <term term="Listeners"></term> are methods that automatically bind `this` and can be merged/delayed.
 
 <example id="listeners">
+
+```javascript
 foam.CLASS({
   name: 'SearchBox',
 
@@ -679,6 +733,8 @@ search.query = 'foo';
 setTimeout(function() {
   log('Final search count:', search.searchCount);
 }, 500);
+```
+
 </example>
 
 ---
@@ -688,6 +744,8 @@ setTimeout(function() {
 <term term="Topics"></term> define custom events that objects can publish and subscribe to.
 
 <example id="topics">
+
+```javascript
 foam.CLASS({
   name: 'EventEmitter',
 
@@ -730,6 +788,8 @@ emitter.emitData({ id: 1, value: 'test' });
 emitter.emitData({ id: 2, value: 'more' });
 emitter.emitError('Something went wrong');
 emitter.complete();
+```
+
 </example>
 
 ---
@@ -739,6 +799,8 @@ emitter.complete();
 FOAM classes are fully introspectable at runtime.
 
 <example id="introspection">
+
+```javascript
 foam.CLASS({
   name: 'Sample',
   properties: [
@@ -777,6 +839,8 @@ cls.getAxiomsByClass(foam.lang.Action).forEach(function(action) {
 // Get specific axiom
 var nameProp = cls.getAxiomByName('name');
 log('\nName property class:', nameProp.cls_.name);
+```
+
 </example>
 
 ---

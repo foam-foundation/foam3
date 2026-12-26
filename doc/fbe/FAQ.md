@@ -28,6 +28,8 @@ This FAQ addresses questions in several categories:
 Property constants are copied out of the model into the resulting class and prototype. You can access them on both the class and instances.
 
 <example id="built-in-constants">
+
+```javascript
 foam.CLASS({
   name: 'Test',
   properties: [ 'p1', 'p2' ]
@@ -41,6 +43,8 @@ log(t.P1.name, t.P2.name);
 // You can also describe them:
 log("Method CODE property constant:", foam.lang.Method.CODE);
 foam.lang.Method.CODE.describe();
+```
+
 </example>
 
 ---
@@ -54,6 +58,8 @@ A <term term="class"></term> is a class in the conventional OO sense. When you c
 FOAM extends regular JSON syntax to support object creation by specifying their class.
 
 <example id="class-type">
+
+```javascript
 foam.CLASS({
   package: 'some.package2',
   name: 'Test',
@@ -62,6 +68,8 @@ foam.CLASS({
 
 var p = foam.json.parse({class: 'some.package2.Test', p1: 42, p2: 'John'});
 log(p.cls_.id);
+```
+
 </example>
 
 ---
@@ -73,6 +81,8 @@ log(p.cls_.id);
 A class's <term term="package"></term> is defined with `package:` and is optional. When used from another class, packaged classes can be required with `requires:`.
 
 <example id="packages">
+
+```javascript
 // Without a package:
 foam.CLASS({
   name: 'Test',
@@ -100,6 +110,8 @@ foam.CLASS({
 });
 
 log(Client.create().createTest());
+```
+
 </example>
 
 ---
@@ -111,6 +123,8 @@ log(Client.create().createTest());
 In FOAM, "types" are subclasses of <term term="foam.lang.Property"></term>. Most types are defined in `foam/lang/types.js`. Types are not hard-coded into FOAM — you can create your own by extending Property.
 
 <example id="foam-types">
+
+```javascript
 for ( var v in foam.USED ) {
   try {
     if ( foam.lang.Property.isSubClass(foam.lookup(v, true)) ) log(v);
@@ -121,6 +135,8 @@ for ( var v in foam.UNUSED ) {
     if ( foam.lang.Property.isSubClass(foam.lookup(v, true)) ) log(v);
   } catch(x) {}
 }
+```
+
 </example>
 
 ---
@@ -148,9 +164,13 @@ In your HTML file, customize flags with a `flags` attribute on the script tag th
 The set of flags isn't fixed — you can create your own for your own purposes.
 
 <example id="flags">
+
+```javascript
 Object.keys(foam.flags).forEach(k => {
   log(k + ': ' + foam.flags[k]);
 });
+```
+
 </example>
 
 ---
@@ -173,6 +193,8 @@ Each reference property has associated helper properties:
 - `$find` — Returns a promise that looks up the referenced object
 
 <example id="references">
+
+```javascript
 foam.CLASS({
   name: 'Province',
   properties: [ 'id', 'name' ],
@@ -244,6 +266,8 @@ rt.province2$find.then(function(p) {
 });
 
 add('find: ').add(rt.province1$find);
+```
+
 </example>
 
 ---
@@ -257,6 +281,8 @@ Calling `slot.clear()` is the same as setting the associated property to `undefi
 The initial value is determined by (in order of precedence): `factory:`, `expression:`, or `value:`.
 
 <example id="slot-clear">
+
+```javascript
 foam.CLASS({
   name: 'Test',
   properties: [
@@ -285,6 +311,8 @@ t.noDefault = undefined;
 t.clearProperty('defaultValue');
 t.defaultFactory$.clear();
 log('After clear:', t.noDefault, t.defaultValue, t.defaultFactory, t.defaultExpression);
+```
+
 </example>
 
 ---
@@ -302,6 +330,8 @@ p2.name$.sub(function() { p1.name = p2.name; });
 Note that `follow()` creates a one-way binding. For two-way data-binding, use `linkFrom()` or direct slot assignment (`p1.name$ = p2.name$`).
 
 <example id="property-cloning">
+
+```javascript
 foam.CLASS({name: 'Person', properties: [ 'name' ]});
 
 p1 = Person.create();
@@ -331,6 +361,8 @@ log('After p1 update:', p1.name, p2.name);
 
 p2.name = 'Samantha';
 log('After p2 update:', p1.name, p2.name);
+```
+
 </example>
 
 ---
@@ -347,6 +379,8 @@ U2 relies on ViewSpecs instead of Views directly for two reasons:
 2. Some parent views (like StackView) may need to recreate the view more than once, which they can easily do from a ViewSpec.
 
 <example id="literal-views">
+
+```javascript
 foam.CLASS({
   name: 'Test',
   extends: 'foam.u2.Element',
@@ -365,6 +399,8 @@ foam.CLASS({
 });
 
 add(Test.create());
+```
+
 </example>
 
 ---
@@ -383,6 +419,8 @@ The order of precedence is:
 6. `undefined`
 
 <example id="property-precedence">
+
+```javascript
 foam.CLASS({
   name: 'Test',
   properties: [
@@ -418,6 +456,8 @@ foam.CLASS({
 
 var t = Test.create({p1: 2, p2: 2});
 log(`p1: ${t.p1}, p2: ${t.p2}, p3: ${t.p3}, p4: ${t.p4}, p5: ${t.p5}, p6: ${t.p6}`);
+```
+
 </example>
 
 ---
@@ -448,6 +488,8 @@ WebSocket connections are more expensive to support, so they're rarely used.
 Because there's only one instance of each enum value (they're singletons), you can compare equality with `==` in Java.
 
 <example id="enum-values">
+
+```javascript
 foam.ENUM({
   name: 'DayOfWeek',
   values: [
@@ -466,6 +508,8 @@ for ( var day of DayOfWeek.VALUES ) {
 
 log('isInstance(MONDAY):', DayOfWeek.isInstance(DayOfWeek.MONDAY));
 log('isInstance("Sunday"):', DayOfWeek.isInstance('Sunday'));
+```
+
 </example>
 
 ---
@@ -488,6 +532,8 @@ The `start()` method accepts several argument types:
 The optional second argument specifies data/properties. The optional third argument is a slot that receives the created Element.
 
 <example id="element-start">
+
+```javascript
 // No arguments: creates a DIV tag
 add(E().start().add("I'm in a div.").end());
 
@@ -541,6 +587,8 @@ add(PropertyAndAction.create());
 // Note: .tag() is the same as .start().end()
 add(E().start('input').end());
 add(E().tag('input'));
+```
+
 </example>
 
 ---
@@ -554,6 +602,8 @@ add(E().tag('input'));
 `callIf()` provides conditional logic without breaking the fluent chain.
 
 <example id="element-callif">
+
+```javascript
 // Fluent interface example:
 add(E().start('div')
   .style({border: '2px solid red', background: 'pink'})
@@ -582,6 +632,8 @@ function sign(isHoliday) {
 
 sign(true);
 sign(false);
+```
+
 </example>
 
 ---
@@ -598,6 +650,8 @@ sign(false);
 > **Note:** `render()` was previously called `initE()`.
 
 <example id="init-render">
+
+```javascript
 foam.CLASS({
   name: 'Test',
   methods: [
@@ -620,6 +674,8 @@ var testE = TestElement.create();
 
 log('both objects created');
 add(testE);
+```
+
 </example>
 
 ---
@@ -670,6 +726,8 @@ A <term term="Slot"></term> has three main methods:
 | ExpressionSlot | Combines multiple property values into one |
 
 <example id="slot-types">
+
+```javascript
 foam.CLASS({
   name: 'Person',
   properties: [ 'firstName', 'lastName' ]
@@ -716,6 +774,8 @@ p1.lastName = 'Doe';
 // Note: ExpressionSlots aren't set()-able:
 fullName.set('Jane Smith');
 log('After set attempt:', fullName.get()); // Still John Doe
+```
+
 </example>
 
 ---

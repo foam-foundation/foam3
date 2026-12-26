@@ -120,11 +120,17 @@ where RawValue == Int {
 
 extension FoamEnum {
   public init?(json: JSON) {
-    // the answer of a model function has the class as well
-    guard let ordinal = Int(json: json) ?? Int(json: json["ordinal"]) else {
+    // the answer of a model function has the class as well, or it is only the
+    // name of the value, which foam3's Enum property takes too
+    if let ordinal = Int(json: json) ?? Int(json: json["ordinal"]) {
+      self.init(rawValue: ordinal)
+    } else if let named = Self.allCases.first(where: {
+      json == .string("\($0)")
+    }) {
+      self = named
+    } else {
       return nil
     }
-    self.init(rawValue: ordinal)
   }
 
   public var json: JSON { .string(String(rawValue)) }

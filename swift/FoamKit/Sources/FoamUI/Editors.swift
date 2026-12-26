@@ -104,6 +104,29 @@ private struct TextEditorField: View {
   }
 }
 
+/// The text of a number field.
+enum NumberText {
+  static func text(for value: some Numeric) -> String {
+    value == .zero
+      ? ""
+      : (value as? Double)?.formatted(.number.grouping(.never))
+        ?? (value as? Int)?.formatted(.number.grouping(.never)) ?? ""
+  }
+
+  /// The value once the field has this text; nil when the text is no number.
+  /// The text of a value can have fewer digits than the value, so that text is
+  /// not read back: only what a person typed changes a number.
+  static func value<Value: Numeric>(
+    of text: String,
+    over value: Value,
+    read: (String) -> Value?
+  ) -> Value? {
+    if text == Self.text(for: value) { return value }
+    // a person types the minus first
+    return text.isEmpty || text == "-" ? .zero : read(text)
+  }
+}
+
 /// The digits as they are typed. The value follows them at once, so that Save
 /// has what is on screen.
 private struct NumberField<Value: FoamValue & Numeric>: View {
@@ -119,22 +142,14 @@ private struct NumberField<Value: FoamValue & Numeric>: View {
         .typing(.number).textFieldStyle(.plain).labelsHidden()
         .accessibilityLabel(property.label)
     }
-    .onAppear { text = value == .zero ? "" : Self.text(for: value) }
+    .onAppear { text = NumberText.text(for: value) }
     .onChange(of: text) {
-      // a person types the minus first
-      if text.isEmpty || text == "-" {
-        value = .zero
-      } else if let typed = read(text) {
+      if let typed = NumberText.value(of: text, over: value, read: read) {
         value = typed
       } else {
-        text = value == .zero ? "" : Self.text(for: value)
+        text = NumberText.text(for: value)
       }
     }
-  }
-
-  private static func text(for value: Value) -> String {
-    (value as? Double)?.formatted(.number.grouping(.never)) ?? (value as? Int)?
-      .formatted(.number.grouping(.never)) ?? ""
   }
 }
 

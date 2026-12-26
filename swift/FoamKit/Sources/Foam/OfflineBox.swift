@@ -15,8 +15,19 @@ public struct AnswerCache: Sendable {
   let folder: URL
   private let gate = Gate()
 
-  /// Shut for good when the person signed out.
-  private final class Gate: Sendable { let isShut = Mutex(false) }
+  private final class Gate: Sendable { let state = Mutex(State()) }
+
+  private struct State {
+    /// Shut for good when the person signed out.
+    var isShut = false
+    /// How many writes there were, and at which of them a file was last
+    /// written for a change of its row.
+    var writes = 0
+    var changed: [URL: Int] = [:]
+  }
+
+  /// Where the writes are, to take along with a read that is sent now.
+  var mark: Int { gate.state.withLock { $0.writes } }
 
   public init(folder: URL) { self.folder = folder }
 
@@ -28,12 +39,40 @@ public struct AnswerCache: Sendable {
     write(answer.data, to: file(message))
   }
 
+  /// Keeps the answer of a read, unless its row was changed after the read was
+  /// sent: the answer can be older than the change.
+  func keep(_ answer: JSON, to message: RPCMessage, sentAt mark: Int) {
+    let file = file(message)
+    gate.state.withLock { state in
+      if !state.isShut, state.changed[file] ?? 0 <= mark {
+        put(answer.data, to: file)
+      }
+    }
+  }
+
+  /// A write that the server accepted: what `find_` of this row answers now.
+  /// With no `row` the kept answer is deleted.
+  func changed(_ find: RPCMessage, row: JSON?) {
+    let file = file(find)
+    gate.state.withLock { state in
+      state.writes += 1
+      state.changed[file] = state.writes
+      if let row, !state.isShut {
+        put(row.data, to: file)
+      } else {
+        try? FileManager.default.removeItem(at: file)
+      }
+    }
+  }
+
   func forget(_ message: RPCMessage) {
     try? FileManager.default.removeItem(at: file(message))
   }
 
   private func write(_ data: Data, to file: URL) {
-    gate.isShut.withLock { isShut in if !isShut { put(data, to: file) } }
+    gate.state.withLock { state in
+      if !state.isShut { put(data, to: file) }
+    }
   }
 
   private func put(_ data: Data, to file: URL) {
@@ -57,8 +96,8 @@ public struct AnswerCache: Sendable {
   /// Deletes everything. An answer that still comes in for the person who
   /// signed out is not cached.
   public func clear() {
-    gate.isShut.withLock { isShut in
-      isShut = true
+    gate.state.withLock { state in
+      state.isShut = true
       try? FileManager.default.removeItem(at: folder)
     }
   }
@@ -81,8 +120,16 @@ public struct AnswerCache: Sendable {
   }
 
   private func file(_ message: RPCMessage) -> URL {
+    // a row is found by its number also as a text, as a screen does
+    let args = message.args.map { arg in
+      if message.name == "find_", case .int = arg {
+        JSON.string(arg.text)
+      } else {
+        arg
+      }
+    }
     let call: JSON = .array(
-      [.string(message.service), .string(message.name)] + message.args
+      [.string(message.service), .string(message.name)] + args
     )
     return folder.appending(path: call.fingerprint)
   }
@@ -118,15 +165,44 @@ public struct CachingBox: Box {
   }
 
   public func send(_ message: RPCMessage) async throws -> JSON {
+    let mark = cache.mark
     do {
       let answer = try await delegate.send(message)
       onReach(true)
-      if message.isRead { cache.keep(answer, to: message) }
+      if message.isRead {
+        cache.keep(answer, to: message, sentAt: mark)
+      } else {
+        keepChange(message, answer)
+      }
       return answer
     } catch let error as URLError {
       onReach(false)
       throw error
     }
+  }
+}
+
+extension CachingBox {
+  /// The kept `find_` of a row that was saved or removed would show it as it
+  /// was before, so it gets the new row, or null for a removed one.
+  private func keepChange(_ message: RPCMessage, _ answer: JSON) {
+    guard ["put_", "remove_"].contains(message.name),
+      let sent = message.args.first
+    else { return }
+    let isRemoved = message.name == "remove_"
+    let id = isRemoved || answer["id"].isNull ? sent["id"] : answer["id"]
+    guard !id.isNull else { return }
+    let find = RPCMessage(
+      service: message.service,
+      name: "find_",
+      args: [id],
+      isRead: true
+    )
+    // a DAO may answer a put_ with nothing: then nobody knows the row
+    cache.changed(
+      find,
+      row: isRemoved ? .null : answer["id"].isNull ? nil : answer
+    )
   }
 }
 

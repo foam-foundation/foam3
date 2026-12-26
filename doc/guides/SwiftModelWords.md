@@ -39,7 +39,7 @@ A wide screen, such as an iPad, shows the columns as a table:
 
 ![The same barns as a table on an iPad simulator, with the columns Name on the sign, Town, State and Free Stalls](images/swift-model-words-table.png)
 
-The search looks in the texts among `searchColumns`. A model without `searchColumns` is searched in the texts among its table columns. A person can choose other columns, sort, filter, export and import from the buttons over the list.
+The search looks in the texts among `searchColumns`. A model without `searchColumns` is searched in the texts among its table columns. With no text there either, the list has no search field. A person can choose other columns, sort, filter, export and import from the buttons over the list. A list from a menu shows only the rows of the menu's `predicate`.
 
 ## The page and the form
 
@@ -73,6 +73,7 @@ The class of a property gives it a field to type in:
 | `Reference` | a list to pick from, with names and a search |
 | `EMail`, `PhoneNumber`, `URL`, `Password` | a text field with the right keyboard; a password shows dots |
 | `FObjectProperty`, `FObjectArray` | a row that opens the fields of that record |
+| `FloatArray`, `Array`, `Map` | no field: the value is only shown, and left out when it is empty |
 
 Any other `view` of a property is not read. The phone uses the field for its class then.
 

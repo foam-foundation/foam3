@@ -23,8 +23,23 @@ final class ReferenceNames {
   private(set) var gone: Set<Target> = []
   @ObservationIgnored private var asked: Set<Target> = []
   @ObservationIgnored private var waiting: Set<Target> = []
+  /// The sections of the screen share these, as they share the names.
+  let menus: SharedMenus
 
-  init(x: Context) { self.x = x }
+  init(x: Context) {
+    self.x = x
+    menus = SharedMenus(x: x)
+  }
+
+  /// Reads all of it again, for a person who pulls to refresh: somebody else
+  /// may have renamed or removed a row. The old names stay until then.
+  func readAgain() async {
+    menus.forget()
+    waiting.formUnion(names.keys)
+    waiting.formUnion(asked)
+    asked.formUnion(waiting)
+    await askAll()
+  }
 
   func want(_ target: Target) async {
     guard asked.insert(target).inserted else { return }
@@ -44,8 +59,15 @@ final class ReferenceNames {
       guard let model = x.models[daoKey] else { continue }
       // no answer: the next screen may ask again
       do {
-        try await read(model, daoKey, targets.map(\.id))
-        gone.formUnion(targets.filter { names[$0] == nil })
+        let found = try await read(model, daoKey, targets.map(\.id))
+        for target in targets {
+          if found.contains(target) {
+            gone.remove(target)
+          } else {
+            names[target] = nil
+            gone.insert(target)
+          }
+        }
       } catch { asked.subtract(targets) }
     }
   }
@@ -71,18 +93,27 @@ final class ReferenceNames {
   }
 
   /// A row was renamed or made.
-  func set(_ object: some FObject, in daoKey: String) {
-    names[Target(daoKey: daoKey, id: object[type(of: object).untypedID])] =
-      object.toSummary()
+  @discardableResult func set(_ object: some FObject, in daoKey: String)
+    -> Target
+  {
+    let target = Target(
+      daoKey: daoKey,
+      id: object[type(of: object).untypedID]
+    )
+    names[target] = object.toSummary()
+    return target
   }
 
+  @discardableResult
   private func read<Of: FObject>(_: Of.Type, _ daoKey: String, _ ids: [JSON]?)
-    async throws
+    async throws -> Set<Target>
   {
     let dao: DAO<Of> = x.dao(daoKey)
+    var found: Set<Target> = []
     for row in try await (ids.map { dao.where(IN(Of.untypedID, $0)) } ?? dao)
       .select() {
-      set(row, in: daoKey)
+      found.insert(set(row, in: daoKey))
     }
+    return found
   }
 }

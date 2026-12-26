@@ -394,12 +394,14 @@ struct RecordTests {
 
   @Test func aRelatedRowAllowsWhatTheMenuOfItsDAOAllows() async {
     #expect(
-      await DAOMenus.allows("barnDAO", x)
+      await SharedMenus(x: x).allows("barnDAO")
         == Set(Permission.allCases).subtracting([.create])
     )
-    #expect(await DAOMenus.allows("signDAO", x) == Set(Permission.allCases))
     #expect(
-      await DAOMenus.allows("gateDAO", x) == [],
+      await SharedMenus(x: x).allows("signDAO") == Set(Permission.allCases)
+    )
+    #expect(
+      await SharedMenus(x: x).allows("gateDAO") == [],
       "with no menu it is only read"
     )
   }

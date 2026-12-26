@@ -11,6 +11,8 @@ import Foundation
 /// preview of a screen. It has no users, so a person has every permission.
 public actor MemoryBox: Box {
   private var daos: [String: [String: JSON]] = [:]
+  /// The highest number that was given to a new row, by daoKey.
+  private var numbers: [String: Int] = [:]
   private var listeners:
     [UUID: (
       daoKey: String,
@@ -28,10 +30,11 @@ public actor MemoryBox: Box {
     if message.service == "auth", message.name == "check" { return true }
     switch message.name {
     case "find_": return row(message.service, args[0].text) ?? .null
-    case "put_": return put(message.service, args[0])
+    case "put_":
+      return put(message.service, identified(message.service, args[0]))
     case "remove_": remove(message.service, Self.key(args[0])); return .null
     case "select_":
-      return select(
+      return try select(
         message.service,
         into: args[0],
         skip: Int(json: args[1]) ?? 0,
@@ -90,6 +93,26 @@ public actor MemoryBox: Box {
     listeners = [:]
   }
 
+  /// A new row with no id gets one, as on the server: the next number, or a
+  /// random text where the ids of the DAO are texts. A junction has its two
+  /// ends for an id.
+  private func identified(_ daoKey: String, _ row: JSON) -> JSON {
+    guard case .object(var fields) = row, row["id"].isUnset,
+      row["sourceId"].isNull
+    else { return row }
+    let ids = (daos[daoKey] ?? [:]).values.map { $0["id"] }
+    if ids.contains(where: { String(json: $0) != nil }) {
+      fields["id"] = .string(randomGUID())
+    } else {
+      let next =
+        max(numbers[daoKey] ?? 0, ids.compactMap(Int.init(json:)).max() ?? 0)
+        + 1
+      numbers[daoKey] = next
+      fields["id"] = .int(next)
+    }
+    return .object(fields)
+  }
+
   @discardableResult public func put(_ daoKey: String, _ row: JSON) -> JSON {
     daos[daoKey, default: [:]][Self.key(row)] = row
     tell(daoKey, .put(row))
@@ -109,9 +132,16 @@ public actor MemoryBox: Box {
     limit: Int,
     order: JSON,
     predicate: JSON
-  ) -> JSON {
-    let found = (daos[daoKey] ?? [:]).sorted { $0.key < $1.key }.map(\.value)
-      .filter { Predicate.holds(predicate, for: $0) }
+  ) throws -> JSON {
+    let all = (daos[daoKey] ?? [:]).sorted { $0.key < $1.key }.map(\.value)
+    let found: [JSON]
+    do { found = try all.filter { try Predicate.holds(predicate, for: $0) } }
+    catch is Predicate.Unreadable {
+      throw RemoteException(
+        id: "",
+        message: "MemoryBox cannot read this predicate."
+      )
+    }
     let sorted =
       order.isNull ? found : found.sorted { Order.isAscending(order, $0, $1) }
     return Self.fill(sink, with: Array(sorted.dropFirst(skip).prefix(limit)))
@@ -133,33 +163,57 @@ public actor MemoryBox: Box {
 }
 
 extension Predicate {
+  /// The server has more predicates than this box knows. One that it cannot
+  /// read is a fault, and not a reason to show every row.
+  struct Unreadable: Error {}
+
   /// What the server does with a predicate: foam3's `f`.
-  static func holds(_ predicate: JSON, for row: JSON) -> Bool {
+  static func holds(_ predicate: JSON, for row: JSON) throws -> Bool {
     guard !predicate.isNull else { return true }
-    let parts = [JSON](json: predicate["args"]) ?? [],
-      value = row.value(of: predicate["arg1"]),
-      wanted = predicate["arg2"]["value"].comparable
-    let contains = { (value: JSON) in
-      value.text.uppercased().contains(wanted.text.uppercased())
-    }
+    guard case .object = predicate else { throw Unreadable() }
+    let holds = { try Self.holds($0, for: row) }
+    let parts = { [JSON](json: predicate["args"]) ?? [] }
+    let first = { try argument(predicate["arg1"], of: row) }
+    let second = { try argument(predicate["arg2"], of: row) }
     switch String(json: predicate["class"])?.split(separator: ".").last {
-    case "And": return parts.allSatisfy { holds($0, for: row) }
-    case "Or": return parts.contains { holds($0, for: row) }
-    case "Not": return !holds(predicate["arg1"], for: row)
-    case "Has": return !value.isUnset
-    case "Eq": return value.isSame(as: wanted)
-    case "Neq": return !value.isSame(as: wanted)
-    case "Lt": return value.isBefore(wanted)
-    case "Lte": return !wanted.isBefore(value)
-    case "Gt": return wanted.isBefore(value)
-    case "Gte": return !value.isBefore(wanted)
+    case "True": return true
+    case "False": return false
+    case "And": return try parts().allSatisfy(holds)
+    case "Or": return try parts().contains(where: holds)
+    case "Not": return try !holds(predicate["arg1"])
+    case "Has": return try !first().isUnset
+    case "Eq": return try first().isSame(as: second())
+    case "Neq": return try !first().isSame(as: second())
+    case "Lt": return try first().isBefore(second())
+    case "Lte": return try !second().isBefore(first())
+    case "Gt": return try second().isBefore(first())
+    case "Gte": return try !first().isBefore(second())
     case "In":
-      return ([JSON](json: wanted) ?? []).contains {
+      let value = try first()
+      return try ([JSON](json: second()) ?? []).contains {
         value.isSame(as: $0.comparable)
       }
     case "ContainsIC":
-      return ([JSON](json: value) ?? [value]).contains(where: contains)
-    default: return false
+      let value = try first(), wanted = try second().text.uppercased()
+      return ([JSON](json: value) ?? [value]).contains {
+        $0.text.uppercased().contains(wanted)
+      }
+    default: throw Unreadable()
+    }
+  }
+
+  /// One side of a predicate: a property of the row, or a value. foam3 takes a
+  /// value without its Constant too.
+  private static func argument(_ argument: JSON, of row: JSON) throws -> JSON {
+    let cls = String(json: argument["class"])?.split(separator: ".").last
+    switch cls {
+    case "__Property__": return row.value(of: argument)
+    case "Constant", "ArrayConstant": return argument["value"].comparable
+    case nil, "__Timestamp__": return argument.comparable
+    // an enum value
+    default:
+      guard !argument["ordinal"].isNull else { throw Unreadable() }
+      return argument.comparable
     }
   }
 }

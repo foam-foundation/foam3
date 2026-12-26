@@ -33,20 +33,25 @@ public struct DAOController: View {
   let daoKey: String
   let title: String
   let allows: Set<Permission>
+  let predicate: Foam.Predicate?
   @State private var names: ReferenceNames
 
   /// - allows: what this list offers. The server is also asked whether the
   ///   person has the permission.
+  /// - predicate: which rows of the DAO the list is about, as a menu's
+  ///   `predicate` in foam3.
   public init(
     x: Context,
     daoKey: String,
     title: String,
-    allows: Set<Permission> = Set(Permission.allCases)
+    allows: Set<Permission> = Set(Permission.allCases),
+    predicate: Foam.Predicate? = nil
   ) {
     self.x = x
     self.daoKey = daoKey
     self.title = title
     self.allows = allows
+    self.predicate = predicate
     _names = State(initialValue: ReferenceNames(x: x))
   }
 
@@ -64,7 +69,8 @@ public struct DAOController: View {
         daoKey: from.daoKey,
         title: from.title,
         allows: from.allows,
-        x: from.x
+        x: from.x,
+        predicate: from.predicate
       )
     )
   }
@@ -75,7 +81,7 @@ struct DAOView<Of: FObject>: View {
   let title: String
   let allows: Set<Permission>
   let x: Context
-  @State private var list: DAOList<Of>
+  @State private(set) var list: DAOList<Of>
   @State private var opened: DAORow<Of>?
   @State private var sheet: ListSheet?
   @State private var canCreate = false
@@ -86,12 +92,14 @@ struct DAOView<Of: FObject>: View {
   @Environment(\.foamLook) private var look
   @Environment(ReferenceNames.self) private var names
 
+  /// - predicate: which rows of the DAO, for the list of a menu.
   /// - relationship: which rows of the DAO, for the list of a relationship.
   init(
     daoKey: String,
     title: String,
     allows: Set<Permission>,
     x: Context,
+    predicate: Foam.Predicate? = nil,
     relationship: (any RelationshipOfRecord)? = nil
   ) {
     self.daoKey = daoKey
@@ -101,7 +109,7 @@ struct DAOView<Of: FObject>: View {
     self.relationship = relationship
     _list = State(
       initialValue: DAOList(
-        x.dao(daoKey),
+        predicate.map(x.dao(daoKey).where) ?? x.dao(daoKey),
         among: relationship.map { relationship -> DAOList<Of>.Among in
           { try await relationship.predicate(x) }
         }
@@ -120,8 +128,11 @@ struct DAOView<Of: FObject>: View {
       .foamList()
       .overlay { ListState(list: list) }
       .navigationTitle(Text(verbatim: title))
-      .searchable(text: $list.query.text)
-      .refreshable { await list.load() }
+      .searches(list)
+      .refreshable {
+        await list.load()
+        await names.readAgain()
+      }
       .loads(list)
       .task {
         canCreate = await x.canCreate(Of.self, within: allows, in: relationship)
@@ -215,7 +226,13 @@ struct DAOView<Of: FObject>: View {
     } rows: {
       ForEach(list.rows) { TableRow($0) }
     }
-    .safeAreaInset(edge: .bottom) { if list.isReadingMore { ProgressView() } }
+    .safeAreaInset(edge: .bottom) {
+      if list.isReadingMore {
+        ProgressView()
+      } else if let problem = list.nextPageProblem {
+        NextPageProblem(list: list, problem: problem)
+      }
+    }
   }
 
   private var rows: some View {
@@ -298,11 +315,28 @@ struct MoreRows<Of: FObject>: View {
   let list: DAOList<Of>
 
   var body: some View {
-    if list.hasMore {
+    if let problem = list.nextPageProblem {
+      NextPageProblem(list: list, problem: problem)
+    } else if list.hasMore {
       ProgressView().frame(maxWidth: .infinity).task(id: list.rows.count) {
         await list.loadMore()
       }
     }
+  }
+}
+
+/// Why the next page did not come, under the rows that did.
+struct NextPageProblem<Of: FObject>: View {
+  let list: DAOList<Of>
+  let problem: any Error
+
+  var body: some View {
+    VStack(spacing: 8) {
+      Text(verbatim: message(for: problem)).foregroundStyle(.secondary)
+      SignInButton(problem: problem).pageButton()
+      TryAgainButton { Task { await list.loadMore() } }.pageButton()
+    }
+    .frame(maxWidth: .infinity)
   }
 }
 
@@ -336,6 +370,16 @@ struct ListState<Of: FObject>: View {
 }
 
 extension View {
+  /// The search field. A class with no text to search in has none.
+  @ViewBuilder func searches<Of: FObject>(_ list: DAOList<Of>) -> some View {
+    if list.canSearch {
+      @Bindable var list = list
+      searchable(text: $list.query.text)
+    } else {
+      self
+    }
+  }
+
   /// Reads the rows now, and again when the search or the order changes. While
   /// a person types, the server is not asked at each letter.
   func loads<Of: FObject>(_ list: DAOList<Of>) -> some View {

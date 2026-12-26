@@ -13,6 +13,7 @@ struct RelatedRows<Of: FObject>: View {
   let relationship: Relationship<Of>
   let row: Of
   let x: Context
+  @Environment(ReferenceNames.self) private var names
 
   var body: some View {
     if let model = x.models[relationship.daoKey] { section(model) }
@@ -20,7 +21,9 @@ struct RelatedRows<Of: FObject>: View {
 
   private func section<Target: FObject>(_: Target.Type) -> AnyView {
     AnyView(
-      RelatedSection<Target>(related: Related(relationship, of: row, x: x))
+      RelatedSection<Target>(
+        related: Related(relationship, of: row, x: x, menus: names.menus)
+      )
     )
   }
 }
@@ -41,12 +44,15 @@ final class Related<Of: FObject> {
   /// after the first few.
   private var made: DAORow<Of>?
   private static var shown: Int { 5 }
+  private let menus: SharedMenus
 
   init<Source: FObject>(
     _ relationship: Relationship<Source>,
     of row: Source,
-    x: Context
+    x: Context,
+    menus: SharedMenus? = nil
   ) {
+    self.menus = menus ?? SharedMenus(x: x)
     title = relationship.label
     daoKey = relationship.daoKey
     self.x = x
@@ -74,7 +80,7 @@ final class Related<Of: FObject> {
 
   /// - made: the key of a row that the person just made here.
   func load(made key: String? = nil) async {
-    async let answer = DAOMenus.allows(daoKey, x)
+    async let answer = menus.allows(daoKey)
     if let key = key ?? made?.id,
       let found = try? await list.filteredDAO().where(
         EQ(Of.untypedID, .string(key))

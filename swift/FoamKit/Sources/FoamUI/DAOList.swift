@@ -34,6 +34,12 @@ final class DAOList<Of: FObject> {
   private(set) var isReadingMore = false
   private(set) var problem: (any Error)?
 
+  var canSearch: Bool { !Of.searchColumns.isEmpty }
+  /// Why the rows under those on screen did not come.
+  var nextPageProblem: (any Error)? {
+    hasMore && !isReadingMore ? problem : nil
+  }
+
   /// The query of the rows on screen.
   @ObservationIgnored private var answered: Query?
   private let dao: DAO<Of>
@@ -119,7 +125,8 @@ final class DAOList<Of: FObject> {
       }
     }
     let text = query.text.trimmingCharacters(in: .whitespaces)
-    if !text.isEmpty {
+    // an OR of nothing is false for every row
+    if !text.isEmpty, canSearch {
       filtered = filtered.where(
         OR(Of.searchColumns.map { CONTAINS_IC($0, text) })
       )

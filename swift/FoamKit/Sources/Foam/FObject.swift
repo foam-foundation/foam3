@@ -196,8 +196,10 @@ extension FObject {
       return Value(json: stored)
     }
     guard let function = property.expression else { return property.value }
-    // an answer of no value, as null, is the default, as on the web
-    return function(self).map { Value(json: $0) ?? property.value }
+    // an answer of no value, as null, is the default, as on the web. One that
+    // cannot be read is not: the value is then not known
+    guard let answer = function(self) else { return nil }
+    return answer.isNull ? property.value : Value(json: answer)
   }
 
   /// This object as a subclass, or nil when it is not one:

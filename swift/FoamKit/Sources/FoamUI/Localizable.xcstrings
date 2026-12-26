@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@: “%@” was read as %@. Check that this is right." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: “%2$@” was read as %3$@. Check that this is right."
+          }
+        }
+      }
+    },
     "%@: write a date as 2026-12-25." : {
 
     },

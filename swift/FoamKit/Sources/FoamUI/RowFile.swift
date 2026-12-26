@@ -213,22 +213,30 @@ extension PropertyInfo {
     case let value as any FoamEnum: value.label
     case let flag as Bool: String(flag)
     case let number as Int: String(number)
-    case let number as Double:
-      Int(exactly: number).map(String.init) ?? String(number)
+    case let number as Double: CellNumber.text(number)
     case let date as Date:
       view == .day
         ? CellDate.day.string(from: date)
         : CellDate.time(zone).string(from: date)
     case let texts as [String]: texts.joined(separator: "\n")
+    case let numbers as [Double]:
+      numbers.map(CellNumber.text).joined(separator: "\n")
     case let nested as any NestedRecords: nested.names
+    case let list as [JSON]: Self.json(.array(list))
+    case let json as JSON: Self.json(json)
     default: ""
     }
   }
 
+  private static func json(_ json: JSON) -> String {
+    json.shownText == nil ? "" : String(decoding: json.data, as: UTF8.self)
+  }
+
   /// Whether a cell can have the whole value. A nested record is written only
-  /// as its name.
+  /// as its name, and a value with no type of its own is not read back.
   var isWhollyInCell: Bool {
-    !(Value.self is any NestedRecords.Type || Value.self is JSON.Type)
+    !(Value.self is any NestedRecords.Type || Value.self is JSON.Type
+      || Value.self is [JSON].Type)
   }
 
   /// The value of a cell, or nil when the text is no value of this type. A
@@ -248,6 +256,7 @@ extension PropertyInfo {
       case is Int.Type:
         Int(text) ?? CellNumber.read(text).flatMap { Int(exactly: $0) }
       case is Double.Type: CellNumber.read(text)
+      case is [Double].Type: Self.numbers(text)
       case is Bool.Type: Self.flag(text)
       case let type as any FoamEnum.Type: Self.choice(text, in: type)
       default: nil
@@ -274,6 +283,12 @@ extension PropertyInfo {
       ?? Value(json: 0) ?? value
   }
 
+  private static func numbers(_ text: String) -> [Double]? {
+    let lines = text.split(whereSeparator: \.isNewline)
+    let numbers = lines.compactMap { CellNumber.read(String($0).trimmed) }
+    return numbers.count == lines.count ? numbers : nil
+  }
+
   private static func flag(_ text: String) -> Bool? {
     switch text.lowercased() {
     case "true", "yes", "1",
@@ -298,6 +313,24 @@ extension PropertyInfo {
 }
 
 enum CellNumber {
+  /// A point and three digits: one and a bit to this app, and a thousand and
+  /// more to a spreadsheet of a country that groups with a point.
+  private static var eitherWay: Regex<Substring> {
+    /-?[1-9]\d{0,2}\.\d{3}/
+  }
+
+  static func isEitherWay(_ text: String, _ locale: Locale = .current) -> Bool {
+    locale.groupingSeparator == "." && text.wholeMatch(of: eitherWay) != nil
+  }
+
+  /// As this app writes it: a zero at the end where it could be read either
+  /// way, so that its own file has one meaning.
+  static func text(_ number: Double) -> String {
+    if let whole = Int(exactly: number) { return String(whole) }
+    let text = String(number)
+    return text.wholeMatch(of: eitherWay) == nil ? text : text + "0"
+  }
+
   /// As this app writes it, or as a spreadsheet does where the person lives:
   /// 1,234.5 or 1.234,5. A part between two marks that is not three digits long
   /// is no thousand, so 9,5 is refused in Canada and not read as 95.

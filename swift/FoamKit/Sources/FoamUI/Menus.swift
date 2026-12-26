@@ -28,6 +28,12 @@ public struct FoamMenu: FObject, Identifiable {
   var config: JSON { self[Self.HANDLER]["config"] }
   /// The DAO that it opens; "" when it opens something else.
   var daoKey: String { String(json: config["daoKey"]) ?? "" }
+  /// Which rows of the DAO the menu shows, as foam3's DAOControllerConfig has
+  /// it; nil for all of them.
+  var predicate: Foam.Predicate? {
+    let stored = config["predicate"]
+    return stored.isNull ? nil : Foam.Predicate(json: stored)
+  }
   /// A menu can remove a permission, also for a person who has that permission.
   var allows: Set<Permission> {
     Set(
@@ -57,7 +63,8 @@ public struct DAOMenus: View {
           x: x,
           daoKey: menu.daoKey,
           title: menu.label,
-          allows: menu.allows
+          allows: menu.allows,
+          predicate: menu.predicate
         )
       } label: {
         Text(verbatim: menu.label)
@@ -86,19 +93,36 @@ public struct DAOMenus: View {
     }
   }
 
-  /// What a person may do with the rows of a DAO where they meet them outside
-  /// its menu. With no menu they only read them; nil when the server gave no
-  /// answer.
-  static func allows(_ daoKey: String, _ x: Context) async -> Set<Permission>? {
-    try? await menus(x).filter { $0.daoKey == daoKey }.reduce(into: []) {
-      $0.formUnion($1.allows)
-    }
-  }
-
   static func menus(_ x: Context) async throws -> [FoamMenu] {
     let all: DAO<FoamMenu> = x.dao("menuDAO")
     return try await all.select().filter { x.models[$0.daoKey] != nil }.sorted {
       $0.label.localizedStandardCompare($1.label) == .orderedAscending
     }
   }
+}
+
+/// The menus as the sections of one screen ask for them: one read for all.
+final class SharedMenus {
+  private let x: Context
+  private var read: Task<[FoamMenu], any Error>?
+
+  init(x: Context) { self.x = x }
+
+  /// What a person may do with the rows of a DAO where they meet them outside
+  /// its menu. With no menu they only read them; nil when the server gave no
+  /// answer.
+  func allows(_ daoKey: String) async -> Set<Permission>? {
+    let read = self.read ?? Task { [x] in try await DAOMenus.menus(x) }
+    self.read = read
+    guard let menus = try? await read.value else {
+      // the next one asks again
+      if self.read == read { self.read = nil }
+      return nil
+    }
+    return menus.filter { $0.daoKey == daoKey }.reduce(into: []) {
+      $0.formUnion($1.allows)
+    }
+  }
+
+  func forget() { read = nil }
 }

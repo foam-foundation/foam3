@@ -37,10 +37,33 @@ extension PropertyInfo {
           ? date.formatted(.day)
           : date.formatted(date: .abbreviated, time: .shortened)
       case let texts as [String]: texts.formatted(.list(type: .and))
+      case let numbers as [Double]:
+        numbers.map { $0.formatted() }.formatted(.list(type: .and))
       case let nested as any NestedRecords: nested.names
+      case let list as [JSON]: JSON.array(list).shownText
+      case let json as JSON: json.shownText
       default: nil
       }
     return shown?.isEmpty == true ? nil : shown
+  }
+}
+
+extension JSON {
+  /// A value with no type of its own, such as a map, as a person can read it:
+  /// `a: 1, b: two`. nil when there is nothing in it.
+  var shownText: String? {
+    let shown =
+      switch self {
+      case .array(let list):
+        list.compactMap(\.shownText).joined(separator: ", ")
+      case .object(let fields):
+        fields.filter { $0.key != "class" }.sorted { $0.key < $1.key }
+          .map { "\($0.key): \($0.value.shownText ?? "")" }.joined(
+            separator: ", "
+          )
+      default: text
+      }
+    return shown.isEmpty ? nil : shown
   }
 }
 

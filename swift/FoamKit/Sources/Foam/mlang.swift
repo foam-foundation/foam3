@@ -8,6 +8,10 @@
 public struct Predicate: Sendable {
   let json: JSON
 
+  /// A predicate as it is stored, such as the one in a menu's config. It goes
+  /// to the server as it is.
+  public init(json: JSON) { self.json = json }
+
   private init(_ cls: String, _ fields: [String: JSON]) {
     json = .object(
       fields.merging(["class": .string("foam.mlang.predicate." + cls)]) {

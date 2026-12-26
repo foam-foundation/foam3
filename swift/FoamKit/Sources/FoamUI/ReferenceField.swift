@@ -103,7 +103,7 @@ private struct ReferencePicker<Of: FObject>: View {
       .foamList()
       .overlay { ListState(list: list) }
       .navigationTitle(Text(verbatim: title))
-      .searchable(text: $list.query.text)
+      .searches(list)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button {

@@ -93,7 +93,7 @@ The engine starts at the first question and stays. All functions of an app share
 **When a function cannot run, there are two nets:**
 
 - **In the build.** A function that needs a DAO, a service or an answer from later is not written, and the build says why. [What the phone leaves out](#flow_/SwiftModelWords?flowMode=PRESENTATION) has the list.
-- **On the phone.** A function that throws gives no answer. The careful choice then wins: a field is hidden or read-only, and an action asks before it runs. A worked-out field says "This could not be worked out." and never shows its default as if it were the value. A function that reads such a field fails as well. The same goes for a value that this app cannot read, such as a new enum value from a newer server. The phone writes the fault in its log.
+- **On the phone.** A function that throws gives no answer. The careful choice then wins: a field is hidden or read-only, and an action asks before it runs. A worked-out field says "This could not be worked out." and never shows its default as if it were the value. A function that reads such a field fails as well. The same goes for a value that this app cannot read, such as a new enum value from a newer server, and for an answer of a function that it cannot read. The phone writes the fault in its log.
 
 To read that log from a simulator:
 
@@ -119,7 +119,7 @@ It gives lines such as this one:
     v
  OfflineBox          no connection? then the last answer that was kept
     v
- CachingBox          keeps the answer of each read, in a file
+ CachingBox          keeps the answer of each read, in a file; a saved row replaces the kept one
     v
  SessionClientBox    puts the session on it, and says when the person has to sign in again
     v
@@ -147,7 +147,7 @@ Two more boxes stand beside the chain:
 
 ## 4. The DAO in memory
 
-`MemoryBox` is a box with rows in it. It answers `find_`, `put_`, `remove_` and `select_` as a server does, with the predicates And, Or, Not, Has, Eq, Neq, Lt, Lte, Gt, Gte, In and ContainsIC, and the sinks Count and GroupBy. It also tells its changes.
+`MemoryBox` is a box with rows in it. It answers `find_`, `put_`, `remove_` and `select_` as a server does, with the predicates True, False, And, Or, Not, Has, Eq, Neq, Lt, Lte, Gt, Gte, In and ContainsIC, and the sinks Count and GroupBy. A predicate that it cannot read is an error. A new row with no id gets the next number, or a random text where the ids are texts. It also tells its changes.
 
 That makes it good for two things: a first look at a screen with no server, and tests. The first app and most tests of the screens run on it. The name is not `MDAO`, because it is a box and has no indexes. It looks at every row.
 
@@ -183,7 +183,7 @@ node --test tools/swift/*.test.js
 (cd swift/FoamKit && swift test)
 ```
 
-On 2026-12-25 the first ran 54 tests, and the second ran 141 tests: 48 of `Foam` and 93 of `FoamUI`.
+On 2026-12-25 the first ran 54 tests, and the second ran 166 tests: 58 of `Foam` and 108 of `FoamUI`.
 
 **The models of the tests.** The tests of `FoamUI` use a farm of their own, in `swift/FoamKit/Tests/models`. The maker writes its Swift into `swift/FoamKit/Tests/FarmModel`, and those files are in git, so `swift test` needs no build first. After a change of a test model or of the maker, write them again:
 

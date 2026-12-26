@@ -23,6 +23,8 @@ final class RowImport<Of: FObject> {
     let id: Int
     let record: Record<Of>
     fileprivate(set) var outcome: Outcome
+    /// What a person should look at. The row can still be saved.
+    var warning: String?
   }
 
   private(set) var lines: [Line] = []
@@ -39,6 +41,7 @@ final class RowImport<Of: FObject> {
   private let daoKey: String
   private let allows: Set<Permission>
   private let names: ReferenceNames
+  private let locale: Locale
   /// The names of rows that references point at, and the DAOs of which all
   /// names are read.
   @ObservationIgnored private var known: [ReferenceNames.Target: String] = [:]
@@ -48,8 +51,10 @@ final class RowImport<Of: FObject> {
     _ file: RowFile,
     into daoKey: String,
     allows: Set<Permission>,
-    names: ReferenceNames
+    names: ReferenceNames,
+    locale: Locale = .current
   ) {
+    self.locale = locale
     self.file = file
     self.daoKey = daoKey
     self.allows = allows
@@ -91,14 +96,16 @@ final class RowImport<Of: FObject> {
       for row in file.rows {
         let id = id(of: row), old = id.flatMap { there[$0] }
         if id != nil, old == nil { unknownIDs += 1 }
-        if let id, let old,
-          let first = seen.updateValue(seen[id] ?? row.number, forKey: id)
-        {
-          // the second would overwrite the first, and nobody would see it
-          lines.append(
-            Line(
+        var line = try await line(row, columns, old, &ignored)
+        // an id can overwrite only where it is saved: of a row that is there,
+        // or where a person may type the id of a new one
+        if let id,
+          old != nil || Of.idInfo.map(line.record.isEditable) == true {
+          if let first = seen[id] {
+            // the second would overwrite the first, and nobody would see it
+            line = Line(
               id: row.number,
-              record: record(old),
+              record: line.record,
               outcome: .wrong(
                 String(
                   localized:
@@ -107,10 +114,11 @@ final class RowImport<Of: FObject> {
                 )
               )
             )
-          )
-        } else {
-          lines.append(try await line(row, columns, old, &ignored))
+          } else {
+            seen[id] = row.number
+          }
         }
+        lines.append(line)
         // a long file does not stop the screen
         if lines.count.isMultiple(of: 50) { await Task.yield() }
       }
@@ -222,7 +230,43 @@ final class RowImport<Of: FObject> {
         ignored.append(column)
       }
     }
-    return Line(id: row.number, record: record, outcome: outcome(of: record))
+    return Line(
+      id: row.number,
+      record: record,
+      outcome: outcome(of: record),
+      warning: warning(row, columns, record)
+    )
+  }
+
+  /// A number that changes the row and that the person who wrote the file may
+  /// have meant otherwise.
+  private func warning(
+    _ row: RowFile.Row,
+    _ columns: [(String, any PropertyInfo)],
+    _ record: Record<Of>
+  ) -> String? {
+    let changed = Set(record.changed.map(\.name))
+    let warnings = columns.compactMap { column, property -> String? in
+      guard changed.contains(property.name),
+        case .text(let text) = row.cells[column],
+        let unsure = Self.plain(text).split(whereSeparator: \.isNewline).map(
+          String.init
+        ).first(where: { CellNumber.isEitherWay($0, locale) }),
+        let number = Double(unsure)
+      else { return nil }
+      let read = number.formatted(
+        .number.precision(.fractionLength(3)).locale(locale)
+      )
+      return String(
+        localized:
+          """
+          \(property.label): “\(unsure)” was read as \(read). Check that this is \
+          right.
+          """,
+        bundle: #bundle
+      )
+    }
+    return warnings.isEmpty ? nil : warnings.joined(separator: "\n")
   }
 
   private func outcome(of record: Record<Of>) -> Outcome {
@@ -505,6 +549,12 @@ private struct ImportSection<Of: FObject>: View {
   let note: Text?
   @State private var isWhole = false
 
+  /// A line with a warning is always shown: nobody presses "Show all" for it.
+  private var first: [RowImport<Of>.Line] {
+    Array(lines.prefix(shown))
+      + lines.dropFirst(shown).filter { $0.warning != nil }
+  }
+
   var body: some View {
     if !lines.isEmpty {
       Section {
@@ -513,10 +563,10 @@ private struct ImportSection<Of: FObject>: View {
         } label: {
           title
         }
-        ForEach(isWhole ? lines : Array(lines.prefix(shown))) {
+        ForEach(isWhole ? lines : first) {
           ImportLine(line: $0)
         }
-        if !isWhole, lines.count > shown {
+        if !isWhole, lines.count > first.count {
           Button {
             isWhole = true
           } label: {
@@ -552,6 +602,9 @@ private struct ImportLine<Of: FObject>: View {
           value(Text(verbatim: $0.label), $0, line.record.draft)
         }
       case .same, .saved: EmptyView()
+      }
+      if let warning = line.warning {
+        Text(verbatim: warning).font(.subheadline).foregroundStyle(.orange)
       }
     }
     .accessibilityElement(children: .combine)

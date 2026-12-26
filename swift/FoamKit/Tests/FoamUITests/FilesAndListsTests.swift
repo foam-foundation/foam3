@@ -194,6 +194,34 @@ struct FilesAndListsTests {
     #expect(names.names[target] == nil && names.gone.contains(target))
   }
 
+  @Test func aRefreshAsksOnlyForTheNamesOnScreen() async throws {
+    let server = Flaky()
+    for id in ["n", "s", "w"] {
+      await server.rows.put("barnDAO", ["id": .string(id), "name": "Old"])
+    }
+    let names = ReferenceNames(
+      x: Context(box: server, models: ["barnDAO": Barn.self])
+    )
+    let onScreen = ReferenceNames.Target(daoKey: "barnDAO", id: "n"),
+      imported = ReferenceNames.Target(daoKey: "barnDAO", id: "s")
+    await names.want(onScreen)
+    // an import looks a row up by its name
+    #expect(try await names.everything(in: "barnDAO").count == 3)
+
+    for id in ["n", "s"] {
+      await server.rows.put("barnDAO", ["id": .string(id), "name": "New"])
+    }
+    await server.cut(true)
+    await names.readAgain()
+    await server.cut(false)
+    await names.readAgain()
+    #expect(await server.lastIDs == ["n"])
+    let new = Barn { $0.name = "New" }.toSummary()
+    #expect(names.names[onScreen] == new)
+    // the next import gets the new name as well
+    #expect(try await names.all([imported])[imported] == new)
+  }
+
   @Test func theSectionsOfAScreenReadTheMenusOnce() async {
     let server = Flaky()
     let menus = SharedMenus(
@@ -216,11 +244,16 @@ struct FilesAndListsTests {
 private actor Flaky: Box {
   let rows = MemoryBox()
   private(set) var reads = 0
+  /// The ids in the last query for some rows by their id.
+  private(set) var lastIDs: [JSON]?
   private var isCut = false
   func cut(_ isCut: Bool) { self.isCut = isCut }
 
   func send(_ message: RPCMessage) async throws -> JSON {
     reads += 1
+    if message.name == "select_" {
+      lastIDs = [JSON](json: message.args[4]["arg2"]["value"])
+    }
     if isCut { throw URLError(.notConnectedToInternet) }
     return try await rows.send(message)
   }

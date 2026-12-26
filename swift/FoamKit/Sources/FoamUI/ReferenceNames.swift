@@ -21,6 +21,9 @@ final class ReferenceNames {
   /// Those that the server does not show: the row was deleted, or this person
   /// may not read it.
   private(set) var gone: Set<Target> = []
+  /// Those that a screen showed. An import and an export keep the names of
+  /// other rows as well.
+  @ObservationIgnored private var shown: Set<Target> = []
   @ObservationIgnored private var asked: Set<Target> = []
   @ObservationIgnored private var waiting: Set<Target> = []
   /// The sections of the screen share these, as they share the names.
@@ -31,17 +34,19 @@ final class ReferenceNames {
     menus = SharedMenus(x: x)
   }
 
-  /// Reads all of it again, for a person who pulls to refresh: somebody else
-  /// may have renamed or removed a row. The old names stay until then.
+  /// Reads the names on the screens again, for a person who pulls to refresh:
+  /// somebody else may have renamed or removed a row. The old names stay until
+  /// then. The other names are read when somebody needs them.
   func readAgain() async {
     menus.forget()
-    waiting.formUnion(names.keys)
-    waiting.formUnion(asked)
-    asked.formUnion(waiting)
+    names = names.filter { shown.contains($0.key) }
+    waiting.formUnion(shown)
+    asked.formUnion(shown)
     await askAll()
   }
 
   func want(_ target: Target) async {
+    shown.insert(target)
     guard asked.insert(target).inserted else { return }
     waiting.insert(target)
     // a task of its own: the row that asked first can go away, and the others

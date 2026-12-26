@@ -40,7 +40,11 @@ DAOs provide a consistent API for CRUD operations and querying:
 <term term="MLang"></term> is FOAM's query language for building predicates and expressions. We create a singleton for convenient access.
 
 <example id="load-mlangs">
+
+```javascript
 globalThis.M = foam.mlang.ExpressionsSingleton.create();
+```
+
 </example>
 
 ### Common MLang Expressions
@@ -63,6 +67,8 @@ globalThis.M = foam.mlang.ExpressionsSingleton.create();
 This example uses a banking domain with <term term="Relationships"></term> between models. Relationships automatically add foreign key properties and navigation methods.
 
 <example id="bank-classes">
+
+```javascript
 foam.CLASS({
   package: 'demo',
   name: 'Bank',
@@ -179,6 +185,8 @@ foam.CLASS({
 });
 
 globalThis.app = demo.BankApp.create();
+```
+
 </example>
 
 ---
@@ -190,8 +198,12 @@ globalThis.app = demo.BankApp.create();
 Use `put()` to create or update objects. It returns a Promise that resolves with the saved object.
 
 <example id="load-banks">
+
+```javascript
 log(app.bankDAO.put(app.Bank.create({ id: 'fn', name: 'First National' })));
 log(app.bankDAO.put(app.Bank.create({ id: 'tt', name: 'Tortuga Credit Union' })));
+```
+
 </example>
 
 ### Creating Customers
@@ -199,6 +211,8 @@ log(app.bankDAO.put(app.Bank.create({ id: 'tt', name: 'Tortuga Credit Union' }))
 The `bank` property is the foreign key added by the Relationship.
 
 <example id="load-customers">
+
+```javascript
 log(app.customerDAO.put(app.Customer.create({ firstName: 'Sarah',   lastName: 'Smith',     bank: 'fn' })));
 log(app.customerDAO.put(app.Customer.create({ firstName: 'Harry',   lastName: 'Sullivan',  bank: 'fn' })));
 log(app.customerDAO.put(app.Customer.create({ firstName: 'Jamie',   lastName: 'MacKenzie', bank: 'fn' })));
@@ -206,6 +220,8 @@ log(app.customerDAO.put(app.Customer.create({ firstName: 'Jamie',   lastName: 'M
 log(app.customerDAO.put(app.Customer.create({ firstName: 'Herman',  lastName: 'Blackbeard', bank: 'tt' })));
 log(app.customerDAO.put(app.Customer.create({ firstName: 'Hector',  lastName: 'Barbossa',   bank: 'tt' })));
 log(app.customerDAO.put(app.Customer.create({ firstName: 'William', lastName: 'Roberts',    bank: 'tt' })));
+```
+
 </example>
 
 ---
@@ -229,6 +245,8 @@ A <term term="Sink"></term> processes objects from a `select()` operation. FOAM 
 This example uses <term term="ProxySink"></term> to process each customer and create accounts.
 
 <example id="create-accounts">
+
+```javascript
 // Save promises to wait for all puts to complete
 accountPuts = [];
 
@@ -244,6 +262,8 @@ app.customerDAO.select(foam.dao.ProxySink.create({
 })).then(function() {
   log(Promise.all(accountPuts));
 });
+```
+
 </example>
 
 ### Creating Transactions
@@ -251,6 +271,8 @@ app.customerDAO.select(foam.dao.ProxySink.create({
 Using <term term="ArraySink"></term> (the default sink) to collect results into an array for processing.
 
 <example id="create-transactions">
+
+```javascript
 transactionPuts = [];
 
 var amount = 0;
@@ -301,6 +323,8 @@ app.accountDAO.where(M.EQ(app.Account.TYPE, 'chq'))
   }).then(function() {
     log(Promise.all(transactionPuts));
   });
+```
+
 </example>
 
 ---
@@ -312,6 +336,8 @@ app.accountDAO.where(M.EQ(app.Account.TYPE, 'chq'))
 Relationships provide navigation properties that return DAOs filtered to related objects.
 
 <example id="join">
+
+```javascript
 var tdao = foam.dao.ArrayDAO.create();
 var tsink = foam.dao.DAOSink.create({ dao: tdao });
 tag(foam.u2.TableView.create({ of: app.Transaction, data: tdao }));
@@ -324,6 +350,8 @@ app.customerDAO.find(2)
       log(account.transactions);
     });
   });
+```
+
 </example>
 
 ### Manual Join (Without Relationships)
@@ -331,6 +359,8 @@ app.customerDAO.find(2)
 For cases where you need explicit control, use MLang to build joins manually.
 
 <example id="manual-join">
+
+```javascript
 var tdao = foam.dao.ArrayDAO.create();
 var tsink = foam.dao.DAOSink.create({ dao: tdao });
 tag(foam.u2.TableView.create({ of: app.Transaction, data: tdao }));
@@ -355,6 +385,8 @@ app.customerDAO
       .where(M.IN(app.Transaction.ACCOUNT, accountIds.array))
         .select(tsink));
   });
+```
+
 </example>
 
 ---
@@ -364,10 +396,14 @@ app.customerDAO
 Use `skip()` and `limit()` for pagination. Combined with <term term="ProxyDAO"></term>, you can create dynamic views that update automatically.
 
 <example id="skip-limit">
+
+```javascript
   add('Part 1: ');
 out.select(app.customerDAO.limit(2), function(c) { this.add(c.id, ' '); });
 add(', Part 2: ');
 out.select(app.customerDAO.skip(2).limit(2), function(c) { this.add(c.id, ' '); });
+```
+
 </example>
 
 ---
@@ -377,6 +413,8 @@ out.select(app.customerDAO.skip(2).limit(2), function(c) { this.add(c.id, ' '); 
 Use `orderBy()` with property references or MLang expressions like `DESC()`.
 
 <example id="ordering">
+
+```javascript
 app.accountDAO.find(3).then(function(account) {
   var transactionsDAO = account.transactions;
 
@@ -392,6 +430,8 @@ app.accountDAO.find(3).then(function(account) {
     data: transactionsDAO.orderBy(app.Transaction.DATE)
   }));
 });
+```
+
 </example>
 
 ---

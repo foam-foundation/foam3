@@ -35,6 +35,8 @@ FOAM validation works through several mechanisms:
 First, let's create a helper to display validation results interactively.
 
 <example id="validation-harness">
+
+```javascript
 foam.CLASS({
   name: 'ValidationDemo',
   extends: 'foam.u2.Controller',
@@ -104,6 +106,8 @@ foam.CLASS({
 });
 
 log('Validation harness ready');
+```
+
 </example>
 
 ---
@@ -113,6 +117,8 @@ log('Validation harness ready');
 The simplest validation — mark a property as <term term="required"></term> and it must have a value.
 
 <example id="required">
+
+```javascript
 foam.CLASS({
   name: 'RequiredExample',
   properties: [
@@ -135,6 +141,8 @@ foam.CLASS({
 
 var obj = RequiredExample.create();
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -156,6 +164,8 @@ Many property classes have built-in validators that check format, range, or type
 | String | minLength, maxLength |
 
 <example id="auto-validate">
+
+```javascript
 foam.CLASS({
   name: 'AutoValidateExample',
   properties: [
@@ -195,6 +205,8 @@ var obj = AutoValidateExample.create({
 });
 
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -215,6 +227,8 @@ validateObj: function(propertyName, otherPropertyName) {
 ```
 
 <example id="validate-obj">
+
+```javascript
 foam.CLASS({
   name: 'ValidateObjExample',
   properties: [
@@ -257,6 +271,8 @@ var obj = ValidateObjExample.create({
 });
 
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -278,6 +294,8 @@ validationPredicates: [
 ```
 
 <example id="validation-predicates">
+
+```javascript
 foam.CLASS({
   name: 'PredicateExample',
   properties: [
@@ -339,6 +357,8 @@ var obj = PredicateExample.create({
 });
 
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -348,6 +368,8 @@ add(ValidationDemo.create({ testObject: obj }));
 Validation that depends on multiple properties. Use `validateObj` with every property it reads as a parameter, or `validationPredicates` with multiple `args`.
 
 <example id="cross-property">
+
+```javascript
 foam.CLASS({
   name: 'CrossPropertyExample',
   properties: [
@@ -417,6 +439,8 @@ var obj = CrossPropertyExample.create({
 });
 
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -426,6 +450,8 @@ add(ValidationDemo.create({ testObject: obj }));
 For validation requiring server calls or async operations, use async `validateObj` functions.
 
 <example id="async-validation">
+
+```javascript
 foam.CLASS({
   name: 'AsyncValidationExample',
   properties: [
@@ -451,6 +477,8 @@ foam.CLASS({
 
 var obj = AsyncValidationExample.create({ username: 'admin' });
 add(ValidationDemo.create({ testObject: obj }));
+```
+
 </example>
 
 ---
@@ -460,6 +488,8 @@ add(ValidationDemo.create({ testObject: obj }));
 Access validation errors programmatically via the `errors_` property.
 
 <example id="errors-access">
+
+```javascript
 foam.CLASS({
   name: 'ErrorsAccessExample',
   properties: [
@@ -502,6 +532,8 @@ setTimeout(function() {
   obj.field2 = 10;
   log('errors_:', obj.errors_);
 }, 1000);
+```
+
 </example>
 
 ---
@@ -511,6 +543,8 @@ setTimeout(function() {
 Disable form submission until all validation passes.
 
 <example id="form-validation">
+
+```javascript
 foam.CLASS({
   name: 'FormValidationExample',
   extends: 'foam.u2.Controller',
@@ -576,6 +610,8 @@ foam.CLASS({
 });
 
 add(FormValidationExample.create());
+```
+
 </example>
 
 ---
@@ -585,6 +621,8 @@ add(FormValidationExample.create());
 Organize validation across form sections using <term term="sections"></term>.
 
 <example id="sectioned-validation">
+
+```javascript
 foam.CLASS({
   name: 'SectionedValidationExample',
 
@@ -645,6 +683,8 @@ foam.CLASS({
 
 var obj = SectionedValidationExample.create();
 add(foam.u2.detail.SectionedDetailView.create({ data: obj }));
+```
+
 </example>
 
 ---
@@ -654,6 +694,8 @@ add(foam.u2.detail.SectionedDetailView.create({ data: obj }));
 Create reusable validator classes for complex validation logic.
 
 <example id="custom-validator">
+
+```javascript
 // Reusable validator for credit card numbers
 foam.CLASS({
   name: 'CreditCardValidator',
@@ -749,6 +791,8 @@ var form = PaymentForm.create({
 });
 
 add(ValidationDemo.create({ testObject: form }));
+```
+
 </example>
 
 ---

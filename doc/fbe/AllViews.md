@@ -47,6 +47,8 @@ This reference shows:
 | RichTextView | HTML/formatted text |
 
 <example id="string-views">
+
+```javascript
 foam.CLASS({
   name: 'StringViews',
   properties: [
@@ -117,6 +119,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: StringViews.create() }));
+```
+
 </example>
 
 ---
@@ -126,6 +130,8 @@ add(foam.u2.DetailView.create({ data: StringViews.create() }));
 <term term="Code"></term> properties are for source code with syntax highlighting.
 
 <example id="code-views">
+
+```javascript
 foam.CLASS({
   name: 'CodeViews',
   properties: [
@@ -144,6 +150,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: CodeViews.create() }));
+```
+
 </example>
 
 ---
@@ -159,6 +167,8 @@ add(foam.u2.DetailView.create({ data: CodeViews.create() }));
 | ProgressView | Read-only progress indicator |
 
 <example id="int-views">
+
+```javascript
 foam.CLASS({
   name: 'IntViews',
   properties: [
@@ -208,6 +218,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: IntViews.create() }));
+```
+
 </example>
 
 ---
@@ -226,6 +238,8 @@ FOAM provides several numeric types for different ranges and precision requireme
 | Double | ~15 decimal digits |
 
 <example id="numeric-views">
+
+```javascript
 foam.CLASS({
   name: 'NumericViews',
   properties: [
@@ -250,6 +264,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: NumericViews.create() }));
+```
+
 </example>
 
 ---
@@ -259,6 +275,8 @@ add(foam.u2.DetailView.create({ data: NumericViews.create() }));
 <term term="Boolean"></term> properties default to a checkbox but can use radio buttons for explicit yes/no choices.
 
 <example id="boolean-views">
+
+```javascript
 foam.CLASS({
   name: 'BooleanViews',
   properties: [
@@ -288,6 +306,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: BooleanViews.create() }));
+```
+
 </example>
 
 ---
@@ -304,6 +324,8 @@ FOAM provides separate types for dates, times, and combined date-times.
 | Duration | Time span in ms | IntView (formatted when read-only) |
 
 <example id="date-views">
+
+```javascript
 foam.CLASS({
   name: 'DateViews',
   properties: [
@@ -340,6 +362,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: DateViews.create() }));
+```
+
 </example>
 
 ---
@@ -349,6 +373,8 @@ add(foam.u2.DetailView.create({ data: DateViews.create() }));
 <term term="Enum"></term> properties use ChoiceView by default, populated with the enum's values.
 
 <example id="enum-views">
+
+```javascript
 foam.ENUM({
   name: 'Status',
   values: [
@@ -387,6 +413,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: EnumViews.create() }));
+```
+
 </example>
 
 ---
@@ -396,6 +424,8 @@ add(foam.u2.DetailView.create({ data: EnumViews.create() }));
 <term term="Color"></term> properties provide color pickers and display views.
 
 <example id="color-views">
+
+```javascript
 foam.CLASS({
   name: 'ColorViews',
   properties: [
@@ -432,6 +462,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ColorViews.create() }));
+```
+
 </example>
 
 ---
@@ -441,6 +473,8 @@ add(foam.u2.DetailView.create({ data: ColorViews.create() }));
 <term term="Image"></term> properties store image URLs as strings. A DetailView edits them as text; tables show them as thumbnails.
 
 <example id="image-views">
+
+```javascript
 foam.CLASS({
   name: 'ImageViews',
   properties: [
@@ -459,6 +493,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ImageViews.create() }));
+```
+
 </example>
 
 ---
@@ -468,6 +504,8 @@ add(foam.u2.DetailView.create({ data: ImageViews.create() }));
 <term term="Password"></term> properties mask input and are never displayed in read-only mode.
 
 <example id="password-views">
+
+```javascript
 foam.CLASS({
   name: 'PasswordViews',
   properties: [
@@ -484,6 +522,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: PasswordViews.create() }));
+```
+
 </example>
 
 ---
@@ -493,6 +533,8 @@ add(foam.u2.DetailView.create({ data: PasswordViews.create() }));
 FOAM provides specialized property types for common contact information with built-in validation.
 
 <example id="contact-views">
+
+```javascript
 foam.CLASS({
   name: 'ContactViews',
   properties: [
@@ -513,6 +555,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ContactViews.create() }));
+```
+
 </example>
 
 ---
@@ -528,6 +572,8 @@ FOAM provides several array property types for different element types.
 | FObjectArray | FObject | TitledArrayView |
 
 <example id="array-views">
+
+```javascript
 foam.CLASS({
   name: 'SampleItem',
   properties: ['id', 'name', 'value']
@@ -578,6 +624,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ArrayViews.create() }));
+```
+
 </example>
 
 ---
@@ -587,6 +635,8 @@ add(foam.u2.DetailView.create({ data: ArrayViews.create() }));
 <term term="Map"></term> properties store key-value pairs.
 
 <example id="map-views">
+
+```javascript
 foam.CLASS({
   name: 'MapViews',
   properties: [
@@ -605,6 +655,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: MapViews.create() }));
+```
+
 </example>
 
 ---
@@ -616,6 +668,8 @@ add(foam.u2.DetailView.create({ data: MapViews.create() }));
 The property's `targetDAOKey` names the DAO to look in. The view looks for it by that name in its own <term term="Context"></term> first. When it is not there, the view falls back to the object's `<property>$dao` getter, which finds the DAO through the object's exports or a property of the same name. That is why the example below gives ReferenceViews a `categoryDAO` property and `exports` it.
 
 <example id="reference-views">
+
+```javascript
 foam.CLASS({
   name: 'Category',
   properties: ['id', 'name'],
@@ -665,6 +719,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ReferenceViews.create() }));
+```
+
 </example>
 
 ---
@@ -676,6 +732,8 @@ add(foam.u2.DetailView.create({ data: ReferenceViews.create() }));
 <term term="FObjectView"></term> is for properties that can hold an object of any class. It adds a class selector; choosing a class creates an empty object of that class and shows its editor below.
 
 <example id="fobject-views">
+
+```javascript
 foam.CLASS({
   name: 'Address',
   properties: ['street', 'city', 'country']
@@ -713,6 +771,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: FObjectViews.create() }));
+```
+
 </example>
 
 ---
@@ -722,6 +782,8 @@ add(foam.u2.DetailView.create({ data: FObjectViews.create() }));
 <term term="Class"></term> properties store references to FOAM class objects.
 
 <example id="class-views">
+
+```javascript
 foam.CLASS({
   name: 'ClassViews',
   properties: [
@@ -738,6 +800,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ClassViews.create() }));
+```
+
 </example>
 
 ---
@@ -758,6 +822,8 @@ The example builds its DAO with <term term="EasyDAO"></term>, a convenience clas
 | AltView | Radio buttons that switch between other views |
 
 <example id="dao-views">
+
+```javascript
 foam.CLASS({
   name: 'Person',
   properties: ['id', 'name', 'age']
@@ -814,6 +880,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: DAOViews.create() }));
+```
+
 </example>
 
 ---
@@ -825,6 +893,8 @@ add(foam.u2.DetailView.create({ data: DAOViews.create() }));
 <term term="MultiView"></term> displays multiple views of the same property simultaneously.
 
 <example id="multiview">
+
+```javascript
 foam.CLASS({
   name: 'MultiViewDemo',
   properties: [
@@ -845,6 +915,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: MultiViewDemo.create() }));
+```
+
 </example>
 
 ### AltView
@@ -852,6 +924,8 @@ add(foam.u2.DetailView.create({ data: MultiViewDemo.create() }));
 <term term="AltView"></term> lets users switch between different views of the same property.
 
 <example id="altview">
+
+```javascript
 foam.CLASS({
   name: 'AltViewDemo',
   properties: [
@@ -871,6 +945,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: AltViewDemo.create() }));
+```
+
 </example>
 
 ### ModeAltView
@@ -878,6 +954,8 @@ add(foam.u2.DetailView.create({ data: AltViewDemo.create() }));
 <term term="ModeAltView"></term> shows different views based on the <term term="DisplayMode"></term>. Most views adapt to the mode on their own, turning from an input into plain text when read-only. ModeAltView is for values whose read-only form should look nothing like their editor: below, the HTML renders when read-only but is edited as source text. The second DetailView is created with `mode: 'RO'` to show the read view.
 
 <example id="modealtview">
+
+```javascript
 foam.CLASS({
   name: 'ModeAltViewDemo',
   properties: [
@@ -896,6 +974,8 @@ foam.CLASS({
 
 add(foam.u2.DetailView.create({ data: ModeAltViewDemo.create() }));
 add(foam.u2.DetailView.create({ data: ModeAltViewDemo.create(), mode: 'RO' }));
+```
+
 </example>
 
 ---
@@ -918,6 +998,8 @@ add(foam.u2.DetailView.create({ data: ModeAltViewDemo.create(), mode: 'RO' }));
 | `min` / `max` | Numeric constraints |
 
 <example id="property-options">
+
+```javascript
 foam.CLASS({
   name: 'PropertyOptions',
   properties: [
@@ -967,6 +1049,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: PropertyOptions.create() }));
+```
+
 </example>
 
 ---

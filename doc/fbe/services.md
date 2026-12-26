@@ -36,6 +36,8 @@ The interface defines the contract that all implementations must follow. It spec
 **Source:** [PlaceService.js](https://github.com/foam-foundation/foam3/blob/development/src/foam/core/place/PlaceService.js)
 
 <example id="service-interface">
+
+```javascript
 foam.INTERFACE({
   package: 'foam.core.place',
   name: 'PlaceService',
@@ -59,6 +61,8 @@ foam.INTERFACE({
 });
 
 log('PlaceService interface defined');
+```
+
 </example>
 
 ### Interface Properties
@@ -87,6 +91,8 @@ The <term term="CSpec"></term> configures the service for client-server communic
 **Source:** [services.jrl](https://github.com/foam-foundation/foam3/blob/development/src/foam/core/place/services.jrl)
 
 <example id="service-registration">
+
+```javascript
 p({
   "class": "foam.core.boot.CSpec",
   "name": "placeService",
@@ -99,6 +105,8 @@ p({
 });
 
 log('PlaceService registration configured');
+```
+
 </example>
 
 ### Registration Properties
@@ -132,6 +140,8 @@ The client creates a proxy that automatically forwards method calls to the serve
 **Source:** [ClientPlaceService.js](https://github.com/foam-foundation/foam3/blob/development/src/foam/core/place/ClientPlaceService.js)
 
 <example id="client-implementation">
+
+```javascript
 foam.CLASS({
   package: 'foam.core.place',
   name: 'ClientPlaceService',
@@ -148,6 +158,8 @@ foam.CLASS({
 });
 
 log('ClientPlaceService proxy defined');
+```
+
 </example>
 
 ### How the Client Works
@@ -167,6 +179,8 @@ log('ClientPlaceService proxy defined');
 Services are consumed in application code via <term term="imports"></term>. The `?` suffix makes the import optional, preventing failures if the service isn't available.
 
 <example id="service-usage">
+
+```javascript
 foam.CLASS({
   package: 'foam.demo',
   name: 'PlaceDemo',
@@ -204,6 +218,8 @@ foam.CLASS({
 });
 
 log('Service usage example defined');
+```
+
 </example>
 
 ### Usage Patterns

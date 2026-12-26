@@ -70,6 +70,8 @@ Most of the components later on this page are built on these tags. TextField, `f
 In the example below, the Input and the TextArea are both bound to the same `text` property with `data$`, so typing in either one updates the other and the echoed value as you type.
 
 <example id="html-tags">
+
+```javascript
 foam.CLASS({
   name: 'TagDemo',
   properties: [
@@ -125,6 +127,8 @@ tag(foam.u2.tag.Image, { data: 'https://picsum.photos/120/80', displayWidth: '12
 
 start('h3').add('tag.Card').end();
 start(foam.u2.tag.Card).add('A plain card container.').end();
+```
+
 </example>
 
 ### The `<foam>` Tag
@@ -180,6 +184,8 @@ This tag embeds `foam.demos.pong.Pong`. Pong is a view, so the game itself appea
 `foam.u2.view.MultiBoxInputView` splits input across a row of single-character boxes, as used for one-time verification codes. `numOfParts` sets how many boxes.
 
 <example id="text-inputs">
+
+```javascript
 foam.CLASS({
   name: 'TextInputComponents',
   properties: [
@@ -223,6 +229,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: TextInputComponents.create() }));
+```
+
 </example>
 
 ---
@@ -239,6 +247,8 @@ add(foam.u2.DetailView.create({ data: TextInputComponents.create() }));
 | JSONTextView | `foam.u2.view.JSONTextView` | Edit an object as JSON text, with a parse-error message |
 
 <example id="rich-text">
+
+```javascript
 foam.CLASS({
   name: 'RichTextComponents',
   properties: [
@@ -280,6 +290,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: RichTextComponents.create() }));
+```
+
 </example>
 
 ---
@@ -295,6 +307,8 @@ add(foam.u2.DetailView.create({ data: RichTextComponents.create() }));
 | ProgressView | `foam.u2.ProgressView` | Read-only progress bar for a value from 0 to 100 |
 
 <example id="numeric">
+
+```javascript
 foam.CLASS({
   name: 'NumericComponents',
   properties: [
@@ -332,6 +346,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: NumericComponents.create() }));
+```
+
 </example>
 
 ---
@@ -341,6 +357,8 @@ add(foam.u2.DetailView.create({ data: NumericComponents.create() }));
 <term term="CheckBox"></term> (`foam.u2.CheckBox`) is the default view for Boolean properties. <term term="Switch"></term> (`foam.u2.Switch`) extends CheckBox and draws an on/off slider instead; `switchSize` picks `SMALL`, `MEDIUM` or `LARGE`.
 
 <example id="toggles">
+
+```javascript
 foam.CLASS({
   name: 'ToggleComponents',
   properties: [
@@ -373,6 +391,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ToggleComponents.create() }));
+```
+
 </example>
 
 ---
@@ -396,6 +416,8 @@ Some choosers read their options from a <term term="DAO"></term> instead of a fi
 | TabChoiceView | `foam.u2.view.TabChoiceView` | Choices rendered as tabs; used for canned queries in DAO browsers |
 
 <example id="choosers">
+
+```javascript
 foam.CLASS({
   name: 'ChooserComponents',
   properties: [
@@ -453,6 +475,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ChooserComponents.create() }));
+```
+
 </example>
 
 ### ReferenceView
@@ -462,6 +486,8 @@ A <term term="Reference"></term> property stores only the `id` of an object that
 The view looks for the DAO by that name in its own <term term="Context"></term> first. When it is not there, it falls back to the object's `<property>$dao` getter, which finds the DAO through the object's exports or a property of the same name. That is why the example below gives ReferenceComponents a `countryDAO` property and `exports` it.
 
 <example id="reference-view">
+
+```javascript
 foam.CLASS({
   name: 'Country',
   properties: ['id', 'name'],
@@ -497,6 +523,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: ReferenceComponents.create() }));
+```
+
 </example>
 
 ---
@@ -513,6 +541,8 @@ add(foam.u2.DetailView.create({ data: ReferenceComponents.create() }));
 | DayOfMonthView | `foam.u2.view.DayOfMonthView` | Pick days of the month as a grid of cards |
 
 <example id="date-time">
+
+```javascript
 foam.CLASS({
   name: 'DateTimeComponents',
   properties: [
@@ -546,6 +576,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: DateTimeComponents.create() }));
+```
+
 </example>
 
 ---
@@ -562,6 +594,8 @@ add(foam.u2.DetailView.create({ data: DateTimeComponents.create() }));
 | GlyphView | `foam.u2.view.GlyphView` | Shows a Glyph icon rather than its SVG source |
 
 <example id="color-image">
+
+```javascript
 foam.CLASS({
   name: 'ColorImageComponents',
   properties: [
@@ -596,6 +630,8 @@ add(foam.u2.DetailView.create({ data: ColorImageComponents.create() }));
 
 start('h3').add('foam.u2.tag.Image').end();
 tag(foam.u2.tag.Image, { data: 'https://picsum.photos/80/80', displayWidth: '80px', displayHeight: '80px' });
+```
+
 </example>
 
 ---
@@ -614,6 +650,8 @@ tag(foam.u2.tag.Image, { data: 'https://picsum.photos/80/80', displayWidth: '80p
 | MapView | `foam.u2.view.MapView` | Key/value rows. Default for Map |
 
 <example id="collections">
+
+```javascript
 foam.CLASS({
   name: 'LineItem',
   properties: [
@@ -677,6 +715,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: CollectionComponents.create() }));
+```
+
 </example>
 
 ---
@@ -703,6 +743,8 @@ A <term term="Citation"></term> is a short, one-line summary of an object, built
 | ComparisonView | `foam.u2.view.ComparisonView` | Side-by-side diff of two objects (`left`, `right`) |
 
 <example id="object-views">
+
+```javascript
 foam.CLASS({
   name: 'Account',
   properties: [
@@ -736,6 +778,8 @@ add(foam.u2.view.ComparisonView.create({
   left:  account,
   right: Account.create({ owner: 'Alice', email: 'alice@new.example.com', balance: 900 })
 }));
+```
+
 </example>
 
 ---
@@ -760,6 +804,8 @@ DAO views take a DAO as `data` and show its rows; CarouselView is the exception 
 | GroupingDAOList | `foam.u2.GroupingDAOList` | DAOList with group headings |
 
 <example id="dao-views">
+
+```javascript
 foam.CLASS({
   name: 'Employee',
   properties: [
@@ -792,6 +838,8 @@ start('h3').add('CarouselView').end();
 employeeDAO.select().then(function(sink) {
   add(foam.u2.view.CarouselView.create({ data: sink.array }));
 });
+```
+
 </example>
 
 ---
@@ -813,6 +861,8 @@ Composites build on the existing components instead of replacing them, so prefer
 | ValueView | `foam.u2.view.ValueView` | Plain-text display of the value |
 
 <example id="composite">
+
+```javascript
 foam.CLASS({
   name: 'CompositeComponents',
   properties: [
@@ -877,6 +927,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: CompositeComponents.create() }));
+```
+
 </example>
 
 ---
@@ -906,6 +958,8 @@ An <term term="Action"></term> is a method declared in a model's `actions:` list
 | Label | `foam.u2.Label` | Text with an optional icon |
 
 <example id="actions">
+
+```javascript
 foam.CLASS({
   name: 'ActionComponents',
   properties: [
@@ -956,6 +1010,8 @@ end();
 start('h3').add('Link and Label').end();
 start(foam.u2.Link).attrs({ href: 'https://github.com/foam-foundation/foam3', target: '_blank' }).add('FOAM on GitHub').end();
 tag(foam.u2.Label, { label: 'A label with text only' });
+```
+
 </example>
 
 ---
@@ -978,6 +1034,8 @@ Tabs show one child at a time. Each child must be a `foam.u2.Tab`, whose `label`
 | Accordion | `foam.u2.Accordion` | Collapsible section; add to its `title`, never replace it |
 
 <example id="layout">
+
+```javascript
 start('h3').add('Rows and Cols').end();
 start(foam.u2.layout.Cols).style({ gap: '16px' }).
   start(foam.u2.layout.Rows).add('Col 1, Row 1').add('Col 1, Row 2').end().
@@ -1017,6 +1075,8 @@ start(foam.u2.Accordion, { expanded: true }).
   call(function() { this.title.add('Click the arrow to collapse'); }).
   add('Accordion body content.').
 end();
+```
+
 </example>
 
 ---
@@ -1041,6 +1101,8 @@ Use a border to change how something looks or behaves without changing the thing
 | AlertMessageBorder | `foam.u2.borders.AlertMessageBorder` | Content with an alert message above it |
 
 <example id="borders">
+
+```javascript
 foam.CLASS({
   name: 'ExpandState',
   properties: [ { class: 'Boolean', name: 'expanded', value: true, view: 'foam.u2.Switch' } ]
@@ -1079,6 +1141,8 @@ start(foam.u2.borders.MultiBorder, {
     { class: 'foam.u2.borders.TitleBorder', title: 'Card with a title' }
   ]
 }).add('Two borders applied as one.').end();
+```
+
 </example>
 
 ---
@@ -1096,6 +1160,8 @@ Feedback components tell the user what is happening: that work is in progress, w
 | ProgressView | `foam.u2.ProgressView` | Progress bar for a value from 0 to 100 |
 
 <example id="feedback">
+
+```javascript
 start('h3').add('LoadingSpinner').end();
 tag(foam.u2.LoadingSpinner, { size: 32 });
 tag(foam.u2.LoadingSpinner, { size: 32, showText: true, text: 'Loading...' });
@@ -1119,6 +1185,8 @@ start('span', { tooltip: 'Hover text from the tooltip property' }).
   style({ textDecoration: 'underline dotted' }).
   add('Hover over me').
 end();
+```
+
 </example>
 
 ---
@@ -1136,6 +1204,8 @@ A dialog is built like any other element (create it, then `add()` content) and s
 Create a dialog with the action's context, `X`, as the second argument to `create()`. The context carries the services the dialog's content may need, such as DAOs and the `notify` function, and gives the dialog's buttons a `closeDialog` function to call.
 
 <example id="dialogs">
+
+```javascript
 foam.CLASS({
   name: 'DialogDemo',
   requires: [
@@ -1181,6 +1251,8 @@ foam.CLASS({
 });
 
 add(foam.u2.DetailView.create({ data: DialogDemo.create() }));
+```
+
 </example>
 
 ---
@@ -1205,6 +1277,8 @@ CView properties are ordinary FOAM properties, so they can be bound and animated
 For dashboards, the widgets in `foam.dashboard.view` (Bar, Line, Pie, Count, DAOTable) are a better fit; see `foam3/doc/guides/Dashboard.md`.
 
 <example id="graphics">
+
+```javascript
 var canvas = foam.graphics.Box.create({ width: 400, height: 160, color: '#f4f6fa' });
 
 canvas.add(foam.graphics.Circle.create({ x: 60, y: 80, radius: 40, color: '#406dea', border: null }));
@@ -1216,6 +1290,8 @@ canvas.add(foam.graphics.Box.create({ x: 230, y: 40, width: 70, height: 80, colo
 canvas.add(foam.graphics.RegularPolygon.create({ x: 350, y: 80, radius: 40, sides: 6, color: '#d1495b', border: null }));
 
 add(canvas);
+```
+
 </example>
 
 ---

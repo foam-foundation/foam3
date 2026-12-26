@@ -157,7 +157,7 @@ private actor Farm: Box {
     },
     "ownerDAO": [Owner { ($0[Owner.ID_], $0.name) = ("o1", "Zoe") }],
     "menuDAO": ["gateDAO", "ownerDAO"].map {
-      FoamMenu(json: [
+      Menu(json: [
         "id": .string($0), "handler": ["config": ["daoKey": .string($0)]]
       ])!
     }

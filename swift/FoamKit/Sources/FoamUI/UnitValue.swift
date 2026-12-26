@@ -160,7 +160,7 @@ final class Currencies {
     case currency(Currency?)
   }
 
-  private let dao: DAO<Currency>
+  private let dao: any DAO<Currency>
   private var answers: [String: Answer] = [:]
   @ObservationIgnored private var reads: [String: Task<Currency?, any Error>] =
     [:]

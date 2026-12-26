@@ -30,8 +30,7 @@ public nonisolated enum Permission: String, CaseIterable, Sendable {
 /// model alone (foam3's DAOController). The app puts it in a NavigationStack.
 public struct DAOController: View {
   let x: Context
-  let daoKey: String
-  let title: String
+  let config: DAOControllerConfig
   let allows: Set<Permission>
   let predicate: Foam.Predicate?
   @State private var names: ReferenceNames
@@ -47,16 +46,41 @@ public struct DAOController: View {
     allows: Set<Permission> = Set(Permission.allCases),
     predicate: Foam.Predicate? = nil
   ) {
+    self.init(
+      x: x,
+      config: DAOControllerConfig {
+        ($0.daoKey, $0.browseTitle) = (daoKey, title)
+      },
+      allows: allows,
+      predicate: predicate
+    )
+  }
+
+  /// The list of a menu, with the settings of the menu.
+  init(x: Context, config: DAOControllerConfig) {
+    self.init(
+      x: x,
+      config: config,
+      allows: config.allows,
+      predicate: config.rows
+    )
+  }
+
+  private init(
+    x: Context,
+    config: DAOControllerConfig,
+    allows: Set<Permission>,
+    predicate: Foam.Predicate?
+  ) {
     self.x = x
-    self.daoKey = daoKey
-    self.title = title
+    self.config = config
     self.allows = allows
     self.predicate = predicate
     _names = State(initialValue: ReferenceNames(x: x))
   }
 
   public var body: some View {
-    if let model = x.models[daoKey] {
+    if let model = x.models[config.daoKey] {
       Self.view(model, self).environment(names)
     }
   }
@@ -66,11 +90,12 @@ public struct DAOController: View {
   {
     AnyView(
       DAOView<Of>(
-        daoKey: from.daoKey,
-        title: from.title,
+        daoKey: from.config.daoKey,
+        title: from.config.title(of: Of.self),
         allows: from.allows,
         x: from.x,
-        predicate: from.predicate
+        predicate: from.predicate,
+        config: from.config
       )
     )
   }
@@ -86,6 +111,7 @@ struct DAOView<Of: FObject>: View {
   @State private var sheet: ListSheet?
   @State private var canCreate = false
   private let relationship: (any RelationshipOfRecord)?
+  private let config: DAOControllerConfig
   @AppStorage private var chosenColumns: String
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.dynamicTypeSize) private var textSize
@@ -94,26 +120,32 @@ struct DAOView<Of: FObject>: View {
 
   /// - predicate: which rows of the DAO, for the list of a menu.
   /// - relationship: which rows of the DAO, for the list of a relationship.
+  /// - config: the columns and the order of a menu.
   init(
     daoKey: String,
     title: String,
     allows: Set<Permission>,
     x: Context,
     predicate: Foam.Predicate? = nil,
-    relationship: (any RelationshipOfRecord)? = nil
+    relationship: (any RelationshipOfRecord)? = nil,
+    config: DAOControllerConfig = DAOControllerConfig()
   ) {
     self.daoKey = daoKey
     self.title = title
     self.allows = allows
     self.x = x
     self.relationship = relationship
+    self.config = config
     let all: any DAO<Of> = x.dao(daoKey)
     _list = State(
       initialValue: DAOList(
         predicate.map { all.where($0) } ?? all,
         among: relationship.map { relationship -> DAOList<Of>.Among in
           { try await relationship.predicate(x) }
-        }
+        },
+        columns: config.columns(of: Of.self),
+        searched: config.searched(of: Of.self),
+        order: config.order(of: Of.self)
       )
     )
     _chosenColumns = AppStorage(wrappedValue: "", ChosenColumns.key(daoKey))
@@ -171,12 +203,13 @@ struct DAOView<Of: FObject>: View {
     case .create:
       CreateView(
         record: Record<Of>(newIn: daoKey, x: x, relationship: relationship),
-        daoKey: daoKey
+        daoKey: daoKey,
+        title: config.createTitle
       ) { _ in onChange() }
     case .filter: FilterSheet(list: list)
-    case .columns: ColumnsSheet<Of>(saved: $chosenColumns, x: x)
+    case .columns: ColumnsSheet(saved: $chosenColumns, list: list, x: x)
     case .export:
-      ExportSheet(list: list, columns: chosen ?? Of.tableColumns, title: title)
+      ExportSheet(list: list, columns: chosen ?? list.columns, title: title)
     case .import(let file):
       ImportSheet(
         rows: RowImport<Of>(file, into: daoKey, allows: allows, names: names),
@@ -205,7 +238,7 @@ struct DAOView<Of: FObject>: View {
       selection: openedID,
       sortOrder: $list.query.order
     ) {
-      TableColumnForEach(chosen ?? Of.tableColumns, id: \.name) { column in
+      TableColumnForEach(chosen ?? list.columns, id: \.name) { column in
         TableColumn(
           Text(verbatim: column.label),
           sortUsing: ColumnOrder(column: column.name)
@@ -236,7 +269,11 @@ struct DAOView<Of: FObject>: View {
         Button {
           opened = row
         } label: {
-          RowSummary(object: row.object, chosen: chosen)
+          RowSummary(
+            object: row.object,
+            columns: list.columns,
+            chosen: chosen
+          )
         }.buttonStyle(.plain).listRowBackground(look.row)
       }
       MoreRows(list: list).listRowBackground(look.row)
@@ -248,6 +285,7 @@ struct DAOView<Of: FObject>: View {
 /// columns of the table.
 struct RowSummary<Of: FObject>: View {
   let object: Of
+  var columns = Of.tableColumns
   /// The columns that the person wants to see. Each is then shown with its
   /// label.
   var chosen: [any PropertyInfo]?
@@ -286,7 +324,7 @@ struct RowSummary<Of: FObject>: View {
   /// so they are left out here.
   var others: [any PropertyInfo] {
     Array(
-      Of.tableColumns.filter {
+      columns.filter {
         !$0.isBare && ($0.isUnitValue || $0.text(in: object) != nil)
           && !repeatsTheName($0)
       }.prefix(2)

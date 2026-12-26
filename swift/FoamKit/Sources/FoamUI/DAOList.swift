@@ -34,7 +34,7 @@ final class DAOList<Of: FObject> {
   private(set) var isReadingMore = false
   private(set) var problem: (any Error)?
 
-  var canSearch: Bool { !Of.searchColumns.isEmpty }
+  var canSearch: Bool { !searched.isEmpty }
   /// Why the rows under those on screen did not come.
   var nextPageProblem: (any Error)? {
     hasMore && !isReadingMore ? problem : nil
@@ -47,12 +47,28 @@ final class DAOList<Of: FObject> {
   /// each read, because the rows of a junction come and go.
   private let among: Among?
   private let pageSize: Int
+  /// The columns of the table, until a person chooses others.
+  let columns: [any PropertyInfo]
+  /// The texts that a search looks in.
+  private let searched: [any PropertyInfo]
+  private let order: Order?
   typealias Among = @Sendable () async throws -> Foam.Predicate
 
-  init(_ dao: any DAO<Of>, among: Among? = nil, pageSize: Int = 50) {
+  /// The settings of a menu win over those of the model.
+  init(
+    _ dao: any DAO<Of>,
+    among: Among? = nil,
+    pageSize: Int = 50,
+    columns: [any PropertyInfo]? = nil,
+    searched: [any PropertyInfo]? = nil,
+    order: Order? = nil
+  ) {
     self.dao = dao
     self.among = among
     self.pageSize = pageSize
+    self.columns = columns ?? Of.tableColumns
+    self.searched = searched ?? Of.searchColumns
+    self.order = order
   }
 
   /// For the same query, it reads at least as many rows as are on screen, so a
@@ -106,12 +122,12 @@ final class DAOList<Of: FObject> {
   /// Until a person sorts, the order is by the first short text or number of
   /// the table: a name, or a place in an order. The id is neither: the DAO
   /// gives it. When the table has no such column, the newest rows come first.
-  private static var usual: Order? {
-    Of.tableColumns.first {
+  private var usual: Order? {
+    columns.first {
       ($0 is Property<String> || $0 is Property<Int>) && $0.view == .ofItsType
         && $0.name != "id"
     }.map { ASC($0) }
-      ?? Of.tableColumns.first { $0 is Property<Date?> }.map { DESC($0) }
+      ?? columns.first { $0 is Property<Date?> }.map { DESC($0) }
   }
 
   /// The DAO with the query of the list, or with that query without one of its
@@ -136,10 +152,10 @@ final class DAOList<Of: FObject> {
     // an OR of nothing is false for every row
     if !text.isEmpty, canSearch {
       filtered = filtered.where(
-        OR(Of.searchColumns.map { CONTAINS_IC($0, text) })
+        OR(searched.map { CONTAINS_IC($0, text) })
       )
     }
-    if let order = query.order.first?.foam ?? Self.usual {
+    if let order = query.order.first?.foam ?? order ?? usual {
       filtered = filtered.orderBy(order)
     }
     return filtered

@@ -56,9 +56,11 @@ let farm = MemoryBox([
   ],
   // the menu of the gates, as in a menus.jrl
   "menuDAO": [
-    FoamMenu(json: [
-      "id": "gates", "label": "Gates",
-      "handler": ["config": ["daoKey": "gateDAO"]]
-    ])!
+    Menu {
+      $0.id = "gates"; $0.label = "Gates"
+      $0.handler = [
+        "class": "foam.core.menu.DAOMenu2", "config": ["daoKey": "gateDAO"]
+      ]
+    }
   ]
 ])

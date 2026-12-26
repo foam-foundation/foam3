@@ -170,7 +170,7 @@ struct FilterSheet<Of: FObject>: View {
   @Environment(\.foamLook) private var look
 
   var body: some View {
-    let (columns, others) = Self.fields(names.x)
+    let (columns, others) = Self.fields(names.x, list.columns)
     NavigationStack {
       Form {
         Group {
@@ -227,13 +227,16 @@ struct FilterSheet<Of: FObject>: View {
   }
 
   /// The columns of the table come first, because a person sees those.
-  static func fields(_ x: Context) -> (
+  static func fields(
+    _ x: Context,
+    _ tableColumns: [any PropertyInfo] = Of.tableColumns
+  ) -> (
     columns: [any PropertyInfo], others: [any PropertyInfo]
   ) {
     let
       fields = Of.sections.flatMap(\.properties).filter {
         $0.filterKind != nil && x.has($0)
-      }, columns = Of.tableColumns.map(\.name)
+      }, columns = tableColumns.map(\.name)
     return (
       columns.compactMap { name in fields.first { $0.name == name } },
       fields.filter { !columns.contains($0.name) }

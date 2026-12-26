@@ -140,10 +140,11 @@ struct FilesAndListsTests {
       "arg2": ["class": "foam.mlang.Constant", "value": "North"]
     ]
     let menu = try #require(
-      FoamMenu(json: [
+      Menu(json: [
         "handler": ["config": ["daoKey": "fenceDAO", "predicate": north]]
       ])
     )
+    let config = try #require(menu.config)
     let box = MemoryBox()
     await box.put("fenceDAO", ["id": "n", "name": "North"])
     await box.put("fenceDAO", ["id": "s", "name": "South"])
@@ -151,9 +152,9 @@ struct FilesAndListsTests {
     let view = DAOView<Fence>(
       daoKey: "fenceDAO",
       title: "North",
-      allows: menu.allows,
+      allows: config.allows,
       x: x,
-      predicate: menu.predicate
+      predicate: config.rows
     )
     let list = view.list
     await list.load()

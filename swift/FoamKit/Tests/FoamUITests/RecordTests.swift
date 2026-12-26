@@ -72,7 +72,7 @@ private actor Shop: Box {
       ("v1", "t2"), ("v1", "t5"), ("v2", "t1"), ("v3", "t1")
     ].map { pair in VisitSignJunction { ($0.sourceId, $0.targetId) = pair } },
     "menuDAO": [
-      FoamMenu(json: [
+      Menu(json: [
         "id": "b", "label": "Barns",
         "handler": [
           "config": [
@@ -81,15 +81,15 @@ private actor Shop: Box {
           ]
         ]
       ])!,
-      FoamMenu(json: [
+      Menu(json: [
         "id": "a", "label": "All signs",
         "handler": ["config": ["daoKey": "signDAO"]]
       ])!,
-      FoamMenu(json: [
+      Menu(json: [
         "id": "c", "label": "Board",
         "handler": ["config": ["daoKey": "troughDAO"]]
       ])!,
-      FoamMenu(json: ["id": "d", "label": "Reader", "handler": ["view": "x"]])!
+      Menu(json: ["id": "d", "label": "Reader", "handler": ["view": "x"]])!
     ]
   ])
   private(set) var asked: [RPCMessage] = []
@@ -813,7 +813,7 @@ struct ListTests {
     let menus = try await DAOMenus.menus(x)
     #expect(menus.map(\.label) == ["All signs", "Barns"])
     #expect(
-      menus.map(\.allows) == [
+      menus.compactMap { $0.config?.allows } == [
         Set(Permission.allCases),
         Set(Permission.allCases).subtracting([.create])
       ]

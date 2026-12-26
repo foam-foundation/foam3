@@ -90,6 +90,8 @@ struct DetailView<Of: FObject>: View {
 struct CreateView<Of: FObject>: View {
   @State var record: Record<Of>
   let daoKey: String
+  /// The title of the menu; "" for the name of the model.
+  var title = ""
   /// The DAO has the row, or can have it: a person can also leave a row without
   /// its link, or before its answer came.
   let onSave: (Of) -> Void
@@ -99,7 +101,11 @@ struct CreateView<Of: FObject>: View {
   var body: some View {
     NavigationStack {
       SectionedForm(record: record) {}
-        .navigationTitle(Text("New \(Of.classInfo.label)", bundle: #bundle))
+        .navigationTitle(
+          title.isEmpty
+            ? Text("New \(Of.classInfo.label)", bundle: #bundle)
+            : Text(verbatim: title)
+        )
         .toolbar {
           CancelItem(record: record, onCancel: close)
           SaveItem(record: record, onSaved: close)

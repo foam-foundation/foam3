@@ -44,14 +44,15 @@ private extension PropertyInfo {
 
 /// Which columns there are, and in which order.
 struct ColumnsSheet<Of: FObject>: View {
-  /// The names; empty for the model's own columns.
+  /// The names; empty for the columns of the menu or the model.
   @Binding var saved: String
+  let list: DAOList<Of>
   let x: Context
   @Environment(\.dismiss) private var dismiss
   @Environment(\.foamLook) private var look
 
   private var shown: [any PropertyInfo] {
-    get { ChosenColumns.columns(saved, of: Of.self, x) ?? Of.tableColumns }
+    get { ChosenColumns.columns(saved, of: Of.self, x) ?? list.columns }
     nonmutating set { saved = ChosenColumns.saved(newValue) }
   }
 

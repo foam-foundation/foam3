@@ -8,7 +8,12 @@
 // writes Barns/Model.
 module.exports = {
   folder: 'Barns/Model',
-  models: [ 'com.example.barns.Barn', 'com.example.barns.Gate' ],
+  models: [
+    'com.example.barns.Barn',
+    'com.example.barns.Gate',
+    // for the menu that the app has in memory. With a server it is not needed
+    { id: 'foam.core.menu.Menu', only: [ 'id', 'label', 'handler' ] }
+  ],
   // no services.jrl names these DAOs, so the class of their rows stands here
   daos: [
     { name: 'barnDAO', of: 'com.example.barns.Barn' },

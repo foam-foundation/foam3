@@ -254,6 +254,9 @@
     "Keep mine" : {
       "comment" : "A button: the value of this person stands"
     },
+    "Needs your answer" : {
+
+    },
     "New" : {
 
     },
@@ -279,9 +282,6 @@
 
     },
     "Not sent yet" : {
-
-    },
-    "Not sent yet: needs your answer" : {
 
     },
     "Not shown" : {

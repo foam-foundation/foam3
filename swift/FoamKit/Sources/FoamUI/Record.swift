@@ -329,11 +329,14 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   private func changeLater() async throws -> Of {
-    let mine = changed
-    if mine.isEmpty { return data }
-    var wanted = data
-    for property in mine { Self.copy(property, from: draft, to: &wanted) }
-    return try await dao.put(wanted, startedFrom: data)
+    isDirty ? try await dao.put(typed(over: data), startedFrom: data) : data
+  }
+
+  /// The row with what the person typed on it.
+  private func typed(over row: Of) -> Of {
+    var row = row
+    for property in changed { Self.copy(property, from: draft, to: &row) }
+    return row
   }
 
   private func change(_ there: Of) async throws -> Of {
@@ -342,8 +345,7 @@ final class Record<Of: FObject>: Draft<Of> {
         !$0.isSame(there, data) && !$0.isSame(there, draft)
       }
     if mine.isEmpty { return there }
-    var newest = there
-    for property in mine { Self.copy(property, from: draft, to: &newest) }
+    let newest = typed(over: there)
     if !theirs.isEmpty {
       (data, draft) = (there, newest)
       throw ChangedByOther(fields: theirs.map { .init($0, in: there) })

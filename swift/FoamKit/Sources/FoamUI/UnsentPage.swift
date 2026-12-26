@@ -30,7 +30,7 @@ private struct UnsentLabel: View {
   var body: some View {
     Label {
       if isForPerson {
-        Text("Not sent yet: needs your answer", bundle: #bundle)
+        Text("Needs your answer", bundle: #bundle)
       } else {
         Text("Not sent yet", bundle: #bundle)
       }
@@ -124,7 +124,9 @@ private struct UnsentReason: View {
   var body: some View { Text(verbatim: change.message) }
 }
 
-/// Both values of each property that two people changed.
+/// Both values of each property that two people changed. They are one row of
+/// the list: in rows of their own, the list takes the "Name" of one change for
+/// that of another.
 private struct DisputedValues: View {
   let change: UnsentChange
   @Environment(ReferenceNames.self) private var names
@@ -142,8 +144,10 @@ private struct DisputedValues: View {
       return AnyView(EmptyView())
     }
     return AnyView(
-      ForEach(row.disputed) {
-        DisputedValue(property: $0.property, mine: row.mine, theirs: theirs)
+      VStack(alignment: .leading, spacing: 12) {
+        ForEach(row.disputed) {
+          DisputedValue(property: $0.property, mine: row.mine, theirs: theirs)
+        }
       }
     )
   }
@@ -192,7 +196,7 @@ private struct ShownValue<Of: FObject>: View {
   }
 }
 
-/// The buttons for a change that waits.
+/// The buttons for a change that waits, in one row of the list.
 private struct UnsentDecisions: View {
   let change: UnsentChange
   /// The change is another one now.
@@ -203,6 +207,32 @@ private struct UnsentDecisions: View {
   @Environment(ReferenceNames.self) private var names
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ViewThatFits(in: .horizontal) {
+        HStack { buttons }
+        VStack(alignment: .leading) { buttons }
+      }
+      if let problem {
+        Text(verbatim: message(for: problem)).foregroundStyle(.red)
+      }
+    }
+    .disabled(isBusy)
+    .confirmationDialog(
+      Text("Discard this change?", bundle: #bundle),
+      isPresented: $isAskingToGiveUp,
+      titleVisibility: .visible
+    ) {
+      Button(role: .destructive) {
+        decide(.giveUp)
+      } label: {
+        Text(Decision.giveUp.label)
+      }
+    } message: {
+      Text("The server never got it, so it is lost.", bundle: #bundle)
+    }
+  }
+
+  private var buttons: some View {
     ForEach(change.decisions) { decision in
       Button(role: decision == .giveUp ? .destructive : nil) {
         if decision == .giveUp {
@@ -213,25 +243,9 @@ private struct UnsentDecisions: View {
       } label: {
         Text(decision.label)
       }
-      .disabled(isBusy)
-      .confirmationDialog(
-        Text("Discard this change?", bundle: #bundle),
-        isPresented: decision == .giveUp
-          ? $isAskingToGiveUp : .constant(false),
-        titleVisibility: .visible
-      ) {
-        Button(role: .destructive) {
-          decide(.giveUp)
-        } label: {
-          Text(Decision.giveUp.label)
-        }
-      } message: {
-        Text("The server never got it, so it is lost.", bundle: #bundle)
-      }
     }
-    if let problem {
-      Text(verbatim: message(for: problem)).foregroundStyle(.red)
-    }
+    // without a border, a tap anywhere in the row presses all of them
+    .pageButton()
   }
 
   private func decide(_ decision: Decision) {

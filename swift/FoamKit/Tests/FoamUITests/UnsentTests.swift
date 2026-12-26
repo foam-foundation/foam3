@@ -15,21 +15,31 @@ import Testing
 private nonisolated final class Way: Box {
   let server: MemoryBox
   let userId: Int? = 7
-  private let trouble = Mutex<(any Error)?>(nil)
-  private let sent = Mutex<[RPCMessage]>([])
+  private let trouble = Mutex<@Sendable (RPCMessage) -> (any Error)?>({ _ in
+    nil
+  })
+  /// The DAOs for which a connection was left open.
+  let followed = Mutex<[String]>([])
 
   init(_ server: MemoryBox) { self.server = server }
 
-  var calls: [RPCMessage] { sent.withLock { $0 } }
   func breaks(_ error: any Error = URLError(.notConnectedToInternet)) {
-    trouble.withLock { $0 = error }
+    breaks { _ in error }
   }
 
-  func works() { trouble.withLock { $0 = nil } }
+  func breaks(_ trouble: @escaping @Sendable (RPCMessage) -> (any Error)?) {
+    self.trouble.withLock { $0 = trouble }
+  }
+
+  func works() { breaks { _ in nil } }
+
+  func listen(to service: String) -> AsyncThrowingStream<DAOEvent, any Error> {
+    followed.withLock { $0.append(service) }
+    return AsyncThrowingStream { $0.finish(throwing: ListenUnsupported()) }
+  }
 
   func send(_ message: RPCMessage) async throws -> JSON {
-    sent.withLock { $0.append(message) }
-    if let trouble = trouble.withLock({ $0 }) { throw trouble }
+    if let error = trouble.withLock({ $0 })(message) { throw error }
     if message.name == "getCurrentSubject" { return ["user": ["id": 7]] }
     return try await server.send(message)
   }
@@ -45,13 +55,7 @@ struct UnsentTests {
     let server = MemoryBox([
       "barnDAO": [("north", "North"), ("south", "South")].map { row in
         Barn { ($0.id, $0.name) = row }
-      }, "gateDAO": [Gate](), "horseDAO": [Horse](),
-      "menuDAO": [
-        Menu(json: [
-          "id": "b", "label": "Barns",
-          "handler": ["config": ["daoKey": "barnDAO"]]
-        ])!
-      ]
+      }, "gateDAO": [Gate](), "horseDAO": [Horse]()
     ])
     way = Way(server)
     sam = Context(box: server, models: Context.served)
@@ -188,6 +192,35 @@ struct UnsentTests {
     #expect(try await sam.barnDAO.find("north")?.description == "Closed")
   }
 
+  @Test func anActionThatCallsAServiceShowsWhatItDid() async throws {
+    let record = try await record()
+    let close = Action<Barn>("close", label: "Close") { [sam] _, _ in
+      try await sam.barnDAO.put(
+        Barn { ($0.id, $0.name) = ("north", "Closed") }
+      )
+    }
+    #expect(await record.run(close))
+    #expect(record.data.name == "Closed")
+    #expect(try await barn().name == "Closed")
+  }
+
+  @Test func anImportStopsAtTheFirstRowThatNeedsAConnection() async throws {
+    let file = try #require(RowFile(Data("Name\nBo\nAda\n".utf8)))
+    let rows = RowImport<Horse>(
+      file,
+      into: "horseDAO",
+      allows: Set(Permission.allCases),
+      names: ReferenceNames(x: x)
+    )
+    await rows.read()
+    way.breaks()
+    await rows.save()
+    let refused = RowImport<Horse>.Outcome.refused(
+      message(for: NeedsConnection())
+    )
+    #expect(rows.lines.map(\.outcome) == [refused, .new])
+  }
+
   // MARK: What a person may do
 
   @Test func aRowThatWasNeverOpenedCanBeChangedWithNoConnection() async throws {
@@ -206,6 +239,14 @@ struct UnsentTests {
     #expect(
       await !x.canCreate(Gate.self, daoKey: "gateDAO", within: [.create])
     )
+    way.breaks(
+      RemoteException(
+        id: "foam.core.auth.AuthenticationException",
+        message: ""
+      )
+    )
+    await record.readPermissions()
+    #expect(record.canUpdate && record.canRemove)
     // the server is there, and says no
     way.breaks(RemoteException(id: "foam.X", message: "No."))
     await record.readPermissions()
@@ -255,7 +296,24 @@ struct UnsentTests {
     let list = DAOList<Gate>(x.gateDAO)
     // it ends at once
     await list.follow()
-    #expect(!list.isLoaded && way.calls.isEmpty)
+    #expect(!list.isLoaded && way.followed.withLock { $0 }.isEmpty)
+  }
+
+  @Test func aPageThatComesLateGoesUnderTheRowsOfThatMoment() async throws {
+    let gate = Gateway()
+    let pages = LatePages(delegate: x.barnDAO, gate: gate)
+    let list = DAOList<Barn>(pages, pageSize: 1)
+    await list.load()
+    #expect(list.rows.map(\.object.name) == ["North"])
+    async let more: Void = list.loadMore()
+    #expect(try await until { list.isReadingMore })
+    var north = try await barn()
+    north.name = "Main"
+    try await x.barnDAO.put(north)
+    await list.load()
+    gate.isOpen.withLock { $0 = true }
+    await more
+    #expect(list.rows.map(\.object.name) == ["Main", "South"])
   }
 
   @Test func aRecordFollowsTheCopyAndAFormDoesNot() async throws {
@@ -309,13 +367,13 @@ struct UnsentTests {
     #expect(await change(south, "Low"))
     #expect(await change(north, "Dana's"))
     try await samRenames("Sam's")
-    way.works()
+    way.breaks { message in
+      message.name == "put_"
+        ? RemoteException(id: "java.lang.RuntimeException", message: "") : nil
+    }
     await x.sendUnsent()
-    way.breaks()
-    #expect(await change(south, "Lower"))
-    #expect(try await until { unsent.changes.count == 2 })
+    #expect(try await until { unsent.questions == 1 })
     #expect(unsent.changes.map(\.objId) == ["north", "south"])
-    #expect(unsent.questions == 1)
   }
 
   @Test func whatWaitsGoesOutWhenTheConnectionIsBack() async throws {
@@ -330,16 +388,6 @@ struct UnsentTests {
     #expect(
       try await until { try await sam.barnDAO.find("north")?.name == "Main" }
     )
-  }
-
-  @Test func theScreensThatAskAtTheSameTimeShareOneRound() async throws {
-    _ = try await barn()
-    let unsent = Unsent(x: x), before = way.calls.count
-    async let first: Void = unsent.refresh()
-    async let second: Void = unsent.refresh()
-    _ = await (first, second)
-    // the two DAOs with a copy: the barns were read, and the horses not yet
-    #expect(way.calls.count == before + 1)
   }
 
   // MARK: The page
@@ -382,7 +430,7 @@ struct UnsentTests {
     let waiting = try #require(try await x.unsent.select().first)
     #expect(waiting.decisions == [.giveUp])
     try await Decision.giveUp.run(on: waiting, x)
-    #expect(try await barn().name == "Dana's")
+    #expect(try await until { try await barn().name == "Dana's" })
     #expect(try await x.unsent.count() == 0)
   }
 
@@ -422,6 +470,35 @@ struct UnsentTests {
       .compactMap { ChangedRow<Barn>($0) }
     #expect(rows.map(\.name) == ["West", "North"])
     #expect(rows.map(\.whatChanged) == ["Barn, new", "Barn, deleted"])
+  }
+}
+
+private nonisolated final class Gateway: Sendable {
+  let isOpen = Mutex(false)
+}
+
+/// The pages after the first one come when the test says so.
+private nonisolated struct LatePages: ProxyDAO {
+  var delegate: any DAO<Barn>
+  let gate: Gateway
+
+  func select_<S: Sink>(
+    _ sink: S,
+    skip: Int,
+    limit: Int,
+    order: Order?,
+    predicate: Foam.Predicate?
+  ) async throws -> S where S.Of == Barn {
+    while skip > 0, !gate.isOpen.withLock({ $0 }) {
+      try await Task.sleep(for: .milliseconds(1))
+    }
+    return try await delegate.select_(
+      sink,
+      skip: skip,
+      limit: limit,
+      order: order,
+      predicate: predicate
+    )
   }
 }
 

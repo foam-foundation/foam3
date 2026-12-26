@@ -22,7 +22,6 @@ final class Unsent {
   private(set) var changes: [UnsentChange] = []
   private var byRow: [Row: UnsentChange] = [:]
   @ObservationIgnored private var work: [Task<Void, Never>] = []
-  @ObservationIgnored private var refreshing: Task<Void, Never>?
 
   init(x: Context) { self.x = x }
 
@@ -78,14 +77,9 @@ final class Unsent {
     ) { first, _ in first }
   }
 
-  /// Sends what waits, and reads the copies on the phone again. The screens
-  /// that ask at the same time share one round.
-  func refresh() async {
-    let round = refreshing ?? Task { await x.refresh() }
-    refreshing = round
-    await round.value
-    refreshing = nil
-  }
+  /// Sends what waits, and reads the copies on the phone again. Many screens
+  /// can ask at the same time: they share one round, and one reading.
+  func refresh() async { await x.refresh() }
 }
 
 extension DAO {

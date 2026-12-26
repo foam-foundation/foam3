@@ -31,22 +31,6 @@ foam.CLASS({
        }
     },
     {
-      name: 'swiftExpressionArgs',
-      value: [ 'sessionName' ]
-    },
-    {
-      name: 'swiftExpression',
-      value: `
-       let defaults = UserDefaults.standard // TODO allow us to configure?
-       if let id = defaults.string(forKey: sessionName) {
-         return id
-       }
-       let id = UUID().uuidString
-       defaults.set(id, forKey: sessionName)
-       return id
-             `
-    },
-    {
       name: 'javaFactory',
       value: `String uuid = (String) getX().get(getSessionName());
        if ( "".equals(uuid) ) {

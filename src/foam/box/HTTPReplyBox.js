@@ -58,7 +58,6 @@ foam.CLASS({
       code: function(m) {
         throw 'unimplemented';
       },
-      swiftCode: 'throw FoamError("unimplemented")',
       javaCode: `
 try {
   jakarta.servlet.http.HttpServletResponse resp = (jakarta.servlet.http.HttpServletResponse) getX().get("httpResponse");

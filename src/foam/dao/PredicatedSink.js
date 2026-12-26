@@ -24,7 +24,6 @@ foam.CLASS({
       code: function put(obj, sub) {
         if ( this.predicate.f(obj) ) this.delegate.put(obj, sub);
       },
-      swiftCode: 'if predicate.f(obj) { delegate.put(obj, sub) }',
       javaCode: `
         try {
           if ( getPredicate().f(obj) ) getDelegate().put(obj, sub);
@@ -37,7 +36,6 @@ foam.CLASS({
       code: function remove(obj, sub) {
         if ( this.predicate.f(obj) ) this.delegate.remove(obj, sub);
       },
-      swiftCode: 'if predicate.f(obj) { delegate.remove(obj, sub) }',
       javaCode: 'if ( getPredicate().f(obj) ) getDelegate().remove(obj, sub);'
     }
   ]

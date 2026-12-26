@@ -24,14 +24,12 @@ foam.CLASS({
       type: 'Any',
       args: [ { name: 'obj', type: 'Any' } ],
       code: function f(obj) { return this.arg1.f(obj); },
-      swiftCode: `return arg1?.f(obj)`,
       javaCode: `return getArg1().f(obj);`
     },
 
     {
       name: 'put',
       code: function put(o, sub) { this.delegate.put(this.f(o), sub); },
-      swiftCode: `delegate.put(f(obj)!, sub)`,
       javaCode: 'getDelegate().put(f(obj), sub);'
     },
 

@@ -23,7 +23,6 @@ foam.CLASS({
     {
       name: 'f',
       code: function() { return true; },
-      swiftCode: 'return true',
       javaCode: 'return true;'
     },
     {

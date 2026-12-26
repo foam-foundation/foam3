@@ -57,13 +57,6 @@ return null;`
 
         return this.delegate.select_(x, sink, skip, limit, order, predicate);
       },
-      swiftCode: `
-return try delegate.select_(
-  x, sink, skip, limit, order,
-  predicate != nil ?
-    And_create(["args": [self.predicate, predicate!] ]) :
-    self.predicate)
-     `,
       javaCode: `
         foam.mlang.predicate.Predicate thisPredicate = predicateIn(x);
 
@@ -102,13 +95,6 @@ return try delegate.select_(
             this.And.create({ args: [thisPredicate, predicate] }) :
             thisPredicate);
       },
-      swiftCode: `
-return try delegate.listen_(
-  x, sink,
-  predicate != nil ?
-    And_create(["args": [self.predicate, predicate]]) :
-    predicate)
-      `,
       javaCode: 'super.listen_(x, sink, predicate == null ? predicateIn(x) : foam.mlang.MLang.AND(predicateIn(x), predicate));'
     },
   ]

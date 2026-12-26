@@ -23,7 +23,6 @@ foam.CLASS({
         }
       ],
       javaCode: 'return false;',
-      swiftCode: 'return false',
     },
     {
       name: 'toIndex',
@@ -35,13 +34,11 @@ foam.CLASS({
       name: 'toDisjunctiveNormalForm',
       flags: ['js'],
       code: function() { return this },
-      swiftCode: 'return self',
     },
 
     {
       name: 'partialEval',
       code: function() { return this },
-      swiftCode: 'return self',
       javaCode: 'return this;'
     },
 
@@ -62,7 +59,6 @@ foam.CLASS({
       name: 'createStatement',
       type: 'String',
       javaCode: 'return "";',
-      swiftCode: 'return "";',
     },
     {
       name: 'prepareStatement',
@@ -74,8 +70,7 @@ foam.CLASS({
           javaType: 'foam.dao.jdbc.IndexedPreparedStatement'
         }
       ],
-      javaCode: '//noop',
-      swiftCode: '//noop'
+      javaCode: '//noop'
     },
     {
       name: 'authorize',

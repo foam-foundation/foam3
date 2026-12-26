@@ -26,12 +26,6 @@ foam.CLASS({
         }
         return false;
       },
-      swiftCode: `
-for arg in args {
-  if arg.f(obj) { return true }
-}
-return false
-`,
       javaCode: `
       for ( int i = 0 ; i < getArgs().length ; i++ ) {
         try {

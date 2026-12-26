@@ -17,27 +17,22 @@ foam.CLASS({
   properties: [
     {
       name: 'fn',
-      swiftType: '((String?, Any?, foam_core_Detachable?) -> Void)',
-      swiftRequiresEscaping: true,
     }
   ],
 
   methods: [
     {
       name: 'put',
-      code: function(obj, s) { this.fn('put', obj, s); },
-      swiftCode: 'fn("put", obj, sub)'
+      code: function(obj, s) { this.fn('put', obj, s); }
     },
     {
       name: 'remove',
-      code: function(obj, s) { this.fn('remove', obj, s); },
-      swiftCode: 'fn("remove", obj, sub)'
+      code: function(obj, s) { this.fn('remove', obj, s); }
     },
     function eof() { this.fn('eof'); },
     {
       name: 'reset',
-      code: function(s) { this.fn('reset', s); },
-      swiftCode: 'fn("reset", nil, sub)'
+      code: function(s) { this.fn('reset', s); }
     }
   ]
 });

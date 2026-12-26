@@ -7,14 +7,13 @@
 foam.CLASS({
   package: 'foam.dao',
   name: 'ProxyListener',
-  flags: ['js', 'swift'],
+  flags: ['js'],
 
   implements: ['foam.dao.Sink'],
 
   properties: [
     {
-      name: 'predicate',
-      swiftType: 'foam_mlang_predicate_Predicate?'
+      name: 'predicate'
     },
     {
       class: 'Proxy',
@@ -23,19 +22,11 @@ foam.CLASS({
     },
     {
       name: 'innerSub',
-      type: 'foam.lang.Detachable',
-      swiftPostSet: 'if let s = newValue { onDetach(s) }'
+      type: 'foam.lang.Detachable'
     },
     {
       class: 'foam.dao.DAOProperty',
-      name: 'dao',
-      swiftPostSet: `
-self.innerSub?.detach()
-try? self.innerSub = newValue?.listen_(__context__, self, predicate)
-if oldValue != nil {
-  self.reset(Subscription(detach: {}))
-}
-      `
+      name: 'dao'
     }
   ],
 
@@ -45,7 +36,6 @@ if oldValue != nil {
       code: function put(obj, s) {
         this.delegate.put(obj, this);
       },
-      swiftCode: 'delegate.put(obj, self)',
     },
 
     function outputJSON(outputter) {
@@ -57,7 +47,6 @@ if oldValue != nil {
       code: function remove(obj, s) {
         this.delegate.remove(obj, this);
       },
-      swiftCode: 'delegate.remove(obj, self)',
     },
 
     {
@@ -65,7 +54,6 @@ if oldValue != nil {
       code: function reset(s) {
         this.delegate.reset(this);
       },
-      swiftCode: 'delegate.reset(self)',
     },
 
     function detach() {

@@ -25,8 +25,7 @@ foam.CLASS({
       },
       javaCode: `
       return super.put_(null, obj);
-      `,
-      swiftCode: 'return try super.put_(nil, obj)'
+      `
     },
     {
       name: 'remove_',
@@ -35,16 +34,14 @@ foam.CLASS({
       },
       javaCode: `
       return super.remove_(null, obj);
-      `,
-      swiftCode: 'return try super.remove_(nil, obj)'
+      `
     },
     {
       name: 'find_',
       code:     function find_(x, key) {
         return null;
       },
-      javaCode: 'throw new UnsupportedOperationException();',
-      swiftCode: 'return nil'
+      javaCode: 'throw new UnsupportedOperationException();'
     },
     {
       name: 'select_',
@@ -52,11 +49,7 @@ foam.CLASS({
         sink && sink.eof;
         return sink;
       },
-      javaCode: 'throw new UnsupportedOperationException();',
-      swiftCode: `
-sink?.eof()
-return sink
-`
+      javaCode: 'throw new UnsupportedOperationException();'
     },
     {
       name: 'removeAll_',
@@ -67,16 +60,14 @@ return sink
 
         return this.SUPER(null, skip, limit, order, predicate);
       },
-      javaCode: 'super.removeAll_(null, skip, limit, order, predicate);',
-      swiftCode: 'try super.removeAll_(nil, skip, limit, order, predicate)'
+      javaCode: 'super.removeAll_(null, skip, limit, order, predicate);'
     },
     {
       name: 'cmd_',
       code:     function cmd_(x, obj) {
         return this.SUPER(null, obj);
       },
-      javaCode: 'return super.cmd_(null, obj);',
-      swiftCode: 'return try super.cmd_(nil, obj)'
+      javaCode: 'return super.cmd_(null, obj);'
     },
     // TODO/REVIEW: ?
     // {
@@ -86,7 +77,6 @@ return sink
     //     return foam.lang.FObject.create();
     //   },
     //   javaCode: `super.listen_(null, sink, predicate);`,
-    //   swiftCode: `return try super.listen_(nil, sink, predicate)`
     // },
   ]
 });

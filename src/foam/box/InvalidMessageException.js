@@ -18,7 +18,6 @@
 foam.CLASS({
   package :'foam.box',
   name: 'InvalidMessageException',
-  swiftImplements: ['Error'],
   extends: 'foam.lang.FOAMException',
 
   properties: [

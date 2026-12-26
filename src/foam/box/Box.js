@@ -17,8 +17,7 @@ foam.INTERFACE({
           name: 'envelope',
           type: 'foam.box.Envelope'
         }
-      ],
-      swiftThrows: true
+      ]
     }
   ]
 });

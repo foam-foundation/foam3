@@ -12,6 +12,7 @@ extension Context {
     "visitDAO": Visit.self,
     "visitSignJunctionDAO": VisitSignJunction.self,
     "horseDAO": Horse.self,
+    "billDAO": Bill.self,
     "userDAO": User.self,
   ]
 
@@ -23,6 +24,7 @@ extension Context {
   public var visitDAO: any DAO<Visit> { dao("visitDAO") }
   public var visitSignJunctionDAO: any DAO<VisitSignJunction> { dao("visitSignJunctionDAO") }
   public var horseDAO: any DAO<Horse> { dao("horseDAO") }
+  public var billDAO: any DAO<Bill> { dao("billDAO") }
   public var userDAO: any DAO<User> { dao("userDAO") }
 
 }

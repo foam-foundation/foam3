@@ -169,11 +169,9 @@ private struct RelatedSection<Of: FObject>: View {
       .task { await related.load() }
       .sheet(isPresented: $isCreating) {
         CreateView(
-          record: Record(
-            Of(),
-            in: related.daoKey,
+          record: Record<Of>(
+            newIn: related.daoKey,
             x: related.x,
-            mode: .CREATE,
             relationship: related.relationship
           ),
           daoKey: related.daoKey

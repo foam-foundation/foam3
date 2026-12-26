@@ -398,9 +398,10 @@ function modelFunctions(foam, warn, only = new Map()) {
 
   /**
    * What a function uses of `this`, its row: a property is read, and all else
-   * is taken along.
+   * is taken along. The factory of a property, `made`, only reads the values of
+   * the others, so it calls no method.
    */
-  function ofRow(cls, reads) {
+  function ofRow(cls, reads, made) {
     const own = (parts, isOpen) => {
       const [ name, ...rest ] = parts,
             axiom = name && cls.getAxiomByName(name),
@@ -413,6 +414,7 @@ function modelFunctions(foam, warn, only = new Map()) {
         return takeFrom(cls, cls.id, rest);
       }
       if ( foam.lang.Property.isInstance(axiom) ) {
+        if ( name === made ) throw new Error('it reads itself');
         reads.add(name);
         // not all of an enum or of a nested record is on the phone
         if ( isOpen && ! rest.length && ( foam.lang.Enum.isInstance(axiom) ||
@@ -428,6 +430,9 @@ function modelFunctions(foam, warn, only = new Map()) {
         return takeFrom(foam.lookup(axiom.path), axiom.path, rest);
       }
       if ( ! axiom ) throw new Error(`it uses this.${name}`);
+      if ( made && foam.lang.AbstractMethod.isInstance(axiom) ) {
+        throw new Error(`it calls the method \`${name}\``);
+      }
       takeValue(
         foam.lang.AbstractMethod.isInstance(axiom) ?
           axiom.code :
@@ -443,12 +448,12 @@ function modelFunctions(foam, warn, only = new Map()) {
    * Writes one function and returns the Swift for it, `ModelFunction("…", in:
    * .model, reads: [STATUS])`; null when the phone cannot run it.
    */
-  function write(cls, name, code, args, typed) {
+  function write(cls, name, code, args, typed, made) {
     const reads = new Set(args), id = `${cls.id}.${name}`, above = mine;
     mine = new Map();
     try {
       const { text, tree } = read(code);
-      takeNames(tree, ofRow(cls, reads), args);
+      takeNames(tree, ofRow(cls, reads, made), args);
       const properties = cls.getAxiomsByClass(foam.lang.Property).filter(
         p => reads.has(p.name)
       );
@@ -478,6 +483,12 @@ function modelFunctions(foam, warn, only = new Map()) {
       mine = above;
     }
   }
+
+  /** As foam.lang.Date does: a day is noon in Greenwich. */
+  const typeOf = p =>
+    foam.lang.Date.isInstance(p) && ! foam.lang.DateTime.isInstance(p) ?
+      'day' :
+      TYPED[p.swiftType];
 
   /** The functions of one model. */
   function of(cls) {
@@ -511,6 +522,21 @@ function modelFunctions(foam, warn, only = new Map()) {
           code :
           [ foam.Function.argNames(code), code ];
         return write(cls, name, run, args);
+      },
+      /**
+       * What a new row starts with, where the model itself gives the property a
+       * `factory`. Some classes of foam3 have one too, such as StringArray:
+       * that one only makes an empty value.
+       */
+      writeFactory(p) {
+        if ( ! p.hasOwnProperty('factory') || ! p.factory || ! travels(p) ) {
+          return null;
+        }
+        const name = `${p.name}.factory`,
+              refuseIt = why => refuse(`${cls.id}.${name}`, why);
+        if ( isNested(p) ) return refuseIt('its value is a whole object');
+        if ( p.factory.length ) return refuseIt('it has an argument');
+        return write(cls, name, p.factory, [], typeOf(p), p.name);
       },
       /** What may be saved: the model's own function, then its queries. */
       writeChecks(p) {

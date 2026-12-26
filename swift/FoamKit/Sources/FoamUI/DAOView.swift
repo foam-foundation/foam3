@@ -170,13 +170,7 @@ struct DAOView<Of: FObject>: View {
     switch sheet {
     case .create:
       CreateView(
-        record: Record(
-          Of(),
-          in: daoKey,
-          x: x,
-          mode: .CREATE,
-          relationship: relationship
-        ),
+        record: Record<Of>(newIn: daoKey, x: x, relationship: relationship),
         daoKey: daoKey
       ) { _ in onChange() }
     case .filter: FilterSheet(list: list)

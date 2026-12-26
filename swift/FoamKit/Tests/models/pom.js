@@ -13,6 +13,7 @@ foam.POM({
     { name: 'Gate',  flags: 'js|java' },
     { name: 'Post',  flags: 'js|java' },
     { name: 'Visit', flags: 'js|java' },
-    { name: 'Horse', flags: 'js|java' }
+    { name: 'Horse', flags: 'js|java' },
+    { name: 'Bill',  flags: 'js|java' }
   ]
 });

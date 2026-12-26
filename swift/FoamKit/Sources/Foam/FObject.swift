@@ -48,6 +48,10 @@ public struct Property<Value: FoamValue>: PropertyInfo {
   /// Works the value out from other properties, where the row has no stored
   /// value.
   public let expression: ModelFunction?
+  /// Gives the value that a new row starts with. It runs when the form of the
+  /// row opens. A row that code makes, `Gate { … }`, has only what the code
+  /// sets.
+  public let factory: ModelFunction?
   let forClass: String
   public let label: String
   public let help: String
@@ -65,6 +69,7 @@ public struct Property<Value: FoamValue>: PropertyInfo {
     of info: ClassInfo,
     value: Value,
     expression: ModelFunction? = nil,
+    factory: ModelFunction? = nil,
     label: String? = nil,
     help: String = "",
     view: ViewSpec = .ofItsType,
@@ -79,6 +84,7 @@ public struct Property<Value: FoamValue>: PropertyInfo {
     self.forClass = info.id
     self.value = value
     self.expression = expression
+    self.factory = factory
     self.label = label ?? name
     self.help = help
     self.view = view
@@ -200,6 +206,31 @@ extension FObject {
     // cannot be read is not: the value is then not known
     guard let answer = function(self) else { return nil }
     return answer.isNull ? property.value : Value(json: answer)
+  }
+
+  /// Fills each property that has a `factory` and no value. foam3 runs a
+  /// factory when somebody first reads the property, so what a factory reads is
+  /// filled before it.
+  public mutating func runFactories() {
+    var started: Set<String> = []
+    for property in Self.properties { fill(property, &started) }
+  }
+
+  private mutating func fill(
+    _ property: some PropertyInfo,
+    _ started: inout Set<String>
+  ) {
+    guard !property.isSet(in: self), started.insert(property.name).inserted
+    else { return }
+    let function = property.factory ?? property.expression
+    for read in function?.properties ?? [] { fill(read, &started) }
+    if let answer = property.factory?(self), !answer.isNull {
+      set(property, answer)
+    }
+  }
+
+  private mutating func set<P: PropertyInfo>(_ property: P, _ answer: JSON) {
+    if let value = P.Value(json: answer) { property.set(&self, value) }
   }
 
   /// This object as a subclass, or nil when it is not one:

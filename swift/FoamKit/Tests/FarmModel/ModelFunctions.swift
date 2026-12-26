@@ -77,6 +77,13 @@ Date.prototype.toJSON = function() {
   return { class: '__Timestamp__', value: this.getTime() };
 };
 
+/** The day of a time, as foam.lang.Date has it: at noon in Greenwich. */
+function day(v) {
+  return v instanceof Date && v % 86400000 !== 43200000 ?
+    new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), 12)) :
+    v;
+}
+
 /** A date and an enum travel with their class, as in a query. */
 function revive(_, v) {
   if ( ! v || ! v.class ) return v;
@@ -127,12 +134,20 @@ defineEnum("com.example.farm.Wood", [
   {"name": "CEDAR", "ordinal": 0, "label": "Cedar"},
   {"name": "OTHER", "ordinal": 1, "label": "Other"}
 ]);
+link("com.example.farm.Bill.prototype.Wood", "com.example.farm.Wood");
 put("foam.core.auth.User.INVALID_MATCHER", "[^\\p{Letter}\\s\\-.']");
 put("foam.core.auth.User.INVALID_FIRST_NAME", "Invalid characters in first name: ");
 put("foam.core.auth.User.INVALID_LAST_NAME", "Invalid characters in last name: ");
 defineFunction("com.example.farm.Post.toSummary", "com.example.farm.Post", [], function toSummary() {
       return '#' + (this.paintedNumber || this.id) + ' ' + this.type.label;
     });
+defineFunction("com.example.farm.Bill.title.factory", "com.example.farm.Bill", [], function() { return 'Bill for ' + this.payer; });
+defineFunction("com.example.farm.Bill.payer.factory", "com.example.farm.Bill", [], function() { return 'Dana'; });
+defineFunction("com.example.farm.Bill.day.factory", "com.example.farm.Bill", [], function() { return new Date(); }, day);
+defineFunction("com.example.farm.Bill.wood.factory", "com.example.farm.Bill", [], function() { return this.Wood.OTHER; });
+defineFunction("com.example.farm.Bill.barnId.factory", "com.example.farm.Bill", [], function() { return 'south'; });
+defineFunction("com.example.farm.Bill.broken.factory", "com.example.farm.Bill", [], function() { return this.wood.label.none.at; });
+defineFunction("com.example.farm.BillLine.what.factory", "com.example.farm.BillLine", [], function() { return 'Hay'; });
 defineFunction("foam.core.auth.User.firstName.validateObj", "foam.core.auth.User", ["firstName"], function(firstName) {
         var invalidMatcher = new RegExp(foam.core.auth.User.INVALID_MATCHER, 'ug');
         var invalidMatch = firstName.match(invalidMatcher);

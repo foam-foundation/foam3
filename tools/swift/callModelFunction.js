@@ -76,6 +76,13 @@ Date.prototype.toJSON = function() {
   return { class: '__Timestamp__', value: this.getTime() };
 };
 
+/** The day of a time, as foam.lang.Date has it: at noon in Greenwich. */
+function day(v) {
+  return v instanceof Date && v % 86400000 !== 43200000 ?
+    new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate(), 12)) :
+    v;
+}
+
 /** A date and an enum travel with their class, as in a query. */
 function revive(_, v) {
   if ( ! v || ! v.class ) return v;

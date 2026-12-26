@@ -449,11 +449,21 @@ test('a function that uses `this` in a way that cannot be followed is not writte
         lost = [
           function(name) { const { BAD } = this; if ( ! name ) return BAD; },
           function(name) { var key = 'BAD'; if ( ! name ) return this[key]; },
-          function(name) { var self; self = this; if ( ! name ) return self.BAD; },
+          function(name) {
+            var self;
+            self = this;
+            if ( ! name ) return self.BAD;
+          },
           function(name) { var BAD; ({ BAD } = this); return BAD; },
-          function(name) { var self = this; self = self || {}; return self.BAD; },
+          function(name) {
+            var self = this;
+            self = self || {};
+            return self.BAD;
+          },
           function(name) { var self = name ? this : {}; return self.BAD; },
-          function(name) { return [ this ].map(function(t) { return t.BAD; }); },
+          function(name) {
+            return [ this ].map(function(t) { return t.BAD; });
+          },
           function(name) { return Object.keys(this); },
           function(name) { return String.call(this, name); },
           function(kind) { const { isLong } = kind; return isLong; },
@@ -522,6 +532,131 @@ test('a query keeps a property with a capital A or B in its name', () => {
     call('test.functions.Account.limit.validationPredicates1', row),
     null
   );
+});
+
+foam.CLASS({
+  package: 'test.functions',
+  name: 'Ticket',
+  imports: [ 'planDAO' ],
+  requires: [ 'test.functions.Kind', 'test.functions.Plan' ],
+  messages: [ { name: 'UNTITLED', message: 'Untitled' } ],
+  properties: [
+    {
+      class: 'String',
+      name: 'title',
+      factory: function() { return this.UNTITLED; }
+    },
+    {
+      class: 'String',
+      name: 'heading',
+      factory: function() { return this.title + '!'; }
+    },
+    {
+      class: 'Enum',
+      of: 'test.functions.Kind',
+      name: 'kind',
+      factory: function() { return this.Kind.SPAN; }
+    },
+    { class: 'Int', name: 'count', factory: function() { return 7 / 2; } },
+    {
+      class: 'DateTime',
+      name: 'at',
+      factory: function() { return new Date(5); }
+    },
+    {
+      class: 'Date',
+      name: 'day',
+      factory: function() { return new Date(2026, 11, 25, 23, 30); }
+    },
+    { class: 'StringArray', name: 'tags' },
+    {
+      class: 'String',
+      name: 'plan',
+      factory: function() { return this.planDAO.of.id; }
+    },
+    {
+      class: 'String',
+      name: 'user',
+      factory: function() { return this.__context__.user.name; }
+    },
+    {
+      class: 'String',
+      name: 'made',
+      factory: function() { return this.makeName(); }
+    },
+    {
+      class: 'String',
+      name: 'given',
+      factory: function(prop) { return prop.name; }
+    },
+    {
+      class: 'String',
+      name: 'again',
+      factory: function() { return this.again || 'x'; }
+    },
+    {
+      class: 'FObjectProperty',
+      of: 'test.functions.Plan',
+      name: 'first',
+      factory: function() { return this.Plan.create(); }
+    },
+    {
+      class: 'String',
+      name: 'token',
+      factory: function() { return foam.uuid.randomGUID(); }
+    },
+    {
+      class: 'String',
+      name: 'here',
+      transient: true,
+      factory: function() { return this.planDAO; }
+    }
+  ],
+  methods: [ function makeName() { return 'Ticket'; } ]
+});
+
+test('a factory runs on the phone when it needs only the values of the row, and the build warns of any other', () => {
+  const said = [],
+        functions = modelFunctions(foam, warning => said.push(warning)),
+        cls = foam.lookup('test.functions.Ticket'),
+        of = functions.of(cls),
+        written = name => of.writeFactory(cls.getAxiomByName(name));
+  assert.match(
+    written('heading'),
+    /^ModelFunction\("test\.functions\.Ticket\.heading\.factory", in: \.model, reads: \[TITLE\]\)$/
+  );
+  const answers = { title: 'Untitled', count: 3 };
+  [ 'title', 'kind', 'count', 'at', 'day' ].forEach(name =>
+    assert.ok(written(name), name));
+  const call = phone(functions),
+        ask = (name, row = {}) =>
+          call(`test.functions.Ticket.${name}.factory`, row);
+  Object.entries(answers).forEach(([ name, answer ]) =>
+    assert.equal(ask(name), answer));
+  assert.equal(ask('heading', { title: 'Roof' }), 'Roof!');
+  assert.equal(ask('kind').name, 'SPAN');
+  assert.equal(ask('at').value, 5);
+  assert.equal(
+    ask('day').value,
+    foam.lookup('test.functions.Ticket').create().day.getTime(),
+    'the day of the person, at noon in Greenwich, as in FOAM'
+  );
+
+  assert.equal(written('tags'), null, 'only its class has a factory');
+  assert.equal(written('here'), null, 'the phone does not have it');
+  assert.deepEqual(said, []);
+  [ 'plan', 'user', 'made', 'given', 'again', 'first', 'token' ]
+    .forEach(name => assert.equal(written(name), null, name));
+  const why = name => said.find(warning =>
+    warning.startsWith(`test.functions.Ticket.${name}.factory: `));
+  assert.match(why('plan'), /planDAO/);
+  assert.match(why('user'), /__context__/);
+  assert.match(why('made'), /it calls the method `makeName`/);
+  assert.match(why('given'), /it has an argument/);
+  assert.match(why('again'), /it reads itself/);
+  assert.match(why('first'), /its value is a whole object/);
+  assert.match(why('token'), /crypto/);
+  assert.equal(said.length, 7);
 });
 
 // ---- every function of some models, in FOAM and on the phone, with the same

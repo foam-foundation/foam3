@@ -15,6 +15,8 @@ public struct ModelFunction: Sendable {
   private let name: String
   private let functions: ModelFunctions
   private let reads: @Sendable () -> [any PropertyInfo]
+  /// What it reads of a row.
+  var properties: [any PropertyInfo] { reads() }
 
   /// - reads: the properties that the function reads. It is evaluated late,
   ///   because a function of a property may read that property.

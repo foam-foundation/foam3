@@ -132,11 +132,10 @@ class Draft<Of: FObject> {
     _ property: Property<Value>,
     at place: Int? = nil
   ) -> Draft<Value.Nested> {
-    let nested = Draft<Value.Nested>(
-      place.map { property.get(draft).records[$0] } ?? .init(),
-      x: x,
-      mode: mode
-    )
+    let old = place.map { property.get(draft).records[$0] }
+    var record = old ?? Value.Nested()
+    if old == nil { record.runFactories() }
+    let nested = Draft<Value.Nested>(record, x: x, mode: mode)
     var place = place
     nested.isNew = place == nil
     nested.updateOuter = { [self] typed in
@@ -199,6 +198,19 @@ final class Record<Of: FObject>: Draft<Of> {
     var data = data
     relationship?.adaptTarget(&data)
     super.init(data, x: x, mode: mode)
+  }
+
+  /// The form of a new row. The factories of the model run once, before the
+  /// person sees it, and the person can change what they gave.
+  convenience init(
+    newIn daoKey: String,
+    x: Context,
+    relationship: (any RelationshipOfRecord)? = nil
+  ) {
+    var new = Of()
+    relationship?.adaptTarget(&new)
+    new.runFactories()
+    self.init(new, in: daoKey, x: x, mode: .CREATE, relationship: relationship)
   }
 
   /// The reference to the record is shown, and nobody can change it there.

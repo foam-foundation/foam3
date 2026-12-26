@@ -16,6 +16,7 @@ public protocol PropertyInfo: Sendable {
   var help: String { get }
   var value: Value { get }
   var expression: ModelFunction? { get }
+  var factory: ModelFunction? { get }
   var view: ViewSpec { get }
   var visibility: Visibility { get }
   var isRequired: Bool { get }

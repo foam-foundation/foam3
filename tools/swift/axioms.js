@@ -200,6 +200,7 @@ function shownAs(foam, p, functions) {
   const checks = p.hidden ? [] : functions.writeChecks(p);
   return [
     [ 'expression', functions.workOut(p) ],
+    [ 'factory', functions.writeFactory(p) ],
     [ 'label', p.label && p.label !== p.name ? text(labelOf(foam, p)) : null ],
     [ 'help', p.help ? text(p.help) : null ],
     [ 'view', viewOf(foam, p) ],

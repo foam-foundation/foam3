@@ -12,9 +12,7 @@ foam.POM({
   name: "bootstrap-3",
 
   projects: [
-    { name: "foam/swift/pom" },
     { name: "foam/java/pom" },
-    { name: "foam/json2/pom" },
     { name: "foam/util/pom" },
     { name: "foam/log/pom" }
   ],

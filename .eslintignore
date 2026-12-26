@@ -15,9 +15,6 @@ doc/
 # Deployment scripts
 deployment/
 
-# Swift source (not JavaScript)
-swift_src/
-
 # Favicon files
 favicon/
 

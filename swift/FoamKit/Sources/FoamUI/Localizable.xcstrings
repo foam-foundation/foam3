@@ -1,0 +1,481 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "It was sent, but no answer came. If the server got it, it stays there." : {
+
+    },
+    "This belongs to something new that you discarded, so the server does not know it." : {
+
+    },
+    "“%@”" : {
+
+    },
+    "%@, changed" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, changed"
+    },
+    "%@, changed: %@" : {
+      "comment" : "A kind of record and its fields that were changed, such as Barn, changed: Name and Town",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, changed: %2$@"
+          }
+        }
+      }
+    },
+    "%@, deleted" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, deleted"
+    },
+    "“%@” is saved, but its link to the record that you came from may be missing. Save again to add the link." : {
+
+    },
+    "%@ · Required" : {
+      "comment" : "The label of a field that must be filled"
+    },
+    "%@ “%@”?" : {
+      "comment" : "An action and the name of the record, such as Archive “Barn rules”?",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ “%2$@”?"
+          }
+        }
+      }
+    },
+    "%@: “%@” cannot be used here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: “%2$@” cannot be used here."
+          }
+        }
+      }
+    },
+    "%@: more than one is called “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: more than one is called “%2$@”."
+          }
+        }
+      }
+    },
+    "%@, new" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, new"
+    },
+    "%@: there is no “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: there is no “%2$@”."
+          }
+        }
+      }
+    },
+    "%@: “%@” was read as %@. Check that this is right." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: “%2$@” was read as %3$@. Check that this is right."
+          }
+        }
+      }
+    },
+    "%@: write a date as 2026-12-25." : {
+
+    },
+    "%@: write a time as 2026-12-25 14:30." : {
+
+    },
+    "%lld changes are not sent yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld change is not sent yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld changes are not sent yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld changes need your answer" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld change needs your answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld changes need your answer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld chosen" : {
+
+    },
+    "%lld on" : {
+      "comment" : "How many filters are on"
+    },
+    "^[%lld row](inflect: true)" : {
+
+    },
+    "^[%lld row](inflect: true) with an id that is not in this list" : {
+
+    },
+    "A change from another version of this app" : {
+
+    },
+    "a different amount" : {
+
+    },
+    "a different one" : {
+
+    },
+    "Add %@" : {
+
+    },
+    "After" : {
+
+    },
+    "Any" : {
+
+    },
+    "Before" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Changed" : {
+
+    },
+    "Choose" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear all" : {
+
+    },
+    "Clear filters" : {
+
+    },
+    "Close anyway" : {
+
+    },
+    "Columns" : {
+
+    },
+    "Columns that are not used" : {
+
+    },
+    "Contains" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete “%@”?" : {
+
+    },
+    "Discard changes" : {
+
+    },
+    "Discard changes?" : {
+
+    },
+    "Discard my change" : {
+
+    },
+    "Discard this change?" : {
+
+    },
+    "Done" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Empty" : {
+      "comment" : "In place of a value of a field in which nothing is"
+    },
+    "Every field, for another program" : {
+
+    },
+    "Everything is sent" : {
+
+    },
+    "Export" : {
+
+    },
+    "Filters" : {
+
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
+    },
+    "Hide %@" : {
+
+    },
+    "Import" : {
+
+    },
+    "Import ^[%lld row](inflect: true)" : {
+
+    },
+    "JSON" : {
+
+    },
+    "Keep mine" : {
+      "comment" : "A button: the value of this person stands"
+    },
+    "Needs your answer" : {
+
+    },
+    "New" : {
+
+    },
+    "New %@" : {
+
+    },
+    "No" : {
+
+    },
+    "No change" : {
+
+    },
+    "No connection to the server." : {
+
+    },
+    "No rows match the filters" : {
+
+    },
+    "None" : {
+
+    },
+    "Not found" : {
+
+    },
+    "Not sent yet" : {
+
+    },
+    "Not shown" : {
+
+    },
+    "Nothing here yet" : {
+
+    },
+    "Nothing in it can be saved." : {
+
+    },
+    "One on each line" : {
+
+    },
+    "Other fields" : {
+
+    },
+    "Press Save to keep yours, or Cancel to keep theirs." : {
+
+    },
+    "Refused" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Row %lld" : {
+
+    },
+    "Row %lld has the same id. A row with no id makes a new one." : {
+
+    },
+    "Save" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Send again" : {
+
+    },
+    "Set a date" : {
+
+    },
+    "Show %@" : {
+
+    },
+    "Show all" : {
+
+    },
+    "Shown" : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Sign in to send your changes" : {
+
+    },
+    "Somebody else changed this before you deleted it. Keep yours to delete it, or take theirs to keep it." : {
+
+    },
+    "Somebody else changed this meanwhile. It is now:" : {
+
+    },
+    "Somebody else deleted this before your change was sent. Keep yours to make it again, or take theirs to leave it deleted." : {
+
+    },
+    "Something in it is not right yet." : {
+
+    },
+    "Something went wrong. Try again." : {
+
+    },
+    "Spreadsheet (CSV)" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Take theirs" : {
+      "comment" : "A button: the value of the other person stands"
+    },
+    "The columns that you see" : {
+
+    },
+    "The connection broke before the answer came. This may be saved already, so look in the list first." : {
+
+    },
+    "The name could not be read" : {
+
+    },
+    "The server could not save this. The app tries again by itself." : {
+
+    },
+    "The server did not accept this." : {
+
+    },
+    "The server did not accept this: %@" : {
+
+    },
+    "The server never got it, so it is lost." : {
+
+    },
+    "Theirs" : {
+      "comment" : "The label of the value that somebody else saved"
+    },
+    "This can only be saved with a connection. Leave this page open, and save again when you have one." : {
+
+    },
+    "This file cannot be read." : {
+
+    },
+    "This app cannot work out which rows belong in this list." : {
+
+    },
+    "This can be read, but not changed." : {
+
+    },
+    "This could not be worked out." : {
+
+    },
+    "This goes out by itself when there is a connection and you are signed in." : {
+
+    },
+    "This is not an email address." : {
+
+    },
+    "This is required." : {
+
+    },
+    "This may be saved already, because the connection broke before the answer came. Look in the list before you make it again." : {
+
+    },
+    "This must be %@ or less." : {
+
+    },
+    "This must be %@ or more." : {
+
+    },
+    "This version of the app cannot send this. It waits for an update of the app." : {
+
+    },
+    "This was deleted by somebody else." : {
+
+    },
+    "To" : {
+
+    },
+    "Try again" : {
+
+    },
+    "Until %@" : {
+
+    },
+    "Use at least %lld characters." : {
+
+    },
+    "Use at most %lld characters." : {
+
+    },
+    "What you changed after that is not saved." : {
+
+    },
+    "With a problem" : {
+
+    },
+    "Yes" : {
+
+    },
+    "You and somebody else changed the same thing. Which one is right?" : {
+
+    },
+    "You may not do this." : {
+
+    },
+    "You were signed out. Sign in, and try again." : {
+
+    },
+    "You were signed out. Sign in to send your changes." : {
+
+    },
+    "Yours" : {
+      "comment" : "The label of the value that this person saved"
+    }
+  },
+  "version" : "1.0"
+}

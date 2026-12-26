@@ -163,6 +163,22 @@ Compares FOAM and Web Components/Polymer (common Google origins, conceptual kins
 
 ---
 
+## iPhone and iPad
+
+**[SwiftFirstApp](SwiftFirstApp.md)**
+From one FOAM model to a list, a form and a record page on an iPhone simulator, first with rows in memory and then with your server.
+
+**[SwiftModelWords](SwiftModelWords.md)**
+What each word of a model becomes on the phone: sections, checks, actions, relationships, worked-out fields, and what the phone leaves out.
+
+**[SwiftDAOs](SwiftDAOs.md)**
+A DAO around a DAO in Swift: a rule of your own, a cache that works with no connection, and changes that wait on the phone until they can be sent.
+
+**[SwiftInside](SwiftInside.md)**
+For the person who keeps the Swift support working: the maker, the functions of a model on the phone, the boxes, the DAOs and the tests.
+
+---
+
 ## AI & Agents
 
 **[LLM](LLM.md)**

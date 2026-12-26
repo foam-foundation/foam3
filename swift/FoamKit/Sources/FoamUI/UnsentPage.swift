@@ -76,7 +76,7 @@ struct UnsentPage: View {
     }
     .navigationTitle(Text("Not sent yet", bundle: #bundle))
     .refreshable { await names.unsent.refresh() }
-    .keepsInStep(names.unsent)
+    .keepsInStep(names)
   }
 }
 
@@ -221,8 +221,8 @@ private struct ShownValue<Of: FObject>: View {
 /// The buttons for a change that waits, in one row of the list.
 private struct UnsentDecisions: View {
   let change: UnsentChange
-  /// The change is another one now.
-  var onDecide: () async -> Void = {}
+  /// The change is another one now. nil when the decision failed.
+  var onDecide: (Decision?) async -> Void = { _ in }
   @State private var isBusy = false
   @State private var isAskingToGiveUp = false
   @State private var problem: (any Error)?
@@ -250,14 +250,7 @@ private struct UnsentDecisions: View {
         Text(Decision.giveUp.label)
       }
     } message: {
-      if change.mayHaveArrived {
-        Text(
-          "It was sent, but no answer came. If the server got it, it stays there.",
-          bundle: #bundle
-        )
-      } else {
-        Text("The server never got it, so it is lost.", bundle: #bundle)
-      }
+      Text(change.whatIsLost)
     }
   }
 
@@ -284,8 +277,37 @@ private struct UnsentDecisions: View {
       do {
         try await decision.run(on: change, names.x)
         problem = nil
-      } catch { problem = error }
-      await onDecide()
+        await onDecide(decision)
+      } catch {
+        problem = error
+        await onDecide(nil)
+      }
+    }
+  }
+}
+
+extension UnsentChange {
+  /// What it means to discard the change.
+  var whatIsLost: LocalizedStringResource {
+    if waitsFor == .REFUSAL {
+      .init("The server refused it, so it is lost.", bundle: #bundle)
+    } else if mayHaveArrived {
+      .init(
+        "It was sent, but no answer came. If the server got it, it stays there.",
+        bundle: #bundle
+      )
+    } else {
+      .init("The server never got it, so it is lost.", bundle: #bundle)
+    }
+  }
+
+  /// Whether the person wants no such row any more. Then its page closes, and
+  /// does not tell them that somebody deleted the row.
+  func isWithoutRow(after decision: Decision) -> Bool {
+    switch decision {
+    case .giveUp: isNew
+    case .takeTheirs: waitsFor == .REMOVED_ROW
+    case .keepMine, .sendAgain: false
     }
   }
 }
@@ -308,6 +330,7 @@ struct UnsentSection: View {
   let key: String
   let onDecide: () async -> Void
   @Environment(ReferenceNames.self) private var names
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     if let change = names.unsent.change(of: key, in: daoKey) {
@@ -316,7 +339,10 @@ struct UnsentSection: View {
         UnsentReason(change: change)
         if change.waitsFor.isForPerson {
           DisputedValues(change: change)
-          UnsentDecisions(change: change, onDecide: onDecide)
+          UnsentDecisions(change: change) { decision in
+            await onDecide()
+            if let decision, change.isWithoutRow(after: decision) { dismiss() }
+          }
         }
       }
     }
@@ -372,8 +398,8 @@ extension View {
     safeAreaInset(edge: .top, spacing: 0) { UnsentBar() }
   }
 
-  func keepsInStep(_ unsent: Unsent) -> some View {
-    modifier(KeepsInStep(unsent: unsent))
+  func keepsInStep(_ names: ReferenceNames) -> some View {
+    modifier(KeepsInStep(names: names))
   }
 }
 
@@ -381,16 +407,13 @@ extension View {
 /// reads the copies again when the person comes back to the app or signs in. An
 /// app does nothing for it.
 private struct KeepsInStep: ViewModifier {
-  let unsent: Unsent
+  let names: ReferenceNames
   @Environment(\.scenePhase) private var phase
   @Environment(\.isAskingToSignIn) private var isAskingToSignIn
 
   func body(content: Content) -> some View {
     content
-      .task {
-        unsent.follow()
-        await unsent.open()
-      }
+      .task { await names.open() }
       .onChange(of: phase) { old, new in
         if new == .active, old != .active { refresh() }
       }
@@ -399,5 +422,5 @@ private struct KeepsInStep: ViewModifier {
       }
   }
 
-  private func refresh() { Task { await unsent.refresh() } }
+  private func refresh() { Task { await names.unsent.refresh() } }
 }

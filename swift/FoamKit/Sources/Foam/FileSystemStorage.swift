@@ -15,15 +15,34 @@ public final class FileSystemStorage: Sendable {
   public let folder: URL
   private let state = Mutex(State())
 
+  /// A person on a server. Two servers can have a user 7 each.
+  struct Owner: Hashable {
+    let userId: Int
+    let address: URL?
+
+    /// The same for each way to write the address of a server.
+    var name: String {
+      guard let address, let host = address.host()?.lowercased() else {
+        return String(userId)
+      }
+      let port = address.port.flatMap { [80, 443].contains($0) ? nil : $0 }
+      let parts =
+        [host] + (port.map { [String($0)] } ?? [])
+        + address.path().split(separator: "/").map(String.init)
+      let server = parts.joined(separator: "-")
+      return "\(userId)@" + server.replacing(/[^\w.-]/, with: "_")
+    }
+  }
+
   private struct State {
     var isCleared = false
-    var owner: Int?
+    var owner: Owner?
     /// What the folder has from an earlier time is of this owner.
     var isSettled = false
   }
 
   /// Whose files are in each folder in this run of the app.
-  private static let owners = Mutex<[String: Int]>([:])
+  private static let owners = Mutex<[String: Owner]>([:])
   private static let ownerFile = ".owner"
 
   /// The person signed out, and what belongs to them is deleted.
@@ -46,26 +65,26 @@ public final class FileSystemStorage: Sendable {
   /// The files are of this person from here on. Those of somebody else are
   /// deleted before the first read, and an older storage in the same folder
   /// neither reads nor writes any more.
-  func belong(to userId: Int) {
-    Self.owners.withLock { $0[path] = userId }
+  func belong(to owner: Owner) {
+    Self.owners.withLock { $0[path] = owner }
     state.withLock { state in
-      if state.owner != userId { state.isSettled = false }
-      state.owner = userId
+      if state.owner != owner { state.isSettled = false }
+      state.owner = owner
     }
   }
 
   private var path: String { folder.standardizedFileURL.path }
 
-  private func settle(_ userId: Int) throws {
-    let owner = folder.appending(path: Self.ownerFile),
-      name = Data(String(userId).utf8)
-    do { if try Data(contentsOf: owner) == name { return } } catch let error
+  private func settle(_ owner: Owner) throws {
+    let file = folder.appending(path: Self.ownerFile),
+      name = Data(owner.name.utf8)
+    do { if try Data(contentsOf: file) == name { return } } catch let error
       as CocoaError where error.code == .fileReadNoSuchFile
     {}
     if FileManager.default.fileExists(atPath: folder.path) {
       try FileManager.default.removeItem(at: folder)
     }
-    try put(name, in: owner)
+    try put(name, in: file)
   }
 
   /// nil when there is no such file. A file that cannot be read now, because

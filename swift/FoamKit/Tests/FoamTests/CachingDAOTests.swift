@@ -334,6 +334,18 @@ struct CachingDAOTests {
     #expect(try await until { try await names(dao) == ["Elm", "Yew"] })
   }
 
+  @Test func aCopyOfAQueryHasOnlyTheRowsOfTheQuery() async throws {
+    let source = client(Connection(server, listens: true))
+    let dao = CachingDAO(src: source.where(CONTAINS_IC(Stall.NAME, "o")))
+    #expect(try await names(dao) == ["Oak"])
+    try await barn.put(stall(3, "Fir"))
+    try await barn.put(stall(4, "Olive"))
+    #expect(try await until { try await names(dao).contains("Olive") })
+    #expect(try await names(dao) == ["Oak", "Olive"])
+    try await barn.put(stall(1, "Main"))
+    #expect(try await until { try await names(dao) == ["Olive"] })
+  }
+
   @Test func whatNobodyHeardIsReadWhenTheListeningBroke() async throws {
     let connection = Connection(server, listens: true)
     let dao = CachingDAO(src: client(connection))

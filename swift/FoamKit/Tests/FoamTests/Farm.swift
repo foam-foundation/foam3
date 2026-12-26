@@ -31,10 +31,11 @@ final class Way: Box {
 
   let server: MemoryBox
   let userId: Int?
+  let address: URL?
   private let state = Mutex(State())
 
-  init(_ server: MemoryBox, userId: Int?) {
-    (self.server, self.userId) = (server, userId)
+  init(_ server: MemoryBox, userId: Int?, address: URL? = nil) {
+    (self.server, self.userId, self.address) = (server, userId, address)
   }
 
   /// The calls that the phone made, also those that did not arrive.
@@ -103,6 +104,7 @@ final class Way: Box {
 /// desk, with the server itself.
 final class Farm: Sendable {
   static let dana = 7
+  var owner: FileSystemStorage.Owner { .init(userId: Self.dana, address: nil) }
   let way: Way
   let sam: Context
   private let folder: URL

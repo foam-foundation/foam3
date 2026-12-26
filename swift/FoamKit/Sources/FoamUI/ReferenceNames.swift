@@ -40,6 +40,14 @@ final class ReferenceNames {
     unsent = Unsent(x: x)
   }
 
+  /// A screen opens. What waits is sent, and the phone gets what it needs for
+  /// the time with no connection.
+  func open() async {
+    unsent.follow()
+    await unsent.open()
+    await currencies.fill(for: x)
+  }
+
   /// Reads the names on the screens again, for a person who pulls to refresh:
   /// somebody else may have renamed or removed a row. The old names stay until
   /// then. The other names are read when somebody needs them.

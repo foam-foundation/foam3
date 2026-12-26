@@ -211,7 +211,7 @@ struct WaitingChangeTests {
   @Test func aFullDiskAfterTheSaveIsNoRefusal() async throws {
     let x = farm.phone()
     _ = try await x.barnDAO.select()
-    let folder = x.storage.unsentChanges(of: 7).folder
+    let folder = x.storage.unsentChanges(of: farm.owner).folder
     let file = folder.appending(path: "unsent")
     let permits = { @Sendable (isAllowed: Bool) in
       let files = FileManager.default
@@ -235,5 +235,180 @@ struct WaitingChangeTests {
     await x.sendUnsent()
     #expect(try await x.waiting().isEmpty)
     #expect(way.calls("put_").count == 1, "it was sent once")
+  }
+
+  // MARK: Two edits of one row, one of them refused
+
+  @Test func aRefusedEditDoesNotTakeAnEarlierOneAlong() async throws {
+    let x = farm.phone()
+    _ = try await x.barnDAO.select()
+    way.trouble { call in
+      guard call.name == "put_" else { return nil }
+      if call.args[0]["id"] == "south" { return .held }
+      return call.args[0]["description"] == "BAD"
+        ? .error(RemoteException(id: "foam.X", message: "No.")) : nil
+    }
+    // both edits of the north barn wait for their turn, as one change
+    let south = Task { try await x.rename(barn: "south", "East") }
+    #expect(try await until { way.calls("put_").count == 1 })
+    let good = Task { try await x.rename(barn: "north", "Main") }
+    #expect(try await until { try await x.waiting().count == 2 })
+    let bad = Task { try await x.describe(barn: "north", "BAD") }
+    #expect(
+      try await until {
+        try await x.waiting().last?.wanted["description"] == "BAD"
+      }
+    )
+    way.go()
+    _ = try await south.value
+    #expect(try await good.value.name == "Main")
+    await #expect(throws: RemoteException.self) { try await bad.value }
+    #expect(try await sam.barn("north")?.name == "Main")
+    #expect(try await x.waiting().isEmpty)
+    #expect(
+      try await until {
+        let shown = try await x.barn("north")
+        return shown?.name == "Main" && shown?.description == ""
+      }
+    )
+  }
+
+  @Test func twoEditsOfARefusedChangeEndWithARefusal() async throws {
+    let x = farm.phone()
+    _ = try await x.barnDAO.select()
+    way.breaks()
+    try await x.rename(barn: "north", "South")
+    way.refuses()
+    await x.sendUnsent()
+    let one = Task { try await x.rename(barn: "north", "East") }
+    let two = Task { try await x.describe(barn: "north", "Red") }
+    await #expect(throws: RemoteException.self) { try await one.value }
+    await #expect(throws: RemoteException.self) { try await two.value }
+    #expect(try await x.waiting().count == 1)
+  }
+
+  @Test func aRefusalDuringARefreshKeepsTheNewerRow() async throws {
+    let refusal = RemoteException(id: "foam.X", message: "No.")
+    for error in [refusal, URLError(.timedOut)] as [any Error] {
+      let farm = Farm(), x = farm.phone()
+      _ = try await x.barnDAO.select()
+      try await farm.sam.rename(barn: "north", "Sam's")
+      farm.way.trouble { call in
+        call.name == "select_"
+          ? .held : call.name == "put_" ? .error(error) : nil
+      }
+      let refresh = Task { await x.refresh() }
+      #expect(try await until { farm.way.calls("select_").count == 2 })
+      _ = try? await x.describe(barn: "north", "Red")
+      farm.way.go()
+      _ = await refresh.value
+      #expect(try await x.barn("north")?.name == "Sam's")
+      let isRefused = error is RemoteException
+      #expect(
+        try await x.barn("north")?.description == (isRefused ? "" : "Red")
+      )
+    }
+  }
+
+  // MARK: What an edit starts from
+
+  @Test func aGateOfARemovedBarnAsksAPerson() async throws {
+    let x = farm.phone()
+    _ = try await (x.barnDAO.select(), x.gateDAO.select())
+    way.breaks()
+    let barn = try await x.barnDAO.put(Barn { $0.name = "East" })
+    let gate = try await x.gateDAO.put(
+      Gate { ($0.barnId, $0.name) = (barn.id, "East gate") }
+    )
+    try await x.barnDAO.remove(barn)
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.gateDAO.find(gate.id) == nil)
+    #expect(try await x.waiting().map(\.waitsFor) == [.DISCARDED_ROW])
+  }
+
+  @Test func withoutACopyAPlainPutStartsFromTheRowOfTheServer() async throws {
+    let x = farm.phone(cache: false)
+    let saved = try await x.rename(barn: "north", "Main")
+    #expect(saved.name == "Main")
+    #expect(try await x.waiting().isEmpty)
+    #expect(try await sam.barn("north")?.name == "Main")
+  }
+
+  @Test func aSecondRowThatADecoratorChangesIsNotANewOne() async throws {
+    struct Closing: ProxyDAO {
+      var delegate: any DAO<Barn>
+      func put(_ barn: Barn) async throws -> Barn {
+        var north = try await delegate.find("north")!
+        north.description = ""
+        try await delegate.put(north)
+        return try await delegate.put(barn)
+      }
+    }
+    try await sam.describe(barn: "north", "The only barn")
+    let x = farm.phone()
+    _ = try await x.barnDAO.select()
+    try await Closing(delegate: x.barnDAO).put(
+      Barn { $0.name = "East" },
+      startedFrom: nil
+    )
+    #expect(try await x.waiting().isEmpty)
+    #expect(try await sam.barn("north")?.description == "")
+    #expect(try await sam.barnDAO.count() == 3)
+  }
+
+  // MARK: Another server, another version
+
+  @Test func aChangeOfOneServerIsNotSentToAnother() async throws {
+    let folder = TemporaryFolder(), other = Farm()
+    let phone = { (server: MemoryBox, address: String) in
+      let way = Way(server, userId: 7, address: URL(string: address)!)
+      let x = Context(
+        box: RetryBox(way),
+        models: Context.served,
+        storage: folder.another
+      ).with(EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: true, saf: true))
+      x.sender?.pause = .seconds(1000)
+      return (x, way)
+    }
+    let (a, wayToA) = phone(way.server, "https://a.example.com/")
+    _ = try await a.barnDAO.select()
+    wayToA.breaks()
+    try await a.rename(barn: "north", "Main")
+
+    let (b, wayToB) = phone(other.way.server, "https://b.example.com")
+    wayToB.breaks()
+    await #expect(throws: URLError.self) { try await b.barnDAO.select() }
+    wayToB.works()
+    #expect(try await b.waiting().isEmpty)
+    await b.sendUnsent()
+    #expect(try await other.sam.barn("north")?.name == "North")
+
+    // the same server, whichever way its address is written
+    let (again, _) = phone(way.server, "http://A.example.com")
+    await again.sendUnsent()
+    #expect(try await sam.barn("north")?.name == "Main")
+  }
+
+  @Test func aQuestionOfADAOThatIsGoneCanBeDiscarded() async throws {
+    let x = farm.phone()
+    _ = try await x.barnDAO.select()
+    way.breaks()
+    try await x.rename(barn: "north", "Dana's")
+    try await sam.rename(barn: "north", "Sam's")
+    way.works()
+    await x.sendUnsent()
+    #expect(try await x.waiting().map(\.waitsFor) == [.CONFLICT])
+    // the next version of the app has no `saf` for barns
+    let next = Context(
+      box: way,
+      models: Context.served,
+      storage: FileSystemStorage(folder: x.storage.folder)
+    )
+    await next.sendUnsent()
+    let change = try #require(try await next.waiting().first)
+    #expect(change.waitsFor == .ANOTHER_VERSION)
+    try await change.giveUp(next)
+    #expect(try await next.waiting().isEmpty)
   }
 }

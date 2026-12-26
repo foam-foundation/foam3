@@ -26,6 +26,8 @@ public struct WebSocketBox: Box {
   let server: URL
   let sessionId: String
   let http: URLSession
+  public var userId: Int? { delegate.userId }
+  public var address: URL? { delegate.address ?? server }
   /// The server closes a connection that is quiet for 30 seconds.
   let pause: Duration = .seconds(10), patience: Duration = .seconds(5)
 

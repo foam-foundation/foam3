@@ -30,7 +30,7 @@ struct DetailView<Of: FObject>: View {
     .task { await record.follow() }
     // what changed while the person was typing shows after that
     .task(id: record.isSettled) { await record.readAgain() }
-    .keepsInStep(names.unsent)
+    .keepsInStep(names)
     .toolbar { if record.mode == .EDIT { editing } else { reading } }
     .confirmationDialog(
       Text("Delete “\(record.data.toSummary())”?", bundle: #bundle),

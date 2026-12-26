@@ -395,6 +395,9 @@
     "The server never got it, so it is lost." : {
 
     },
+    "The server refused it, so it is lost." : {
+
+    },
     "Theirs" : {
       "comment" : "The label of the value that somebody else saved"
     },

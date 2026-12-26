@@ -126,6 +126,14 @@ public actor MDAO<Of: FObject>: DAO {
     writeCopy { try $0.write(row, over: old, rows: rows) }
   }
 
+  /// A row with a change on it that the source does not have yet. `bulkLoad`
+  /// lays the change over the newer row by itself.
+  func show(_ row: Of, key: String) {
+    let changed = changedInLoad
+    mirror(row, key: key)
+    changedInLoad = changed
+  }
+
   private func writeCopy(_ write: (inout F3FileJournal<Of>) throws -> Void) {
     guard var journal else { return }
     do { try write(&journal) } catch {

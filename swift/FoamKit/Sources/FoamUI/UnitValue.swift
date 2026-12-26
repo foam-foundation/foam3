@@ -165,7 +165,27 @@ final class Currencies {
   @ObservationIgnored private var reads: [String: Task<Currency?, any Error>] =
     [:]
 
-  init(x: Context) { dao = x.dao("currencyDAO") }
+  init(x: Context) { dao = x.kept.dao("currencyDAO") }
+
+  /// Reads the currencies of the rows that the phone has a copy of, so that a
+  /// person can also read their amounts with no connection.
+  func fill(for x: Context) async {
+    for (daoKey, model) in x.models { await fill(for: model, daoKey, x) }
+  }
+
+  private func fill<Of: FObject>(
+    for _: Of.Type,
+    _ daoKey: String,
+    _ x: Context
+  ) async {
+    let dao: any DAO<Of> = x.dao(daoKey),
+      amounts = Of.properties.filter(\.isUnitValue)
+    guard dao.traits.contains(.cache), !amounts.isEmpty,
+      let rows = try? await dao.select()
+    else { return }
+    let units = rows.flatMap { row in amounts.map { $0.unit(in: row) } }
+    for id in Set(units) { await want(id) }
+  }
 
   subscript(id: String) -> Answer {
     id.isEmpty ? .currency(nil) : answers[id] ?? .none

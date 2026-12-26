@@ -17,11 +17,9 @@ struct Edit: Sendable {
 
   /// Where the edit of a row started. A row without an id is a new one.
   static func start<Of: FObject>(of row: Of) -> UnsentChange.Start<Of> {
-    if let edit = current, edit.cls == row.instance_.cls {
-      if edit.before.isNull { return .new }
-      if edit.key == row.key, let before = Of(json: edit.before) {
-        return .row(before)
-      }
+    // a decorator can save other rows of the class meanwhile
+    if let edit = current, edit.cls == row.instance_.cls, edit.key == row.key {
+      return Of(json: edit.before).map { .row($0) } ?? .new
     }
     return row.hasNoID ? .new : .unknown
   }

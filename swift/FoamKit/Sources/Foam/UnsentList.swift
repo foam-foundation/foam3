@@ -116,11 +116,11 @@ actor Turn {
 extension FileSystemStorage {
   /// Where the unsent changes of a person are: beside this folder, because
   /// they stay when the person signs out.
-  func unsentChanges(of userId: Int) -> FileSystemStorage {
+  func unsentChanges(of owner: Owner) -> FileSystemStorage {
     let name = folder.lastPathComponent + "-unsent"
     return FileSystemStorage(
       folder: folder.deletingLastPathComponent().appending(path: name)
-        .appending(path: String(userId))
+        .appending(path: owner.name)
     )
   }
 }

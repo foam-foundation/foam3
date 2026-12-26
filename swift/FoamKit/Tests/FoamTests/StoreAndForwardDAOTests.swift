@@ -884,7 +884,7 @@ struct StoreAndForwardDAOTests {
     way.breaks()
     try await x.rename(barn: "north", "Main")
     let y = try farm.restarted()
-    let folder = y.storage.unsentChanges(of: Farm.dana)
+    let folder = y.storage.unsentChanges(of: farm.owner)
     try folder.append(
       Data(
         """

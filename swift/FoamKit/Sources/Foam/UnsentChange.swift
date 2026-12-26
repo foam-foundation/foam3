@@ -27,6 +27,10 @@ public enum WaitsFor: Int, FoamEnum {
 
   public var label: String { "\(self)" }
   public var isForPerson: Bool { self != .CONNECTION }
+  /// The person has to choose between their row and that of the server.
+  var isChoice: Bool {
+    [.CONFLICT, .REMOVED_ROW, .CHANGED_ROW].contains(self)
+  }
 }
 
 /// A change of one row that the server does not have yet. All changes of a row

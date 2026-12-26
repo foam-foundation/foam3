@@ -222,6 +222,9 @@ function modelFunctions(foam, warn, only = new Map()) {
   const lines = new Map(),
         functions = new Map(),
         workedOut = new Map(),
+        factories = new Map(),
+        // the properties that each written function reads
+        readBy = new Map(),
         BUSY = Symbol('busy');
   // What the function that is being written needs so far. It goes into the
   // script only with the function itself.
@@ -470,7 +473,14 @@ function modelFunctions(foam, warn, only = new Map()) {
           `it reads \`${unknown}\`, which is not a property of the model`
         );
       }
+      const empty = made && properties.find(p => ! isFilled(cls, p));
+      if ( empty ) {
+        throw new Error(
+          `it reads the property \`${empty.name}\`, whose own factory the phone cannot run`
+        );
+      }
       properties.forEach(p => takeEnums(p));
+      readBy.set(id, properties);
       mine.forEach((line, where) => lines.set(where, line));
       functions.set(
         id,
@@ -482,6 +492,44 @@ function modelFunctions(foam, warn, only = new Map()) {
     } finally {
       mine = above;
     }
+  }
+
+  /**
+   * What a new row starts with, where the model itself gives the property a
+   * `factory`. Some classes of foam3 have one too, such as StringArray: that
+   * one only makes an empty value.
+   */
+  function writeFactory(cls, p) {
+    if ( ! p.hasOwnProperty('factory') || ! p.factory || ! travels(p) ) {
+      return null;
+    }
+    const id = `${cls.id}.${p.name}.factory`;
+    if ( factories.get(id) === BUSY ) throw new Error('it reads itself');
+    if ( ! factories.has(id) ) {
+      factories.set(id, BUSY);
+      factories.set(
+        id,
+        isNested(p) ? refuse(id, 'its value is a whole object') :
+        p.factory.length ? refuse(id, 'it has an argument') :
+        write(cls, `${p.name}.factory`, p.factory, [], typeOf(p), p.name)
+      );
+    }
+    return factories.get(id);
+  }
+
+  /**
+   * Whether a new row has what FOAM gives it here, when a factory reads it. It
+   * has not when the phone cannot run the factory of the property, or of one
+   * that the property is worked out from.
+   */
+  function isFilled(cls, p) {
+    if ( p.hasOwnProperty('factory') && p.factory && travels(p) ) {
+      return !! writeFactory(cls, p);
+    }
+    return ! workOut(cls, p) ||
+      [ 'getter', 'expression' ].every(which =>
+        ( readBy.get(`${cls.id}.${p.name}.${which}`) || [] ).every(read =>
+          isFilled(cls, read)));
   }
 
   /** As foam.lang.Date does: a day is noon in Greenwich. */
@@ -523,21 +571,7 @@ function modelFunctions(foam, warn, only = new Map()) {
           [ foam.Function.argNames(code), code ];
         return write(cls, name, run, args);
       },
-      /**
-       * What a new row starts with, where the model itself gives the property a
-       * `factory`. Some classes of foam3 have one too, such as StringArray:
-       * that one only makes an empty value.
-       */
-      writeFactory(p) {
-        if ( ! p.hasOwnProperty('factory') || ! p.factory || ! travels(p) ) {
-          return null;
-        }
-        const name = `${p.name}.factory`,
-              refuseIt = why => refuse(`${cls.id}.${name}`, why);
-        if ( isNested(p) ) return refuseIt('its value is a whole object');
-        if ( p.factory.length ) return refuseIt('it has an argument');
-        return write(cls, name, p.factory, [], typeOf(p), p.name);
-      },
+      writeFactory: p => writeFactory(cls, p),
       /** What may be saved: the model's own function, then its queries. */
       writeChecks(p) {
         const queries = ( p.validationPredicates || [] ).map((v, i) => {

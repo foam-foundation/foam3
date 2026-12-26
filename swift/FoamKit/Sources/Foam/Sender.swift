@@ -23,6 +23,13 @@ final class Sender: Sendable {
   private struct State {
     /// The DAOs that can send, by daoKey.
     var forwarders: [String: any Forwarder] = [:]
+    /// The saves that wait for the answer to a change, by the id of the change.
+    /// Each has the number of its edit, once that is written down.
+    var saves: [String: [UUID: Int]] = [:]
+    /// The changes that a person may be discarding at this moment.
+    var discarding: Set<String> = []
+    /// A round left out a change that somebody waited for.
+    var hasSkipped = false
     /// The server said that the session is that of the person.
     var isConfirmed = false
     /// It answers with the error that ended it early.
@@ -39,7 +46,8 @@ final class Sender: Sendable {
 
   init(box: any Box, userId: Int, storage: FileSystemStorage) {
     (self.box, self.userId, self.storage) = (box, userId, storage)
-    list = UnsentList.of(storage.unsentChanges(of: userId))
+    let owner = FileSystemStorage.Owner(userId: userId, address: box.address)
+    list = UnsentList.of(storage.unsentChanges(of: owner))
   }
 
   deinit { state.withLock { $0.retry?.cancel() } }
@@ -88,12 +96,55 @@ final class Sender: Sendable {
     let work = Task {
       await list.turn {
         if (try? await self.isHeld(id)) == true { return Forwarded.waits(nil) }
+        // it was discarded after a round had chosen this one
+        if (try? await list.rows.find(id))?.waitsFor == .DISCARDED_ROW {
+          return .asks
+        }
         return await forwarder.forward(id, by: self)
       }
     }
     let answer = await work.value
     if case .waits(_?) = answer { state.withLock { $0.isConfirmed = false } }
     return answer
+  }
+
+  /// While a save waits for the answer to a change, the rounds leave that
+  /// change to it: only the save knows what to do when the server refuses.
+  nonisolated(nonsending) func awaiting<Answer>(
+    _ id: String,
+    _ work: nonisolated(nonsending) (UUID) async throws -> Answer
+  ) async rethrows -> Answer {
+    let save = UUID()
+    state.withLock { $0.saves[id, default: [:]][save] = .max }
+    defer {
+      let hasSkipped = state.withLock { state in
+        state.saves[id]?[save] = nil
+        if state.saves[id]?.isEmpty == true { state.saves[id] = nil }
+        defer { state.hasSkipped = false }
+        return state.hasSkipped
+      }
+      if hasSkipped { Task { await sendAll() } }
+    }
+    return try await work(save)
+  }
+
+  func isWritten(_ change: UnsentChange, by save: UUID) {
+    state.withLock { $0.saves[change.id]?[save] = change.edits }
+  }
+
+  /// Whether a newer edit of the row still waits for its own answer.
+  func hasNewerSave(than change: UnsentChange) -> Bool {
+    state.withLock { state in
+      state.saves[change.id]?.values.contains { $0 > change.edits } ?? false
+    }
+  }
+
+  private func isAwaited(_ id: String) -> Bool {
+    state.withLock { state in
+      guard state.saves[id] != nil else { return false }
+      state.hasSkipped = true
+      return true
+    }
   }
 
   /// Sends one change for which nobody waits. It answers with the error when
@@ -142,6 +193,7 @@ final class Sender: Sendable {
       for (change, forwarder) in ready where end == nil {
         // the ones before it can have changed what it waits for
         if (try? await isHeld(change.id)) == true { continue }
+        if isAwaited(change.id) { continue }
         tried.insert(change.id)
         end = await send(change, forwarder)
       }
@@ -204,7 +256,8 @@ final class Sender: Sendable {
   )]? {
     guard let all = try? await list.changes() else { return nil }
     var ready: [(UnsentChange, any Forwarder)] = []
-    for change in all where !tried.contains(change.id) {
+    for change in all
+    where !tried.contains(change.id) && !isAwaited(change.id) {
       guard let forwarder = forwarder(change.daoKey) else {
         await hasNoDAO(change)
         continue
@@ -217,9 +270,12 @@ final class Sender: Sendable {
     return ready.isEmpty ? nil : ready
   }
 
-  /// The app has no such DAO any more, or not with `saf`.
+  /// The app has no such DAO any more, or not with `saf`. Then nobody can
+  /// answer a question about two rows either.
   private func hasNoDAO(_ change: UnsentChange) async {
-    guard change.waitsFor == .CONNECTION else { return }
+    guard change.waitsFor == .CONNECTION || change.waitsFor.isChoice else {
+      return
+    }
     try? await list.update(change.id) { $0?.isOfAnotherVersion() }
   }
 
@@ -228,9 +284,22 @@ final class Sender: Sendable {
     return isHeld(change, in: try await list.changes())
   }
 
-  /// A new row was discarded. A row that points at it would reach the server
-  /// with a reference to nothing, so a person decides about that one too.
-  func isDiscarded(_ id: String) async throws {
+  /// Does what may discard a new row, and answers whether it did. A row that
+  /// points at the new one would reach the server with a reference to nothing,
+  /// so it is held until a person has to decide about that one too.
+  @discardableResult
+  nonisolated(nonsending) func discarding(
+    _ id: String,
+    _ work: nonisolated(nonsending) () async throws -> Bool
+  ) async throws -> Bool {
+    state.withLock { _ = $0.discarding.insert(id) }
+    defer { state.withLock { _ = $0.discarding.remove(id) } }
+    guard try await work() else { return false }
+    try await isDiscarded(id)
+    return true
+  }
+
+  private func isDiscarded(_ id: String) async throws {
     for change in try await list.changes()
     where references(of: change).contains(id) {
       try await list.update(change.id) { $0?.hasNoTarget() }
@@ -244,6 +313,10 @@ final class Sender: Sendable {
   /// A row goes out after the new rows that it points at. When they point at
   /// each other, none of them waits.
   private func isHeld(_ change: UnsentChange, in all: [UnsentChange]) -> Bool {
+    let discarding = state.withLock { $0.discarding }
+    if references(of: change).contains(where: discarding.contains) {
+      return true
+    }
     let new = Dictionary(
       all.filter { $0.isNew && !$0.isRemoval }.map { ($0.id, $0) }
     ) { first, _ in first }
@@ -272,9 +345,7 @@ extension UnsentChange {
   /// Both changed the same: what the server has stands. The other changes of
   /// the row still go out. Without a row of theirs it does nothing.
   public func takeTheirs(_ x: Context) async throws {
-    let isChoice =
-      [.CONFLICT, .REMOVED_ROW, .CHANGED_ROW].contains(waitsFor)
-    guard let sender = x.sender, isChoice else { return }
+    guard let sender = x.sender, waitsFor.isChoice else { return }
     try await sender.forwarder(daoKey)?.takeTheirs(self, by: sender)
   }
 

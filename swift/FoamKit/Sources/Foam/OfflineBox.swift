@@ -155,6 +155,7 @@ public struct CachingBox: Box {
   /// be reached.
   let onReach: @Sendable (Bool) -> Void
   public var userId: Int? { delegate.userId }
+  public var address: URL? { delegate.address }
 
   public init(
     _ delegate: any Box,
@@ -239,6 +240,7 @@ public struct OfflineBox: Box {
   let cached: CacheOnlyBox
   public var live: any Box { delegate }
   public var userId: Int? { delegate.userId }
+  public var address: URL? { delegate.address }
 
   public init(_ delegate: any Box, cache: AnswerCache) {
     self.delegate = delegate

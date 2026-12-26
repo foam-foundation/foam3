@@ -30,7 +30,9 @@ public struct Context: Sendable {
     self.models = models
     self.storage = storage
     if let userId = box.userId {
-      storage.belong(to: userId)
+      storage.belong(
+        to: FileSystemStorage.Owner(userId: userId, address: box.address)
+      )
       sender = Sender(box: box, userId: userId, storage: storage)
     } else {
       sender = nil
@@ -104,12 +106,17 @@ public struct Context: Sendable {
       args: [.string(permission)],
       isRead: true
     )
-    guard keepsAnswers else {
-      return Bool(json: try await box.send(message)) ?? false
-    }
+    return Bool(json: try await kept.box.send(message)) ?? false
+  }
+
+  /// This context, and the phone also keeps each answer of the server for the
+  /// time with no connection, when the app has a DAO that works without one.
+  package var kept: Context {
+    guard keepsAnswers else { return self }
     let cache = AnswerCache(storage: storage)
-    let kept = OfflineBox(CachingBox(box, cache: cache), cache: cache)
-    return Bool(json: try await kept.send(message)) ?? false
+    var kept = self
+    kept.box = OfflineBox(CachingBox(box, cache: cache), cache: cache)
+    return kept
   }
 
   /// The files are of one person, so somebody has to know who that is.

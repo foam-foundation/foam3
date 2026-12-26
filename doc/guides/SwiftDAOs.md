@@ -53,6 +53,8 @@ let server = SessionClientBox(http, sessionId: session, userId: user.id)
 
 With no `userId`, nothing waits: a save with no connection is an error, and the log says why.
 
+A list with a cache also keeps the currencies of its amounts on the phone.
+
 ## What a person sees
 
 Dana closes the "North gate" with no signal. She saves as always, and the row gets a mark. At the desk, Sam renames the gate to "Main gate". When Dana has a signal again, her change goes out by itself. Both now see "Main gate", closed.
@@ -69,7 +71,7 @@ If both changed the same thing, nobody's work is overwritten. The app asks:
 | the answer to a save got lost | it looks at the server's row, and does not send the change twice |
 | the server refuses a change | the change waits with the server's reason. The other changes still go out |
 | a gate belongs to a new barn, and the barn is not sent yet | the gate waits for the barn |
-| the person discards that new barn | it asks about the gate |
+| the person discards or deletes that new barn | it asks about the gate |
 
 FoamUI's screens do all of this. They send what waits when a screen opens, when the person comes back to the app or pulls the list, and when the connection is back. While the app is closed, nothing is sent.
 
@@ -144,13 +146,15 @@ edited.name = "Main gate"
 try await x.gateDAO.put(edited, startedFrom: gate)
 ```
 
+With `saf` and no `cache`, the phone has no row to compare with, so it takes the row that the server has at that moment. With no connection, the app asks about each difference later.
+
 ## When a person signs out
 
 ```swift
 x.storage.clear()
 ```
 
-This deletes the copies. Changes that were not sent stay on the phone, and only the same person sees them again. Files of both kinds are locked with the phone, and are in no backup.
+This deletes the copies. Changes that were not sent stay on the phone, and only the same person on the same server sees them again. Files of both kinds are locked with the phone, and are in no backup.
 
 ## The same names as in foam3
 

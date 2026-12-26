@@ -52,13 +52,27 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     guard !start.isNew || Self.setID(&row) else {
       return try await delegate.put(object)
     }
-    let id = UnsentChange.id(daoKey, row.key), daoKey = daoKey, wanted = row
+    let id = UnsentChange.id(daoKey, row.key)
+    return try await sender.awaiting(id) { save in
+      try await put(row, id, from: start, as: save, by: sender)
+    }
+  }
+
+  private func put(
+    _ row: Of,
+    _ id: String,
+    from start: UnsentChange.Start<Of>,
+    as save: UUID,
+    by sender: Sender
+  ) async throws -> Of {
+    let daoKey = daoKey
     let (old, new) = try await sender.list.update(id) { change in
       let old = change
-      change = UnsentChange.edit(old, daoKey, from: start, to: wanted)
+      change = UnsentChange.edit(old, daoKey, from: start, to: row)
       return (old, change)
     }
     guard let new else { return try await unchanged(row) }
+    sender.isWritten(new, by: save)
     let answer = try await send(new, over: old, by: sender)
     if case .saved(let json) = answer, let saved = Of(json: json) {
       return saved
@@ -71,11 +85,12 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
   }
 
   /// Without a copy nobody knows whether a row is new, so the server is asked.
+  /// A plain save of a row then starts from the server's row of this moment.
   private func start(of row: Of) async -> UnsentChange.Start<Of> {
     let start = Edit.start(of: row)
     guard case .unknown = start else { return start }
     do {
-      return try await delegate.live.find(row.objectID) == nil ? .new : start
+      return try await delegate.live.find(row.objectID).map { .row($0) } ?? .new
     } catch { return start }
   }
 
@@ -86,14 +101,32 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
 
   public func remove(_ object: Of) async throws {
     guard let sender else { return try await delegate.remove(object) }
-    let start = Edit.start(of: object).row ?? object, daoKey = daoKey
     let id = UnsentChange.id(daoKey, object.key)
-    let (old, new) = try await sender.list.update(id) { change in
-      let old = change
-      change = UnsentChange.removal(old, daoKey, of: start)
-      return (old, change)
+    try await sender.awaiting(id) { save in
+      try await remove(object, id, as: save, by: sender)
     }
-    if let new { _ = try await send(new, over: old, by: sender) }
+  }
+
+  private func remove(
+    _ object: Of,
+    _ id: String,
+    as save: UUID,
+    by sender: Sender
+  ) async throws {
+    let start = Edit.start(of: object).row ?? object, daoKey = daoKey
+    var old: UnsentChange?, new: UnsentChange?
+    try await sender.discarding(id) {
+      (old, new) = try await sender.list.update(id) { change in
+        let old = change
+        change = UnsentChange.removal(old, daoKey, of: start)
+        return (old, change)
+      }
+      return old != nil && new == nil
+    }
+    if let new {
+      sender.isWritten(new, by: save)
+      _ = try await send(new, over: old, by: sender)
+    }
   }
 
   /// Sends a change while the person waits. When the server refuses it, the
@@ -106,10 +139,20 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     let answer = await sender.forward(new.id, self)
     switch answer {
     case .refused(let error, let edits):
+      // the refusal can be about a newer edit that joined this one. Whoever
+      // made that edit takes it back, and then this one goes again
+      if edits != new.edits {
+        // in this order: the newer save ends after it took its edit back
+        let isAwaited = sender.hasNewerSave(than: new)
+        let now = try await sender.list.rows.find(new.id)
+        if isAwaited || now?.edits == new.edits {
+          return try await send(new, over: old, by: sender)
+        }
+      }
       try await sender.list.update(new.id) { change in
         // a newer edit is on its way already
         guard change?.edits == edits else { return }
-        if old?.waitsFor == .REFUSAL {
+        if old?.waitsFor == .REFUSAL || edits != new.edits {
           change?.isRefused(error)
         } else {
           change = old
@@ -284,16 +327,18 @@ extension StoreAndForwardDAO {
 
   /// The change goes, and the row is again what the server has.
   func giveUp(_ shown: UnsentChange, by sender: Sender) async throws {
-    guard try await sender.list.replace(shown, { $0 = nil }) != nil else {
-      return
+    var isDecided = false
+    try await sender.discarding(shown.id) {
+      isDecided = try await sender.list.replace(shown, { $0 = nil }) != nil
+      return isDecided && shown.isNew
     }
+    guard isDecided else { return }
     let known = shown.theirs.isNull ? shown.before : shown.theirs
     if known.isNull || shown.waitsFor == .REMOVED_ROW {
       _ = isRemoved(shown.id, sender.list)
     } else {
       sender.list.tell(daoKey, .put(known))
     }
-    if shown.isNew { try await sender.isDiscarded(shown.id) }
     if let there = try? await delegate.live.find(
       shown.objectID(in: Of.self)
     ) {

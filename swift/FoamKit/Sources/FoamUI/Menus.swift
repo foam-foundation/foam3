@@ -204,7 +204,7 @@ public struct DAOMenus: View {
       }
     }
     .unsentBar()
-    .keepsInStep(names.unsent)
+    .keepsInStep(names)
     .environment(names)
     .task { await load() }
   }

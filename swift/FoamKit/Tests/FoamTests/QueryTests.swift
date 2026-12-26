@@ -329,7 +329,8 @@ private struct Names: Sink {
     var stall = threeStalls[1]
     stall[Stall.NAME] = "Yew"
     #expect(try await dao.count() == 3)  // a copy is filled
-    var events = dao.where(EQ(Stall.ID_, 1)).listen().makeAsyncIterator()
+    var events = dao.where(EQ(Stall.ID_, stall[Stall.ID_])).listen()
+      .makeAsyncIterator()
     #expect(try await events.next() == .reset)
     try await dao.put(stall)
     #expect(try await events.next() == .put(stall.json))

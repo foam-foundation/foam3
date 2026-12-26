@@ -610,6 +610,21 @@ foam.CLASS({
       name: 'here',
       transient: true,
       factory: function() { return this.planDAO; }
+    },
+    {
+      class: 'String',
+      name: 'badge',
+      factory: function() { return this.user + '!'; }
+    },
+    {
+      class: 'String',
+      name: 'shout',
+      expression: function(user) { return user.toUpperCase(); }
+    },
+    {
+      class: 'String',
+      name: 'loud',
+      factory: function() { return this.shout; }
     }
   ],
   methods: [ function makeName() { return 'Ticket'; } ]
@@ -645,8 +660,9 @@ test('a factory runs on the phone when it needs only the values of the row, and 
   assert.equal(written('tags'), null, 'only its class has a factory');
   assert.equal(written('here'), null, 'the phone does not have it');
   assert.deepEqual(said, []);
-  [ 'plan', 'user', 'made', 'given', 'again', 'first', 'token' ]
-    .forEach(name => assert.equal(written(name), null, name));
+  [
+    'plan', 'user', 'made', 'given', 'again', 'first', 'token', 'badge', 'loud'
+  ].forEach(name => assert.equal(written(name), null, name));
   const why = name => said.find(warning =>
     warning.startsWith(`test.functions.Ticket.${name}.factory: `));
   assert.match(why('plan'), /planDAO/);
@@ -656,7 +672,9 @@ test('a factory runs on the phone when it needs only the values of the row, and 
   assert.match(why('again'), /it reads itself/);
   assert.match(why('first'), /its value is a whole object/);
   assert.match(why('token'), /crypto/);
-  assert.equal(said.length, 7);
+  assert.match(why('badge'), /`user`, whose own factory the phone cannot run/);
+  assert.match(why('loud'), /`shout`, whose own factory the phone cannot run/);
+  assert.equal(said.length, 9);
 });
 
 // ---- every function of some models, in FOAM and on the phone, with the same

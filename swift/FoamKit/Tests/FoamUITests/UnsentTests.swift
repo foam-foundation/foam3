@@ -497,6 +497,68 @@ struct UnsentTests {
     #expect(rows.map(\.name) == ["West", "North"])
     #expect(rows.map(\.whatChanged) == ["Barn, new", "Barn, deleted"])
   }
+
+  @Test func whatARefusedChangeLosesIsNotInDoubt() async throws {
+    _ = try await barn()
+    way.breaks(RemoteException(id: "foam.X", message: "No."))
+    await #expect(throws: RemoteException.self) {
+      try await x.barnDAO.put(Barn { $0.name = "West" })
+    }
+    way.breaks()
+    try await x.barnDAO.put(Barn { $0.name = "West" })
+    way.breaks {
+      $0.name == "put_" ? RemoteException(id: "foam.X", message: "No.") : nil
+    }
+    await x.sendUnsent()
+    let change = try #require(try await x.unsent.select().first)
+    #expect(change.waitsFor == .REFUSAL && change.mayHaveArrived)
+    #expect(
+      String(localized: change.whatIsLost)
+        == "The server refused it, so it is lost."
+    )
+  }
+
+  /// Otherwise the page says that somebody else deleted the row.
+  @Test func thePageOfADiscardedNewRowCloses() async throws {
+    _ = try await barn()
+    way.breaks()
+    try await x.barnDAO.put(Barn { $0.name = "West" })
+    var edited = try await barn()
+    edited.name = "Main"
+    try await x.barnDAO.put(edited)
+    let changes = try await x.unsent.orderBy(UnsentChange.CREATED).select()
+    #expect(changes.map { $0.isWithoutRow(after: .giveUp) } == [true, false])
+    #expect(changes.allSatisfy { !$0.isWithoutRow(after: .sendAgain) })
+  }
+
+  @Test func aCopyHasItsAmountsWhenTheAppStartsWithNoConnection() async throws {
+    let way = Way(
+      MemoryBox([
+        "billDAO": [Bill { ($0.id, $0.price, $0.currency) = ("a", 5, "JPY") }],
+        "currencyDAO": [
+          FarmModel.Currency { ($0.id, $0.precision) = ("JPY", 0) }
+        ]
+      ])
+    )
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let start = {
+      ReferenceNames(
+        x: Context(
+          box: way,
+          models: ["billDAO": Bill.self],
+          storage: FileSystemStorage(folder: folder)
+        ).with(EasyDAO(of: Bill.self, daoKey: "billDAO", cache: true))
+      )
+    }
+    // nobody opened the list of bills yet
+    await start().open()
+    way.breaks()
+    let names = start()
+    let bills: any DAO<Bill> = names.x.dao("billDAO")
+    #expect(try await bills.count() == 1)
+    #expect(try await names.currencies.find("JPY")?.precision == 0)
+  }
 }
 
 private nonisolated final class Gateway: Sendable {

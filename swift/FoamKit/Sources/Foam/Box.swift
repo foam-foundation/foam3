@@ -42,6 +42,9 @@ public protocol Box: Sendable {
   func listen(to service: String) -> AsyncThrowingStream<DAOEvent, any Error>
   /// Who is signed in, or nil when nobody is or no box in the chain knows it.
   var userId: Int? { get }
+  /// Where the server is, or nil when no box in the chain knows it. What the
+  /// phone keeps for one server is not used for another.
+  var address: URL? { get }
 }
 
 /// Thrown by `listen` when no box in the chain can report changes.
@@ -50,6 +53,7 @@ public struct ListenUnsupported: Error {}
 extension Box {
   public var live: any Box { self }
   public var userId: Int? { nil }
+  public var address: URL? { nil }
   public func listen(
     to service: String
   ) -> AsyncThrowingStream<DAOEvent, any Error> {
@@ -83,6 +87,7 @@ public struct NotAFoamServer: Error { public init() {} }
 /// here: URLSession has a timeout of its own.
 public struct HTTPBox: Box {
   public let server: URL
+  public var address: URL? { server }
   let http: URLSession
 
   public init(server: URL, http: URLSession = .shared) {
@@ -164,6 +169,7 @@ public struct RetryBox: Box {
   let delegate: any Box
   let pause: Duration
   public var userId: Int? { delegate.userId }
+  public var address: URL? { delegate.address }
 
   public init(_ delegate: any Box, pause: Duration = .milliseconds(400)) {
     self.delegate = delegate
@@ -186,6 +192,7 @@ public struct SessionClientBox: Box {
   let delegate: any Box
   let session: SessionedMessage
   public let userId: Int?
+  public var address: URL? { delegate.address }
   let onExpired: @Sendable () -> Void
 
   /// - userId: whose session it is, once they signed in.

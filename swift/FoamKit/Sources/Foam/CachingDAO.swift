@@ -209,18 +209,20 @@ extension CachingDAO {
     /// The row to show after a save. A change that waits is laid over the row
     /// that is here, which can be newer than the one that was saved.
     func isSaved(_ row: Of) async -> Of {
-      let waiting = try? await src.unsentChanges().first {
-        $0.objId == row.key
-      }
-      let here = try? await rows.find(row.key)
-      let shown = waiting?.laid(over: here) ?? row
-      await rows.mirror(shown, key: row.key)
-      return shown
+      if let shown = await showWaiting(row.key) { return shown }
+      await rows.mirror(row, key: row.key)
+      return row
     }
 
     /// A change of this row that waits already can be another one now.
-    func isRefused(_ key: String) async {
-      if let here = try? await rows.find(key) { _ = await isSaved(here) }
+    func isRefused(_ key: String) async { _ = await showWaiting(key) }
+
+    private func showWaiting(_ key: String) async -> Of? {
+      let waiting = try? await src.unsentChanges().first { $0.objId == key }
+      let here = try? await rows.find(key)
+      guard let shown = waiting?.laid(over: here) else { return nil }
+      await rows.show(shown, key: key)
+      return shown
     }
 
     /// Reads the source again when there is a copy of it. While it runs, a read

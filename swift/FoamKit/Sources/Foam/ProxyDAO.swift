@@ -135,6 +135,28 @@ struct FilteredDAO<Of: FObject>: ProxyDAO {
     )
   }
 
+  /// A row that does not belong here (any more) is reported as removed, so that
+  /// a cache lets go of it. foam3's PredicatedSink does not report it at all.
+  func listen() -> AsyncThrowingStream<DAOEvent, any Error> {
+    let all = delegate.listen()
+    return AsyncThrowingStream { events in
+      let work = Task {
+        do {
+          for try await event in all { events.yield(filtered(event)) }
+          events.finish()
+        } catch { events.finish(throwing: error) }
+      }
+      events.onTermination = { _ in work.cancel() }
+    }
+  }
+
+  private func filtered(_ event: DAOEvent) -> DAOEvent {
+    guard case .put(let json) = event, let row = Of(json: json),
+      (try? predicate.f(row)) == false
+    else { return event }
+    return .remove(json)
+  }
+
   private func both(_ other: Predicate?) -> Predicate {
     other.map { AND(predicate, $0) } ?? predicate
   }

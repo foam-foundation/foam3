@@ -163,7 +163,7 @@ struct DAOView<Of: FObject>: View {
       .navigationTitle(Text(verbatim: title))
       .searches(list)
       .unsentBar()
-      .keepsInStep(names.unsent)
+      .keepsInStep(names)
       .refreshable {
         await names.unsent.send()
         await list.refresh()

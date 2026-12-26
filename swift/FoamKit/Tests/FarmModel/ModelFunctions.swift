@@ -141,8 +141,8 @@ put("foam.core.auth.User.INVALID_LAST_NAME", "Invalid characters in last name: "
 defineFunction("com.example.farm.Post.toSummary", "com.example.farm.Post", [], function toSummary() {
       return '#' + (this.paintedNumber || this.id) + ' ' + this.type.label;
     });
-defineFunction("com.example.farm.Bill.title.factory", "com.example.farm.Bill", [], function() { return 'Bill for ' + this.payer; });
 defineFunction("com.example.farm.Bill.payer.factory", "com.example.farm.Bill", [], function() { return 'Dana'; });
+defineFunction("com.example.farm.Bill.title.factory", "com.example.farm.Bill", [], function() { return 'Bill for ' + this.payer; });
 defineFunction("com.example.farm.Bill.day.factory", "com.example.farm.Bill", [], function() { return new Date(); }, day);
 defineFunction("com.example.farm.Bill.wood.factory", "com.example.farm.Bill", [], function() { return this.Wood.OTHER; });
 defineFunction("com.example.farm.Bill.barnId.factory", "com.example.farm.Bill", [], function() { return 'south'; });

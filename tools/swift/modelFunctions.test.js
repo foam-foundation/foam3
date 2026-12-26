@@ -397,7 +397,7 @@ test('a property that the phone cannot work out is there only when it travels', 
   );
   assert.equal(written.whole, null);
   [
-    /whole.*it reads itself/,
+    /whole.*it uses `this` in a way that the phone cannot follow/,
     /hen.*it reads the property `egg`/,
     /egg.*it reads itself/,
     /soon.*it reads `__context__`, which is not a property/,
@@ -426,6 +426,102 @@ test('a function that reads nothing is replaced with its result', () => {
   assert.equal(ofPlan.settle(function() { return true; }), true);
   const late = function() { return Date.now(); };
   assert.equal(ofPlan.settle(late), late);
+});
+
+foam.CLASS({
+  package: 'test.functions',
+  name: 'Tack',
+  constants: { BAD: 'Bad' },
+  properties: [
+    { class: 'String', name: 'name' },
+    { class: 'Int', name: 'minBalance' },
+    { class: 'Int', name: 'limit' },
+    { class: 'Enum', of: 'test.functions.Kind', name: 'kind' }
+  ],
+  methods: [ function isBare() { return ! this.name; } ]
+});
+const Tack = foam.lookup('test.functions.Tack');
+
+test('a function that uses `this` in a way that cannot be followed is not written', () => {
+  const warned = [],
+        own = modelFunctions(foam, warning => warned.push(warning)),
+        of = own.of(Tack),
+        lost = [
+          function(name) { const { BAD } = this; if ( ! name ) return BAD; },
+          function(name) { var key = 'BAD'; if ( ! name ) return this[key]; },
+          function(name) { var self; self = this; if ( ! name ) return self.BAD; },
+          function(name) { var BAD; ({ BAD } = this); return BAD; },
+          function(name) { var self = this; self = self || {}; return self.BAD; },
+          function(name) { var self = name ? this : {}; return self.BAD; },
+          function(name) { return [ this ].map(function(t) { return t.BAD; }); },
+          function(name) { return Object.keys(this); },
+          function(name) { return String.call(this, name); },
+          function(kind) { const { isLong } = kind; return isLong; },
+          function(kind) { var key = 'isLong'; return this.kind[key]; },
+          function(kind) { var k; k = this.kind; return k.isLong; }
+        ];
+  lost.forEach((code, i) =>
+    assert.equal(of.write('lost' + i, code), null, String(code)));
+  assert.equal(warned.length, lost.length, warned.join('\n'));
+});
+
+test('`this` may go to a function whose code is read as well', () => {
+  const warned = [],
+        own = modelFunctions(foam, warning => warned.push(warning)),
+        of = own.of(Tack),
+        followed = [
+          function(name) { return this.isBare.call(this); },
+          function(name) {
+            return [ 1 ].some(function() { return ! this.name; }, this);
+          },
+          function(name) {
+            return [ 1 ].some(function() { return ! this.name; }.bind(this));
+          },
+          function(name) { var a = this, b = a; return ! b.name; }
+        ];
+  followed.forEach((code, i) => of.write('followed' + i, code));
+  assert.deepEqual(warned, []);
+  const call = phone(own);
+  followed.forEach((code, i) => assert.equal(
+    call('test.functions.Tack.followed' + i, { name: '' }),
+    true,
+    String(code)
+  ));
+});
+
+test('a query keeps a property with a capital A or B in its name', () => {
+  foam.CLASS({
+    package: 'test.functions',
+    name: 'Account',
+    messages: [ { name: 'LOW', message: 'Low' } ],
+    properties: [
+      { class: 'Int', name: 'minBalance' },
+      { class: 'Int', name: 'maxAmount' },
+      {
+        class: 'Int',
+        name: 'limit',
+        validationPredicates: [
+          { query: 'minBalance<limit', errorMessage: 'LOW' },
+          { query: 'maxAmount>minBalance', errorMessage: 'LOW' }
+        ]
+      }
+    ]
+  });
+  const warned = [],
+        own = modelFunctions(foam, warning => warned.push(warning)),
+        Account = foam.lookup('test.functions.Account');
+  own.of(Account).writeChecks(Account.getAxiomByName('limit'));
+  assert.deepEqual(warned, []);
+  const call = phone(own),
+        row = { minBalance: 5, maxAmount: 9, limit: 3 };
+  assert.equal(
+    call('test.functions.Account.limit.validationPredicates', row),
+    'Low'
+  );
+  assert.equal(
+    call('test.functions.Account.limit.validationPredicates1', row),
+    null
+  );
 });
 
 // ---- every function of some models, in FOAM and on the phone, with the same

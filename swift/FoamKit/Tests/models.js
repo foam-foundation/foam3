@@ -6,7 +6,7 @@
 
 // The models of the tests of FoamUI. tools/SwiftMaker.js reads this and writes
 // FarmModel/. After a change, in foam3's folder:
-// node tools/build.js -Tswift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift
+// node tools/build.js -TSwift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift
 const M = 'com.example.farm.';
 
 module.exports = {

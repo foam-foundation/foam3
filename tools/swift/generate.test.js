@@ -945,3 +945,149 @@ test('a name that is a word of Swift is marked', () => {
   assert.match(swift.get('Shift.swift'), /public var `break`: Int/);
   assert.match(swift.get('Pause.swift'), /case `default` = 0/);
 });
+
+test('a new row starts with the `value` of each property, and the build warns when it cannot', () => {
+  foam.CLASS({
+    package: 'test.values',
+    name: 'Barn',
+    properties: [ { class: 'String', name: 'id' } ]
+  });
+  foam.CLASS({
+    package: 'test.values',
+    name: 'Stall',
+    properties: [
+      { class: 'String', name: 'id' },
+      { class: 'Reference', of: 'test.values.Barn', name: 'barn', value: 'main' },
+      { class: 'StringArray', name: 'tags', value: [ 'a', 'b' ] },
+      { class: 'Array', name: 'list', value: [ 1, true ] },
+      { class: 'FloatArray', name: 'sizes', value: [ 1.5 ] },
+      { name: 'free', value: 'hay' },
+      { name: 'count', value: 7 },
+      { name: 'map', value: { a: [ null, 1.5 ] } },
+      { name: 'none', value: {} },
+      { class: 'Date', name: 'built', value: '2026-01-02' },
+      { class: 'DateTime', name: 'seen', value: 5 },
+      { name: 'pattern', value: /a/ }
+    ]
+  });
+  const warned = [],
+        stall = generate(
+          foam,
+          root,
+          {
+            models: [ 'test.values.Barn', 'test.values.Stall' ],
+            daos: [], services: [], themes: [], colors: []
+          },
+          warning => warned.push(warning)
+        ).get('Stall.swift');
+  const value = name =>
+    new RegExp(`= Property\\("${name}", of: classInfo, value: (.*), label: `)
+      .exec(stall)[1];
+  assert.deepEqual(
+    [ 'barn', 'tags', 'list', 'sizes', 'free', 'count', 'map', 'none' ]
+      .map(value),
+    [
+      '"main"', '["a", "b"]', '[.int(1), .bool(true)]', '[1.5]',
+      '.string("hay")', '.int(7)',
+      '.object(["a": .array([.null, .double(1.5)])])', '.object([:])'
+    ]
+  );
+  assert.deepEqual(
+    [ 'built', 'seen', 'pattern' ].map(value),
+    [ 'nil', 'nil', '.null' ]
+  );
+  assert.deepEqual(
+    warned.map(warning => warning.split(':')[0]),
+    [
+      'test.values.Stall.built.value',
+      'test.values.Stall.seen.value',
+      'test.values.Stall.pattern.value'
+    ]
+  );
+});
+
+test('a relationship is left out when the app does not take its reference', () => {
+  foam.CLASS({
+    package: 'test.only',
+    name: 'Barn',
+    properties: [ { class: 'String', name: 'id' } ]
+  });
+  foam.CLASS({
+    package: 'test.only',
+    name: 'Gate',
+    properties: [ { class: 'String', name: 'id' } ]
+  });
+  foam.CLASS({
+    package: 'test.only',
+    name: 'Door',
+    properties: [ { class: 'String', name: 'id' } ]
+  });
+  const barn = {
+    sourceModel: 'test.only.Barn',
+    oneWay: true
+  };
+  foam.RELATIONSHIP({
+    ...barn,
+    targetModel: 'test.only.Gate',
+    forwardName: 'gates',
+    inverseName: 'barn',
+    targetDAOKey: 'gateDAO'
+  });
+  foam.RELATIONSHIP({
+    ...barn,
+    targetModel: 'test.only.Door',
+    forwardName: 'doors',
+    inverseName: 'barns',
+    cardinality: '*:*',
+    targetDAOKey: 'doorDAO'
+  });
+  const warned = [],
+        files = generate(
+          foam,
+          root,
+          {
+            models: [
+              'test.only.Barn',
+              'test.only.Door',
+              { id: 'test.only.Gate', only: [ 'id' ] },
+              { id: 'test.only.BarnDoorJunction', only: [ 'sourceId' ] }
+            ],
+            daos: [
+              { name: 'gateDAO', of: 'test.only.Gate' },
+              { name: 'doorDAO', of: 'test.only.Door' },
+              { name: 'barnDoorJunctionDAO', of: 'test.only.BarnDoorJunction' }
+            ],
+            services: [], themes: [], colors: []
+          },
+          warning => warned.push(warning)
+        );
+  assert.doesNotMatch(files.get('Barn.swift'), /Relationship\(/);
+  assert.match(warned.join('\n'), /Barn\.gates: .*`barn` of Gate/);
+  assert.match(warned.join('\n'), /Barn\.doors: .*`targetId` of BarnDoorJunction/);
+});
+
+test('a class that is renamed only by its capitals keeps its file', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-')),
+        text = files.get('Note.swift');
+  fs.writeFileSync(path.join(folder, 'Dao.swift'), text);
+  const renamed = new Map([ [ 'DAO.swift', text ] ]),
+        { old, gone } = stale(folder, renamed);
+  update(folder, renamed, old, gone);
+  assert.deepEqual(fs.readdirSync(folder), [ 'DAO.swift' ]);
+});
+
+// Linux tells the capitals of a file name apart, a Mac does not
+test('each -T in the texts is a tooling file, with the same capitals', () => {
+  const tooling = fs.readdirSync(path.join(root, 'tools'));
+  const texts = [
+    'tools/SwiftMaker.js', 'tools/SwiftTooling.js', 'swift/demo/README.md',
+    'swift/demo/barns.js', 'swift/FoamKit/Tests/models.js',
+    '.github/workflows/swift.yml', 'doc/guides/SwiftFirstApp.md',
+    'doc/guides/SwiftInside.md', 'doc/guides/SwiftModelWords.md'
+  ];
+  const wrong = texts.flatMap(file =>
+    [ ...fs.readFileSync(path.join(root, file), 'utf8').matchAll(/ -T(\w+)/g) ]
+      .filter(([ , name ]) => ! tooling.includes(name + 'Tooling.js'))
+      .map(([ found ]) => `${file}:${found}`));
+  assert.deepEqual(wrong, []);
+});

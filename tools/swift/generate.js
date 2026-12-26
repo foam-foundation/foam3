@@ -157,9 +157,10 @@ function stale(folder, files) {
  */
 function update(folder, files, old, gone) {
   fs.mkdirSync(folder, { recursive: true });
+  // first: to a Mac, `Dao.swift` and `DAO.swift` are one file
+  gone.forEach(name => fs.unlinkSync(path.join(folder, name)));
   old.forEach(name =>
     fs.writeFileSync(path.join(folder, name), files.get(name)));
-  gone.forEach(name => fs.unlinkSync(path.join(folder, name)));
 }
 
 module.exports = { generate, stale, update };

@@ -34,7 +34,7 @@ New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=P
 | Part | Where | What it does |
 |---|---|---|
 | the maker | `foam3/tools/SwiftMaker.js`, `foam3/tools/swift/` | reads the models in the build, writes Swift |
-| the build task | `foam3/tools/SwiftTooling.js` | gives `build.js -Tswift` its flags |
+| the build task | `foam3/tools/SwiftTooling.js` | gives `build.js -TSwift` its flags |
 | `Foam` | `foam3/swift/FoamKit/Sources/Foam` | rows, properties, DAOs, boxes, the functions of the model. No screens |
 | `FoamUI` | `foam3/swift/FoamKit/Sources/FoamUI` | the list, the record page, the form, in SwiftUI |
 | the made files | a folder of the app, such as `ios/Barns/Model` | one Swift file for each class. Never changed by hand |
@@ -64,7 +64,7 @@ public static let HORSES: Property<Int> = Property("horses", of: classInfo, valu
 
 `HORSES` is a value that you can pass on, as `Barn.HORSES` is in JavaScript. A screen gets the list of properties and asks each one. A query uses the same value: `EQ(Gate.BARN_ID, barn.id)`.
 
-**A new kind of property.** The Swift type of a property class is a refinement, as `javaType` is. It stands in `tools/swift/refinements.js`, in the package `foam.swift.refines`. A property class with no Swift type of its own becomes `JSON`: the value travels, and nobody can type it.
+**A new kind of property.** The Swift type of a property class is a refinement, as `javaType` is. It stands in `tools/swift/refinements.js`, in the package `foam.swift.refines`. A property class with no Swift type of its own becomes `JSON`: the value travels, and nobody can type it. The refinement also says how the `value` of a property is written in Swift.
 
 **Two uses in a build.** `--swift` writes. `--swift-check` writes nothing, and stops with an error when a file on disk is old. That one is for CI.
 
@@ -74,7 +74,7 @@ public static let HORSES: Property<Int> = Property("horses", of: classInfo, valu
 
 **The answer.** iOS has a JavaScript engine of its own, called JavaScriptCore. So the function runs on the phone as it stands in the model.
 
-The function alone is not enough: this one says `this.TOO_MANY`, which is a message of the model. So the maker reads the function (with uglify-js, which foam3 has already) and takes along what it names: enums, messages, constants, helper functions, and what those name in turn. This is the text that the phone gets for our line:
+The function alone is not enough: this one says `this.TOO_MANY`, which is a message of the model. So the maker reads the function (with uglify-js, which foam3 has already) and takes along what it names: enums, messages, constants, helper functions, and what those name in turn. So it must see each name: `this.TOO_MANY`, or `var self = this; self.TOO_MANY`. When `this` goes where the maker cannot see the names, as in `this[key]`, the function is not written. This is the text that the phone gets for our line:
 
 ```text
 put("com.example.barns.Barn.prototype.TOO_MANY", "There are more horses than stalls.");
@@ -183,12 +183,12 @@ node --test tools/swift/*.test.js
 (cd swift/FoamKit && swift test)
 ```
 
-On 2026-12-25 the first ran 43 tests, and the second ran 141 tests: 48 of `Foam` and 93 of `FoamUI`.
+On 2026-12-25 the first ran 54 tests, and the second ran 141 tests: 48 of `Foam` and 93 of `FoamUI`.
 
 **The models of the tests.** The tests of `FoamUI` use a farm of their own, in `swift/FoamKit/Tests/models`. The maker writes its Swift into `swift/FoamKit/Tests/FarmModel`, and those files are in git, so `swift test` needs no build first. After a change of a test model or of the maker, write them again:
 
 ```sh
-node tools/build.js -Tswift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift
+node tools/build.js -TSwift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift
 ```
 
 The workflow `.github/workflows/swift.yml` fails when they are old.

@@ -119,7 +119,7 @@ module.exports = {
 Now run the maker. This line stands near the end of what it says:
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift
+node foam3/tools/build.js -TSwift --swift-config:ios/barns.js --swift
 ```
 
 ```text
@@ -254,7 +254,7 @@ module.exports = {
 ```
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift
+node foam3/tools/build.js -TSwift --swift-config:ios/barns.js --swift
 ```
 
 The maker says that the phone cannot run two functions of `User`. That is fine here: this app shows no users.
@@ -332,7 +332,7 @@ sed -i '' "s/name: 'built' }/name: 'built' },\n    { class: 'Boolean', name: 'he
 A check can tell you that the Swift is older than the model. It stops with an error, so it fits in a CI job:
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift-check
+node foam3/tools/build.js -TSwift --swift-config:ios/barns.js --swift-check
 ```
 
 ```text
@@ -342,7 +342,7 @@ node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift-check
 Run the maker, and build the app again. The form now has a switch "Heated" with your words under it. The server learns the new property when you start it again.
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift
+node foam3/tools/build.js -TSwift --swift-config:ios/barns.js --swift
 (cd ios && xcodebuild -project Barns.xcodeproj -scheme Barns -destination 'platform=iOS Simulator,name=barns' -derivedDataPath build -quiet build)
 xcrun simctl install barns ios/build/Build/Products/Debug-iphonesimulator/Barns.app
 xcrun simctl launch --terminate-running-process barns com.example.Barns

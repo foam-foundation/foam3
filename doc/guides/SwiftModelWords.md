@@ -131,7 +131,7 @@ The server never sends "Free Stalls", because it is `transient`. The phone works
 
 - A value that the row holds wins, as in FOAM.
 - The phone never saves a worked-out value.
-- A `factory` does not run. A new row starts with the `value` of each property.
+- A `factory` does not run. A new row starts with the `value` of each property. The maker cannot write the `value` of a date or of a nested record. A new row starts without it, and the build says so.
 
 ## Buttons
 
@@ -236,6 +236,10 @@ On the phone, "Seal" is not in the form for a new silo, and read-only for an old
 | it reads the property `open`, which the phone does not have | `open` is `transient`, or the config file leaves it out | send the property, or give it an `expression` |
 | it uses `….barnDAO` | the function needs a DAO, a service or the context | work with values that the row has |
 | it reads itself | the function of a field reads that same field | leave the field itself out |
+| it uses `this` in a way that the phone cannot follow | the function takes `this` apart, reads `this[key]`, gives `this` to another function, or sets `self = this` later | read each value by its name: `this.name` or `var self = this` |
+| it reads from `kind` in a way that the phone cannot follow | an enum or a nested record is taken apart, read as `kind[key]`, or set to a variable later | read by name: `this.kind.label` |
+| the maker cannot write it in Swift | the `value` of a property is a date, a nested record or a pattern | set it on the server, or show the field on the web only |
+| the phone does not have the property `barnId` of Gate | a relationship needs that property, and `only` leaves it out, or it is `transient` | name it in `only` |
 | it needs a permission | an action, a section or a relationship asks for one | show it on the web only |
 | a function decides when it shows | a relationship has a function as its `visibility` | give it a fixed one, or show it on the web only |
 | the app's config file lists no `hatchDAO` | a relationship leads to a DAO that the config file does not name | name the DAO and its class |
@@ -252,6 +256,7 @@ And this is what a person sees then:
 | `toSummary` | the id stands there |
 | `expression` | the value from the server, or no field when it is never sent |
 | `validateObj` | no check on the phone |
+| a `value` that cannot be written | a new row starts without it |
 
 > [!WARNING]
 > **The build does not say everything.** It says nothing about a field with `readPermissionRequired`, or about a `view` that it does not know. Look at the page once after you add one of these.
@@ -483,7 +488,7 @@ let farm = MemoryBox([
 ```
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/barns.js --swift
+node foam3/tools/build.js -TSwift --swift-config:ios/barns.js --swift
 (cd ios && xcodegen)
 (cd ios && xcodebuild -project Barns.xcodeproj -scheme Barns -destination 'platform=iOS Simulator,name=barns' -derivedDataPath build -quiet build)
 xcrun simctl install barns ios/build/Build/Products/Debug-iphonesimulator/Barns.app
@@ -562,7 +567,7 @@ module.exports = {
 ```
 
 ```sh
-node foam3/tools/build.js -Tswift --swift-config:ios/silo.js --swift
+node foam3/tools/build.js -TSwift --swift-config:ios/silo.js --swift
 ```
 
 Between the other lines of the build stand these:

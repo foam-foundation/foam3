@@ -51,13 +51,36 @@ function read(code) {
 }
 
 /**
- * `[ 'foam', 'u2', 'DisplayMode', 'RW' ]` for each thing that the function
- * names, and `[ 'this', 'NO_NAME' ]` for what it uses of its row. An argument
- * of the function is a property of the row: `args` has their names.
+ * Whether `this` goes to a function as its `this`, and the code of that function
+ * is read here too: `this.isLong.call(this)`, `function() {…}.bind(this)` and
+ * `list.some(function() {…}, this)`. `isRow` says that a node is the row.
+ */
+function isHandedOn(node, call, isRow) {
+  if ( ! ( call instanceof uglify.AST_Call &&
+    call.expression instanceof uglify.AST_Dot ) ) return false;
+  const { property, expression } = call.expression,
+        place = call.args.indexOf(node),
+        isWritten = f => f instanceof uglify.AST_Lambda;
+  if ( [ 'apply', 'bind', 'call' ].includes(property) ) {
+    return place === 0 && ( isWritten(expression) ||
+      expression instanceof uglify.AST_Dot && isRow(expression.expression) );
+  }
+  return place === 1 && isWritten(call.args[0]) && [
+    'every', 'filter', 'find', 'findIndex', 'flatMap', 'forEach', 'map', 'some'
+  ].includes(property);
+}
+
+/**
+ * `names` is [ 'foam', 'u2', 'DisplayMode', 'RW' ] for each thing that the
+ * function names, and [ 'this', 'NO_NAME' ] for what it uses of its row. An
+ * argument of the function is a property of the row: `args` has their names.
+ * `isOpen`: the value goes on to where the names read from it cannot be seen,
+ * as in `const { a } = x`, `x[key]` and `y = x`.
  */
 function namesIn(tree, args = []) {
   const found = [],
         shorter = new Map(),
+        assigned = new Set(),
         walk = visit =>
           tree.walk(
             new uglify.TreeWalker(function(node) { visit(node, this); })
@@ -70,7 +93,7 @@ function namesIn(tree, args = []) {
       over.expression === at ; at = over, over = walker.parent(++up) ) {
       parts.push(over.property);
     }
-    return { parts, over };
+    return { parts, at, over };
   };
   const chain = (node, walker) => {
     if ( node instanceof uglify.AST_This ) return [ 'this' ];
@@ -78,22 +101,43 @@ function namesIn(tree, args = []) {
     return shorter.get(node.definition()) ||
       ( node.definition().undeclared ? [ node.name ] : null );
   };
+  const isRow = node => {
+    const names = chain(node);
+    return !! names && names.length === 1 && names[0] === 'this';
+  };
   const collect = visit => walk((node, walker) => {
     const start = chain(node, walker);
     if ( ! start ) return;
-    const { parts, over } = after(node, walker), names = [ ...start, ...parts ];
+    const { parts, at, over } = after(node, walker),
+          names = [ ...start, ...parts ],
+          isBare = names.length === 1 && names[0] === 'this';
     // var Mode = foam.u2.DisplayMode;
-    const isShortName = over instanceof uglify.AST_VarDef &&
+    const isNamed = over instanceof uglify.AST_VarDef &&
       over.name instanceof uglify.AST_SymbolDeclaration &&
-      ( names.length > 1 || names[0] === 'this' );
-    visit(names, isShortName && over.name.definition());
+      ( names.length > 1 || isBare );
+    // a second name for a part of the row stands for it only while it keeps
+    // that value
+    const isShortName = isNamed && ( start[0] !== 'this' ||
+      over.name.definition().orig.length === 1 &&
+      ! assigned.has(over.name.definition()) );
+    if ( isBare && isHandedOn(at, over, isRow) ) return;
+    const isOpen = isNamed && ! isShortName ||
+      over instanceof uglify.AST_VarDef &&
+        over.name instanceof uglify.AST_Destructured ||
+      over instanceof uglify.AST_Assign && over.right === at ||
+      over instanceof uglify.AST_Sub && over.expression === at;
+    visit(names, isShortName && over.name.definition(), isOpen);
   });
+  walk(node => node instanceof uglify.AST_Assign &&
+    node.left instanceof uglify.AST_SymbolRef &&
+    assigned.add(node.left.definition()));
   tree.body[0].body.argnames.forEach((name, i) =>
     args[i] &&
     name.definition &&
     shorter.set(name.definition(), [ 'this', args[i] ]));
   collect((names, definition) => definition && shorter.set(definition, names));
-  collect((names, definition) => definition || found.push(names));
+  collect((names, definition, isOpen) =>
+    definition || found.push({ names, isOpen }));
   return found;
 }
 
@@ -155,9 +199,11 @@ function writeQuery(foam, q) {
     if ( name === 'Not' ) return `! ( ${write(e.arg1)} )`;
     if ( name === 'Has' ) return `has(${write(e.arg1)})`;
     if ( compared[name] ) {
-      return compared[name]
-        .replace('A', () => write(e.arg1))
-        .replace('B', () => write(e.arg2));
+      // in one pass, because the name of a property can have an A or a B
+      return compared[name].replace(
+        /[AB]/g,
+        side => write(side === 'A' ? e.arg1 : e.arg2)
+      );
     }
     return unknown(name);
   };
@@ -339,8 +385,8 @@ function modelFunctions(foam, warn, only = new Map()) {
   }
 
   function takeNames(tree, takeOwn, args) {
-    namesIn(tree, args).forEach(([ first, ...parts ]) => {
-      if ( first === 'this' ) return takeOwn(parts);
+    namesIn(tree, args).forEach(({ names: [ first, ...parts ], isOpen }) => {
+      if ( first === 'this' ) return takeOwn(parts, isOpen);
       if ( IN_JAVASCRIPT.has(first) || IN_TOP.has(first) ) return;
       if ( ! globalThis[first] || ! parts.length ) {
         throw new Error(`it uses ${first}`);
@@ -354,17 +400,26 @@ function modelFunctions(foam, warn, only = new Map()) {
    * is taken along.
    */
   function ofRow(cls, reads) {
-    const own = parts => {
+    const own = (parts, isOpen) => {
       const [ name, ...rest ] = parts,
             axiom = name && cls.getAxiomByName(name),
             there = `${cls.id}.prototype.${name}`;
-      if ( ! name ) return propertiesOf(cls).forEach(p => reads.add(p.name));
+      if ( ! name ) {
+        throw new Error('it uses `this` in a way that the phone cannot follow');
+      }
       if ( name === 'cls_' ) {
         link(there, cls.id);
         return takeFrom(cls, cls.id, rest);
       }
       if ( foam.lang.Property.isInstance(axiom) ) {
         reads.add(name);
+        // not all of an enum or of a nested record is on the phone
+        if ( isOpen && ! rest.length && ( foam.lang.Enum.isInstance(axiom) ||
+          foam.lang.FObjectProperty.isInstance(axiom) ) ) {
+          throw new Error(
+            `it reads from \`${name}\` in a way that the phone cannot follow`
+          );
+        }
         return checkUsed(axiom, rest);
       }
       if ( foam.lang.Requires.isInstance(axiom) ) {
@@ -427,6 +482,7 @@ function modelFunctions(foam, warn, only = new Map()) {
   function of(cls) {
     return {
       properties: propertiesOf(cls),
+      propertiesOf,
       takes: p => isTaken(cls, p),
       workOut: p => workOut(cls, p),
       /** Warns that something of the model is not on the phone, and why. */

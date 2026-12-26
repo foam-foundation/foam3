@@ -57,12 +57,22 @@ function writeMethod(foam, method) {
   return `${doc(method.documentation, '  ')}  public ${isStatic ? 'static ' : ''}func ${named(method.name)}(${args}) -> ${swiftTypeOf(method.type)} {\n${body}\n  }\n`;
 }
 
+/** What a new row starts with: the `value` of the property. */
+function valueOf(p, functions) {
+  if ( p.swiftValue !== null ) return p.swiftValue;
+  functions.leaveOut(
+    `${p.name}.value`,
+    'the maker cannot write it in Swift. A new row starts without it'
+  );
+  return p.swiftEmpty;
+}
+
 function writeClass(foam, cls, { instances, functions, daos }) {
   const name = swiftName(cls.id), properties = functions.properties;
   const hasId = properties.some(p => p.name === 'id');
   // with its type, because a function of a property names that property again
   const constants = properties.map(p =>
-    `  public static let ${constantOf(foam, p)}: Property<${p.swiftType}> = Property("${p.name}", ${p.shortName ? `shortName: "${p.shortName}", ` : ''}of: classInfo, value: ${p.swiftValue}${shownAs(foam, p, functions)})`);
+    `  public static let ${constantOf(foam, p)}: Property<${p.swiftType}> = Property("${p.name}", ${p.shortName ? `shortName: "${p.shortName}", ` : ''}of: classInfo, value: ${valueOf(p, functions)}${shownAs(foam, p, functions)})`);
   const accessors = properties.map(p => {
     const constant = 'Self.' + constantOf(foam, p);
     return `${doc(p.documentation, '  ')}  public var ${named(p.name)}: ${p.swiftType} { get { self[${constant}] }${travels(p) ? ` set { self[${constant}] = newValue }` : ''} }`;

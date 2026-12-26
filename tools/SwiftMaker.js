@@ -33,7 +33,7 @@ exports.init = function() {
   this.adaptOrCreateArgs(X, exports.args);
   if ( ! X.swiftConfig ) {
     this.error(
-      '[Swift] No config file. Name it: node foam3/tools/build.js -Tswift --swift-config:<file.js> --swift'
+      '[Swift] No config file. Name it: node foam3/tools/build.js -TSwift --swift-config:<file.js> --swift'
     );
   }
 

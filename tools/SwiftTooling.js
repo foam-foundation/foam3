@@ -6,8 +6,8 @@
 
 /**
    Writes the Swift files of an app from its FOAM models: models, DAOs, services and colors (doc/guides/SwiftInside.md).
-   usage: node foam3/tools/build.js -Tswift --swift-config:<file.js> --swift
-          node foam3/tools/build.js -Tswift --swift-config:<file.js> --swift-check
+   usage: node foam3/tools/build.js -TSwift --swift-config:<file.js> --swift
+          node foam3/tools/build.js -TSwift --swift-config:<file.js> --swift-check
 */
 foam.POM({
   name: 'swift',

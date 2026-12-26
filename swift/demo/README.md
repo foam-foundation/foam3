@@ -15,7 +15,7 @@ Run these commands in foam3's folder.
 
 ```sh
 # 1. write the Swift files of the models into swift/demo/Barns/Model
-node tools/build.js -Tswift --poms:pom,swift/demo/models/pom --swift-config:swift/demo/barns.js --swift
+node tools/build.js -TSwift --poms:pom,swift/demo/models/pom --swift-config:swift/demo/barns.js --swift
 
 # 2. make the Xcode project
 (cd swift/demo && xcodegen)

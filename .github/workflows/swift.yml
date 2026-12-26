@@ -23,12 +23,12 @@ jobs:
         with: { node-version: '24', cache: 'npm' }
       - run: npm ci
       - name: The Swift files of the test models are up to date
-        run: node tools/build.js -Tswift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift-check
+        run: node tools/build.js -TSwift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift-check
       - name: The two packages
         run: swift test
         working-directory: swift/FoamKit
       - name: The demo app, from its models
         run: |
           brew install xcodegen
-          node tools/build.js -Tswift --poms:pom,swift/demo/models/pom --swift-config:swift/demo/barns.js --swift
+          node tools/build.js -TSwift --poms:pom,swift/demo/models/pom --swift-config:swift/demo/barns.js --swift
           (cd swift/demo && xcodegen && xcodebuild -project Barns.xcodeproj -scheme Barns -destination 'generic/platform=iOS Simulator' build)

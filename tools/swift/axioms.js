@@ -308,6 +308,19 @@ function writeRelationships(foam, cls, functions, daos) {
           `the app's config file lists no ${of ? a.junctionDAOKey : a.targetDAOKey}`
         );
       }
+      const ends = pairs ?
+        [ [ pairs, a.sourceProperty ], [ pairs, a.targetProperty ] ] :
+        [ [ of, a.targetPropertyName ] ];
+      // the Swift of a class has no constant for what the phone does not have
+      const absent = ends.find(([ on, name ]) =>
+        ! functions.propertiesOf(on).some(q => q.name === name));
+      if ( absent ) {
+        const [ on, name ] = absent;
+        return functions.leaveOut(
+          p.name,
+          `the phone does not have the property \`${name}\` of ${on.name} (it is transient, or the app's \`only\` list leaves it out)`
+        );
+      }
       const constant = (on, name) =>
         `${swiftName(on.id)}.${constantOf(foam, on.getAxiomByName(name))}`;
       const link = pairs ?

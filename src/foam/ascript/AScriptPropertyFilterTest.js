@@ -4,6 +4,12 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  */
 
+foam.ENUM({
+  package: 'foam.ascript',
+  name: 'AScriptTestStatus',
+  values: [ 'ACTIVE', 'CLOSED' ]
+});
+
 foam.CLASS({
   package: 'foam.ascript',
   name: 'AScriptPropertyFilterTest',
@@ -35,6 +41,7 @@ foam.CLASS({
         // A Date property keeps only the day (noon GMT); a DateTime keeps the time of day the UTC checks need.
         { class: 'DateTime', name: 'stamp' },
         { class: 'Int', name: 'count' },
+        { class: 'Enum', name: 'status', of: 'foam.ascript.AScriptTestStatus' },
         // Named like the TEXT function: TEXT(...) must parse as the call, a bare text as the field.
         { class: 'String', name: 'text' }
       ]
@@ -102,6 +109,39 @@ foam.CLASS({
         'A two-step path still reads the nested object' );
       x.test( this.lookup('outer.inner.code', this.Subject.create()) === null,
         'A path through an unset step is null, got ' + this.lookup('outer.inner.code', this.Subject.create()) );
+
+      var counted = this.Subject.create({ outer: this.Outer.create({ inner: this.Item.create({ code: '07', qty: 5 }) }) });
+      x.test( this.lookup('IF(outer.inner.code = "07", "yes", "no")', counted) === 'yes',
+        'A path compares to a quoted text, got ' + this.lookup('IF(outer.inner.code = "07", "yes", "no")', counted) );
+      x.test( this.lookup('IF(outer.inner.code = "07" and outer.inner.qty >= 5, 1, 2)', counted) === 1,
+        'A path compares to a number, joined by and' );
+      x.test( this.lookup('IF(outer.inner.code != "07", 1, 2)', counted) === 2,
+        'A path compares with != too' );
+      x.test( this.lookup('IF(outer.inner.code = "07", 1, 2)', this.Subject.create()) === 2,
+        'A path through an unset step does not equal the value' );
+      x.test( this.lookup('IF(outer.inner.code != "07", 1, 2)', this.Subject.create()) === 1,
+        'A path through an unset step is not equal to the value' );
+    },
+
+    function compareTests(x) {
+      var subject = this.Subject.create({
+        alpha: '07', count: 7, status: foam.ascript.AScriptTestStatus.ACTIVE,
+        day: new Date(Date.UTC(2025, 2, 29, 12)),
+        outer: this.Outer.create({ inner: this.Item.create({ code: '07', qty: 5 }) }) });
+      var self = this;
+      [ [ 'IF(status = ACTIVE, 1, 2)', 1 ],
+        [ 'IF(status != ACTIVE, 1, 2)', 2 ],
+        [ 'IF(count > 5, 1, 2)', 1 ],
+        [ 'IF(count > 100, 1, 2)', 2 ],
+        [ 'IF(day > 2024-01-01, 1, 2)', 1 ],
+        [ 'IF(alpha = outer.inner.code, 1, 2)', 1 ],
+        [ 'IF(outer.inner.code = alpha, 1, 2)', 1 ],
+        [ 'IF(outer.inner.qty > 5, 1, 2)', 2 ],
+        [ 'IF(outer.inner.qty >= 5, 1, 2)', 1 ],
+        [ 'IF(outer.inner.code = "07", 1, 2)', 1 ]
+      ].forEach(function(c) {
+        x.test( self.lookup(c[0], subject) === c[1], c[0] + ' gives ' + c[1] + ', got ' + self.lookup(c[0], subject) );
+      });
     },
 
     function lookupTests(x) {
@@ -154,6 +194,7 @@ foam.CLASS({
 
       this.lookupTests(x);
       this.pathTests(x);
+      this.compareTests(x);
       this.textTests(x);
       this.dateTests(x);
     }

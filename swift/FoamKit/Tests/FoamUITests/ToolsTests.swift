@@ -162,7 +162,7 @@ private let rows = MemoryBox([
 ])
 
 /// The connection to a server, which can be cut.
-private actor Connection: Box {
+actor Connection: Box {
   private let rows: MemoryBox
   private(set) var writes = 0
   private var isCut = false

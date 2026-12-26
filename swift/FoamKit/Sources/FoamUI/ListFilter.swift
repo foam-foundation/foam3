@@ -36,9 +36,10 @@ struct ValueInUse: Hashable {
 
 extension PropertyInfo {
   /// nil for a field that cannot be filtered: the server does not have a value
-  /// that is worked out here, and cannot compare a nested record.
+  /// that is worked out here, and cannot compare a nested record. An amount of
+  /// money is only more or less than another of the same currency.
   var filterKind: FilterKind? {
-    if expression != nil || name == "id" || view == .password
+    if expression != nil || name == "id" || view == .password || isUnitValue
       || visibility.isHiddenInView
     {
       return nil

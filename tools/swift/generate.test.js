@@ -939,34 +939,78 @@ test('the build says what the phone does with a property that needs a permission
   ]);
 });
 
-test('an amount of money is hidden, and the build says so', () => {
+test('an amount of money knows the property with its unit, and the build warns when it does not', () => {
   foam.CLASS({
     package: 'test.swift',
     name: 'Bill',
     properties: [
       { class: 'String', name: 'id' },
-      { class: 'UnitValue', name: 'price', required: true }
+      { class: 'String', name: 'currency' },
+      {
+        class: 'UnitValue',
+        name: 'price',
+        unitPropName: 'currency',
+        view: 'foam.u2.view.CurrencyInputView',
+        required: true
+      },
+      { class: 'UnitValue', name: 'tax' },
+      { class: 'UnitValue', name: 'tip', unitPropName: 'noSuch' }
     ]
   });
-  const said = [],
-        bill = generate(
-          foam,
-          root,
-          {
-            models: [ 'test.swift.Bill' ],
-            daos: [],
-            services: [],
-            themes: [],
-            colors: []
-          },
-          warning => said.push(warning)
-        ).get(
-          'Bill.swift'
-        );
-  assert.match(bill, /PRICE: .*visibility: Visibility\(\.HIDDEN\)/);
-  assert.ok(
-    said.some(warning => warning.startsWith('test.swift.Bill.price.view: '))
+  const { files, said } = build('test.swift.Bill'),
+        bill = files.get('Bill.swift');
+  assert.match(
+    bill,
+    /PRICE: Property<Int> = .*view: \.unitValue\(unitPropName: "currency"\), isRequired: true\)/
   );
+  assert.match(
+    bill,
+    /TAX: Property<Int> = Property\("tax", of: classInfo, value: 0, label: "Tax"\)/
+  );
+  assert.deepEqual(said, [
+    'test.swift.Bill: the phone does not know the unit of `tax`, `tip`: `unitPropName` names no property that the phone has. It shows the number as it is stored, such as 1200 for $12.00.'
+  ]);
+});
+
+test('a property for an object of any class stays JSON', () => {
+  foam.CLASS({
+    package: 'test.swift',
+    name: 'Holder',
+    properties: [
+      { class: 'String', name: 'id' },
+      { class: 'FObjectProperty', name: 'any' },
+      {
+        class: 'foam.mlang.predicate.PredicateProperty',
+        name: 'predicate'
+      }
+    ]
+  });
+  const { files } = build('test.swift.Holder'),
+        holder = files.get('Holder.swift');
+  assert.match(
+    holder,
+    /ANY: Property<JSON> = Property\("any", of: classInfo, value: \.null/
+  );
+  assert.match(holder, /PREDICATE: Property<JSON> = /);
+  assert.ok(! files.has('FObject.swift') && ! files.has('Predicate.swift'));
+});
+
+test('the models of a Swift package are not public, and it has no file of an app', () => {
+  const files = generate(
+    foam,
+    root,
+    { access: 'internal', models: [ 'test.swift.Note' ] },
+    () => {}
+  );
+  assert.deepEqual([ ...files.keys() ].sort(), [
+    'ModelFunctions.swift',
+    'Mood.swift',
+    'Note.swift',
+    'Place.swift'
+  ]);
+  for ( const [ name, text ] of files ) {
+    assert.doesNotMatch(text, /^\s*public /m, name);
+  }
 });
 
 test('a DAO whose rows have no property id is refused, and a junction is not', () => {

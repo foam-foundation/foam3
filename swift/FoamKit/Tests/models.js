@@ -22,6 +22,7 @@ module.exports = {
     M + 'VisitSignJunction',
     M + 'Horse',
     M + 'Bill',
+    { id: 'foam.lang.Currency', only: [ 'id', 'name', 'precision', 'symbol' ] },
     {
       id: 'foam.core.auth.User',
       only: [ 'id', 'userName', 'firstName', 'lastName', 'email' ]
@@ -38,6 +39,7 @@ module.exports = {
     { name: 'visitSignJunctionDAO', of: M + 'VisitSignJunction' },
     { name: 'horseDAO', of: M + 'Horse' },
     { name: 'billDAO', of: M + 'Bill' },
+    { name: 'currencyDAO', of: 'foam.lang.Currency' },
     { name: 'userDAO', of: 'foam.core.auth.User' }
   ],
 

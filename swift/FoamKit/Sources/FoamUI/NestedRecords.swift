@@ -64,6 +64,7 @@ struct NestedRows<Of: FObject, Value: NestedRecords>: View {
   let property: Property<Value>
   let draft: Draft<Of>
   let canEdit: Bool
+  @Environment(ReferenceNames.self) private var names
 
   var body: some View {
     let records = property.get(draft.draft).records,
@@ -106,15 +107,24 @@ struct NestedRows<Of: FObject, Value: NestedRecords>: View {
       }
     }
     if canEdit {
-      FieldNote(property: property, problem: problem == .nested ? nil : problem)
+      FieldNote(
+        property: property,
+        problem: problem == .nested ? nil : problem?.message
+      )
     }
   }
 
   /// What is wrong in the record at a place, so a person knows which one to
   /// open.
   private func message(at place: Int) -> String? {
-    draft.nestedDraft(property, at: place).firstProblem.map {
-      "\($0.property.label): \($0.what.message)"
+    let nested = draft.nestedDraft(property, at: place)
+    return nested.firstProblem.map { property, problem in
+      let message = names.currencies.message(
+        for: problem,
+        of: property,
+        in: nested.draft
+      )
+      return "\(property.label): \(message)"
     }
   }
 

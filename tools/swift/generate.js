@@ -8,7 +8,7 @@
 // of them are out of date on disk. Run by tools/SwiftMaker.js.
 const fs = require('node:fs');
 const path = require('node:path');
-const { swiftName } = require('./refinements');
+const { isAnyObject, swiftName } = require('./refinements');
 const { daoClass, colors, spaces } = require('./sources');
 const { modelFunctions, writeModelFunctions } = require('./modelFunctions');
 const writer = require('./writer');
@@ -27,7 +27,7 @@ function withNestedClasses(foam, ids, functions) {
     functions.propertiesOf(cls)
       .filter(p =>
         foam.lang.Enum.isInstance(p) ||
-        foam.lang.FObjectProperty.isInstance(p) ||
+        foam.lang.FObjectProperty.isInstance(p) && ! isAnyObject(foam, p) ||
         foam.lang.FObjectArray.isInstance(p))
       .forEach(p => add(p.of.id || p.of));
   };
@@ -53,7 +53,9 @@ function checkId(foam, cls, daoKey) {
 
 /**
  * file name -> Swift text, for the whole app. `warn` is called with each thing
- * in a model that is not on the phone.
+ * in a model that is not on the phone. A Swift package that uses some models
+ * has `access: 'internal'` and no `daos`, `services` or `colors`: an app that
+ * uses the package can then have its own Swift of the same models.
  */
 function generate(foam, root, app, warn) {
   const models = app.models.map(m => typeof m === 'string' ? { id: m } : m),
@@ -72,10 +74,15 @@ function generate(foam, root, app, warn) {
     }
     files.set(
       name + '.swift',
-      HEAD + 'import Foundation\nimport Foam\n\n' + text
+      HEAD +
+      'import Foundation\nimport Foam\n\n' +
+      ( app.access === 'internal' ?
+        text.replace(/^( *)public /gm, '$1') :
+        text )
     );
   };
-  const daos = app.daos.map(d =>
+  const services = app.services || [];
+  const daos = ( app.daos || [] ).map(d =>
     typeof d === 'string' ? { name: d, of: daoClass(root, d) } : d);
   daos.forEach(d => {
     if ( ! chosen.has(d.of) ) {
@@ -108,13 +115,15 @@ function generate(foam, root, app, warn) {
   if ( ! functions.isEmpty ) {
     write('ModelFunctions', writeModelFunctions(functions));
   }
-  app.services.forEach(s =>
+  services.forEach(s =>
     write(swiftName(s.of), writer.writeService(foam, foam.lookup(s.of), s)));
-  write('Context', writer.writeContext(daos, app.services));
-  write(
-    'ColorToken',
-    writer.writeTokens(app.colors.map(colors(foam, root, app)))
-  );
+  if ( app.daos ) write('Context', writer.writeContext(daos, services));
+  if ( app.colors ) {
+    write(
+      'ColorToken',
+      writer.writeTokens(app.colors.map(colors(foam, root, app)))
+    );
+  }
   const steps = spaces(foam, app);
   if ( steps.length ) write('Space', writer.writeSpaces(steps));
   return files;

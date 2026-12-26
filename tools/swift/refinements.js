@@ -36,6 +36,15 @@ function jsonLiteral(value) {
     `.object([${parts.join(', ') || ':'}])`;
 }
 
+/**
+ * Whether an object of any class can be in the property: its `of` is FObject,
+ * or an interface. Swift has no struct for it, so it stays JSON.
+ */
+const isAnyObject = (foam, p) =>
+  foam.lang.FObjectProperty.isInstance(p) &&
+  ( p.of === foam.lang.FObject ||
+    foam.lang.InterfaceModel.isInstance(p.of.model_) );
+
 function define(foam) {
   // Some foam3 models have method bodies for the older support in
   // src/foam/swift, which do not compile here. foam3 builds a class when it is
@@ -117,8 +126,10 @@ function define(foam) {
   );
   property(
     'foam.lang.FObjectProperty',
-    function() { return swiftName(this.of.id) + '?'; },
-    nil
+    function() {
+      return isAnyObject(foam, this) ? 'JSON' : swiftName(this.of.id) + '?';
+    },
+    function() { return isAnyObject(foam, this) ? '.null' : 'nil'; }
   );
   property(
     'foam.lang.FObjectArray',
@@ -181,4 +192,4 @@ function swiftTypeOf(type) {
   return PLAIN_TYPES[type] || swiftName(type);
 }
 
-module.exports = { define, swiftName, swiftTypeOf };
+module.exports = { define, isAnyObject, swiftName, swiftTypeOf };

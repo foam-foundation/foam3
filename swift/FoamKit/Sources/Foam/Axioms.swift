@@ -113,6 +113,10 @@ public enum ViewSpec: Hashable, Sendable {
   case password, email, phone, url
   /// A Date with no time.
   case day
+  /// An amount of money, as a whole number of the smallest unit (foam3's
+  /// UnitValue). `unitPropName` is the property of the row that has the id of
+  /// the currency.
+  case unitValue(unitPropName: String)
   /// Its value is the id of a row in this DAO.
   case reference(daoKey: String)
 }

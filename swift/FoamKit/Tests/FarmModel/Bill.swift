@@ -13,13 +13,15 @@ public struct Bill: FObject, Identifiable {
   public static let WOOD: Property<Wood> = Property("wood", of: classInfo, value: .CEDAR, factory: ModelFunction("com.example.farm.Bill.wood.factory", in: .model, reads: []), label: "Wood")
   public static let BARN_ID: Property<String> = Property("barnId", of: classInfo, value: "", factory: ModelFunction("com.example.farm.Bill.barnId.factory", in: .model, reads: []), label: "Barn", view: .reference(daoKey: "barnDAO"))
   public static let BROKEN: Property<String> = Property("broken", of: classInfo, value: "", factory: ModelFunction("com.example.farm.Bill.broken.factory", in: .model, reads: [WOOD]), label: "Broken")
+  public static let CURRENCY: Property<String> = Property("currency", of: classInfo, value: "", label: "Currency", view: .reference(daoKey: "currencyDAO"))
+  public static let PRICE: Property<Int> = Property("price", of: classInfo, value: 0, label: "Price", view: .unitValue(unitPropName: "currency"), limits: Limits(min: 0, max: 1000000))
   public static let LINES: Property<[BillLine]> = Property("lines", of: classInfo, value: [], label: "Lines")
 
-  public static let properties: [any PropertyInfo] = [ID_, TITLE, PAYER, DAY, WOOD, BARN_ID, BROKEN, LINES]
+  public static let properties: [any PropertyInfo] = [ID_, TITLE, PAYER, DAY, WOOD, BARN_ID, BROKEN, CURRENCY, PRICE, LINES]
   public static let sections: [SectionAxiom<Bill>] = [
-    SectionAxiom(properties: [TITLE, PAYER, DAY, WOOD, BARN_ID, BROKEN, LINES, ID_])
+    SectionAxiom(properties: [TITLE, PAYER, DAY, WOOD, BARN_ID, BROKEN, CURRENCY, PRICE, LINES, ID_])
   ]
-  public static let tableColumns: [any PropertyInfo] = [TITLE, DAY]
+  public static let tableColumns: [any PropertyInfo] = [TITLE, DAY, PRICE]
   public static let searchColumns: [any PropertyInfo] = [TITLE]
 
   public var instance_: Instance
@@ -32,6 +34,8 @@ public struct Bill: FObject, Identifiable {
   public var wood: Wood { get { self[Self.WOOD] } set { self[Self.WOOD] = newValue } }
   public var barnId: String { get { self[Self.BARN_ID] } set { self[Self.BARN_ID] = newValue } }
   public var broken: String { get { self[Self.BROKEN] } set { self[Self.BROKEN] = newValue } }
+  public var currency: String { get { self[Self.CURRENCY] } set { self[Self.CURRENCY] = newValue } }
+  public var price: Int { get { self[Self.PRICE] } set { self[Self.PRICE] = newValue } }
   public var lines: [BillLine] { get { self[Self.LINES] } set { self[Self.LINES] = newValue } }
 
   public func toSummary() -> String { title }

@@ -24,7 +24,7 @@ foam.CLASS({
 
   requires: [ 'com.example.farm.Wood' ],
 
-  tableColumns: [ 'title', 'day' ],
+  tableColumns: [ 'title', 'day', 'price' ],
 
   properties: [
     {
@@ -58,6 +58,19 @@ foam.CLASS({
       class: 'String',
       name: 'broken',
       factory: function() { return this.wood.label.none.at; }
+    },
+    {
+      class: 'Reference',
+      of: 'foam.lang.Currency',
+      name: 'currency',
+      targetDAOKey: 'currencyDAO'
+    },
+    {
+      class: 'UnitValue',
+      name: 'price',
+      unitPropName: 'currency',
+      min: 0,
+      max: 1000000
     },
     { class: 'FObjectArray', of: 'com.example.farm.BillLine', name: 'lines' }
   ],

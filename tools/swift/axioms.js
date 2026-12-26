@@ -23,6 +23,11 @@ const VIEWS = [
   [ 'foam.lang.EMail',       () => '.email' ],
   [ 'foam.lang.PhoneNumber', () => '.phone' ],
   [ 'foam.lang.URL',         () => '.url' ],
+  [
+    'foam.lang.UnitValue',
+    ( p, functions ) => unitOf(p, functions) &&
+      `.unitValue(unitPropName: ${text(p.unitPropName)})`
+  ],
   [ 'foam.lang.DateTime',    () => null ],
   [ 'foam.lang.Date',        () => '.day' ],
   [
@@ -34,12 +39,16 @@ const VIEWS = [
   ]
 ];
 
-function viewOf(foam, p) {
+/** The property that has the unit of an amount, such as its currency. */
+const unitOf = (p, functions) =>
+  functions.properties.find(q => q.name === p.unitPropName);
+
+function viewOf(foam, p, functions) {
   const found = VIEWS.find(([ id ]) => {
     const cls = foam.lookup(id, true);
     return cls && cls.isInstance(p);
   });
-  return found && found[1](p) || null;
+  return found && found[1](p, functions) || null;
 }
 
 /** The class of a view, as a model can give it. */
@@ -55,9 +64,13 @@ function classOfView(view) {
  * maker reads that view, or it is the one that U2 has for the class of the
  * property.
  */
-function hasViewOf(foam, p) {
+function hasViewOf(foam, p, functions) {
   const view = classOfView(p.view);
-  if ( String(viewOf(foam, p)).startsWith('.textArea') ) return true;
+  if ( String(viewOf(foam, p, functions)).startsWith('.textArea') ) return true;
+  if ( foam.lang.UnitValue.isInstance(p) &&
+    view === 'foam.u2.view.CurrencyInputView' ) {
+    return true;
+  }
   // U2 has a check box for a Boolean, and the phone has a switch
   if ( foam.lang.Boolean.isInstance(p) && view === 'foam.u2.Switch' ) {
     return true;
@@ -93,10 +106,17 @@ function warnOfProperties(foam, functions) {
     p.view &&
     ! guarded.includes(p) &&
     ! isNeverShown(p) &&
-    ! hasViewOf(foam, p));
+    ! hasViewOf(foam, p, functions));
   if ( unknown.length ) {
     functions.say(
       `the phone does not know the view of ${unknown.map(p => `${names([ p ])} (${classOfView(p.view)})`).join(', ')}. It uses the field for the type of the property.`
+    );
+  }
+  const bare = shown.filter(p =>
+    foam.lang.UnitValue.isInstance(p) && ! unitOf(p, functions));
+  if ( bare.length ) {
+    functions.say(
+      `the phone does not know the unit of ${names(bare)}: \`unitPropName\` names no property that the phone has. It shows the number as it is stored, such as 1200 for $12.00.`
     );
   }
 }
@@ -116,15 +136,6 @@ const MODES = [
  */
 function visibilityOf(foam, p, functions) {
   if ( p.readPermissionRequired ) return 'Visibility(.HIDDEN)';
-  if ( foam.lang.UnitValue.isInstance(p) ) {
-    // 1200 is $12.00, and a plain number field would show and save it a hundred
-    // times wrong
-    functions.leaveOut(
-      `${p.name}.view`,
-      'the phone has no view for an amount of money yet. The property is hidden'
-    );
-    return 'Visibility(.HIDDEN)';
-  }
   const isFixed = p.writePermissionRequired || ! travels(p),
         locked = {
           create: isFixed,
@@ -203,7 +214,7 @@ function shownAs(foam, p, functions) {
     [ 'factory', functions.writeFactory(p) ],
     [ 'label', p.label && p.label !== p.name ? text(labelOf(foam, p)) : null ],
     [ 'help', p.help ? text(p.help) : null ],
-    [ 'view', viewOf(foam, p) ],
+    [ 'view', viewOf(foam, p, functions) ],
     [
       'visibility',
       p.hidden ? 'Visibility(.HIDDEN)' : visibilityOf(foam, p, functions)

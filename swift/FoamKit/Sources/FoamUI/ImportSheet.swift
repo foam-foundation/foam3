@@ -205,23 +205,42 @@ final class RowImport<Of: FObject> {
     _ ignored: inout [String]
   ) async throws -> Line {
     let record = record(old)
+    // an amount is read with the currency that the row has after the others
+    for isUnitValue in [false, true] {
+      let columns = columns.filter { $0.1.isUnitValue == isUnitValue }
+      if let wrong = try await take(row, columns, &ignored, in: record) {
+        return Line(id: row.number, record: record, outcome: .wrong(wrong))
+      }
+    }
+    return Line(
+      id: row.number,
+      record: record,
+      outcome: outcome(of: record),
+      warning: warning(row, columns, record)
+    )
+  }
+
+  /// Puts the cells of these columns into the record. The answer is what is
+  /// wrong with one of them.
+  private func take(
+    _ row: RowFile.Row,
+    _ columns: [(String, any PropertyInfo)],
+    _ ignored: inout [String],
+    in record: Record<Of>
+  ) async throws -> String? {
     var typed: [(String, any PropertyInfo)] = []
     for (column, property) in columns {
       let zone =
         property.isTime ? ZonedColumn(column)?.zone ?? .current : .current
       guard let cell = row.cells[column],
-        isDifferent(cell, property, zone, in: record)
+        try await isDifferent(cell, property, zone, in: record)
       else { continue }
       typed.append((column, property))
       if property.isReference, !record.isEditable(property) { continue }
       do { try await put(property, cell, zone, in: record) } catch let wrong
         as WrongCell where record.isEditable(property)
       {
-        return Line(
-          id: row.number,
-          record: record,
-          outcome: .wrong(wrong.message)
-        )
+        return wrong.message
       } catch is WrongCell {}
     }
     // what a person cannot type in the form does not come in with a file either
@@ -232,12 +251,7 @@ final class RowImport<Of: FObject> {
         ignored.append(column)
       }
     }
-    return Line(
-      id: row.number,
-      record: record,
-      outcome: outcome(of: record),
-      warning: warning(row, columns, record)
-    )
+    return nil
   }
 
   /// A number that changes the row and that the person who wrote the file may
@@ -283,7 +297,12 @@ final class RowImport<Of: FObject> {
       return .wrong(String(localized: "You may not do this.", bundle: #bundle))
     }
     if let (property, invalid) = record.firstProblem {
-      return .wrong("\(property.label): \(invalid.message)")
+      let message = names.currencies.message(
+        for: invalid,
+        of: property,
+        in: record.draft
+      )
+      return .wrong("\(property.label): \(message)")
     }
     return isNew ? .new : .changed
   }
@@ -295,11 +314,16 @@ final class RowImport<Of: FObject> {
     _ property: some PropertyInfo,
     _ zone: TimeZone,
     in record: Record<Of>
-  ) -> Bool {
+  ) async throws -> Bool {
     switch cell {
-    case .json(let json): json != property.get(record.data).json
+    case .json(let json): return json != property.get(record.data).json
+    case .text(let text) where property.isUnitValue:
+      let text = Self.plain(text)
+      return try await amount(text, property, in: record)
+        != property.get(record.data) as? Int
+        && !(text.isEmpty && record.mode == .CREATE)
     case .text(let text):
-      Self.plain(text)
+      return Self.plain(text)
         != Self.plain(property.cell(in: record.data, known, zone))
         && !(text.isEmpty && record.mode == .CREATE)
         && !property.isSameDate(
@@ -308,6 +332,20 @@ final class RowImport<Of: FObject> {
           as: record.data
         )
     }
+  }
+
+  /// The amount in a cell. The same number is another amount in another
+  /// currency, so it is read with the one that the row has by then.
+  private func amount(
+    _ text: String,
+    _ property: any PropertyInfo,
+    in record: Record<Of>
+  ) async throws -> Int? {
+    let precision = try await names.currencies.precision(
+      of: property,
+      in: record.draft
+    )
+    return UnitText.amount(ofCell: text, precision ?? 0, locale)
   }
 
   private func put<P: PropertyInfo>(
@@ -333,6 +371,8 @@ final class RowImport<Of: FObject> {
       value =
         if case .reference(let daoKey) = property.view, !text.isEmpty {
           try await row(text, in: daoKey, property)
+        } else if property.isUnitValue {
+          try await amount(text, property, in: record) as? P.Value
         } else { property.value(ofCell: text, in: zone) }
     }
     guard let value else {

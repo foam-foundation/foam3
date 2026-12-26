@@ -61,7 +61,7 @@ struct ReadRow<Of: FObject>: View {
   static func isShown(_ property: any PropertyInfo, _ object: Of, _ x: Context)
     -> Bool
   {
-    if property.isUnknown(in: object) { return true }
+    if property.isUnknown(in: object) || property.isUnitValue { return true }
     if case .reference = property.view {
       return x.has(property) && !isUnset(property, object)
     }
@@ -69,7 +69,8 @@ struct ReadRow<Of: FObject>: View {
   }
 
   private static func isUnset(_ property: some PropertyInfo, _ object: Of)
-    -> Bool {
+    -> Bool
+  {
     property.get(object) == property.value
   }
 }
@@ -98,6 +99,10 @@ struct PropertyText<Of: FObject>: View {
       ReferenceText(
         target: .init(daoKey: daoKey, id: Self.json(property, object))
       )
+    } else if property.isUnitValue,
+      let amount = Int(json: Self.json(property, object))
+    {
+      UnitValueText(amount: amount, unit: property.unit(in: object))
     } else {
       Text(verbatim: property.text(in: object) ?? "")
     }
@@ -133,13 +138,19 @@ private struct EditRow<Of: FObject>: View {
   let property: any PropertyInfo
   let record: Draft<Of>
   @FocusState private var isFocused: Bool
+  @Environment(ReferenceNames.self) private var names
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       field(property).focused($isFocused)
       // the field shows the default then, which a person can type over
       if property.isUnknown(in: record.draft) { NotWorkedOut().font(.footnote) }
-      FieldNote(property: property, problem: record.problem(property))
+      FieldNote(
+        property: property,
+        problem: record.problem(property).map {
+          names.currencies.message(for: $0, of: property, in: record.draft)
+        }
+      )
     }
     .onChange(of: isFocused) { if !isFocused { record.leave(property) } }
   }
@@ -159,6 +170,15 @@ private struct EditRow<Of: FObject>: View {
     if case .reference(let daoKey) = property.view {
       return AnyView(
         ReferenceField(property: property, daoKey: daoKey, value: value)
+      )
+    }
+    if property.isUnitValue, let amount = value as? Binding<Int> {
+      return AnyView(
+        UnitValueField(
+          property: property,
+          unit: property.unit(in: record.draft),
+          amount: amount
+        )
       )
     }
     if let type = P.Value.self as? any EditableValue.Type {
@@ -204,11 +224,11 @@ private struct EditRow<Of: FObject>: View {
 /// The text under a field: what is wrong with it, or else the model's `help`.
 struct FieldNote: View {
   let property: any PropertyInfo
-  let problem: Invalid?
+  let problem: String?
 
   var body: some View {
     if let problem {
-      Text(verbatim: problem.message).font(.footnote).foregroundStyle(.red)
+      Text(verbatim: problem).font(.footnote).foregroundStyle(.red)
     } else if !property.help.isEmpty {
       Text(verbatim: property.help).font(.footnote).foregroundStyle(.secondary)
     }

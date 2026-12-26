@@ -30,14 +30,27 @@ struct RowExport {
     names: ReferenceNames
   ) async throws {
     let rows = try await list.filteredDAO().select()
-    // a later import finds the row of a line by its id
-    let columns =
-      columns
-      + (columns.contains { $0.name == "id" }
-        ? [] : [Of.idInfo].compactMap(\.self))
+    // an amount says nothing without its currency, and a later import finds the
+    // row of a line by its id
+    let needed = columns.map { $0.unitProperty(in: Of.self) } + [Of.idInfo]
+    let columns = needed.compactMap(\.self).reduce(columns) { all, property in
+      all.contains { $0.name == property.name } ? all : all + [property]
+    }
     let known = try await names.all(
       Set(rows.flatMap { row in columns.compactMap { $0.target(in: row) } })
     )
+    var lines = [columns.map { Of.column($0) }]
+    for row in rows {
+      var line: [String] = []
+      for column in columns {
+        let precision = try await names.currencies.precision(
+          of: column,
+          in: row
+        )
+        line.append(column.cell(in: row, known, precision: precision))
+      }
+      lines.append(line)
+    }
     let folder = ExportedFiles.folder
     ExportedFiles.clear()
     try FileManager.default.createDirectory(
@@ -49,12 +62,7 @@ struct RowExport {
     count = rows.count
     csv = folder.appending(path: name + ".csv")
     json = folder.appending(path: name + ".json")
-    try Data(
-      CSV.text(
-        [columns.map { Of.column($0) }]
-          + rows.map { row in columns.map { $0.cell(in: row, known) } }
-      ).utf8
-    ).write(to: csv)
+    try Data(CSV.text(lines).utf8).write(to: csv)
     try rows.json.data.write(to: json)
   }
 }

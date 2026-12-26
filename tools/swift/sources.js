@@ -121,7 +121,7 @@ function colors(foam, root, { themes, tokenRows = [] }) {
  * The space-<step> tokens of the theme classes, in points: foam3's rem is 10
  * pixels.
  */
-function spaces(foam, { themes }) {
+function spaces(foam, { themes = [] }) {
   const found = new Map();
   themes.forEach(id =>
     foam

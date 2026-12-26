@@ -11,13 +11,11 @@ import SwiftUI
 
 extension PropertyInfo {
   /// The value as a person reads it, or nil when there is nothing to show. A
-  /// reference is not here: its name is on the server.
+  /// reference is not here: its name is on the server. Nor is an amount of
+  /// money, because the decimals of its currency are there.
   func text(in object: some FObject) -> String? {
-    if case .reference = view {
-      nil
-    } else {
-      known(object).flatMap { Self.text(for: $0, view) }
-    }
+    isReference || isUnitValue
+      ? nil : known(object).flatMap { Self.text(for: $0, view) }
   }
 
   static func text(for value: Value, _ view: ViewSpec) -> String? {
@@ -86,7 +84,10 @@ extension FormatStyle where Self == Date.FormatStyle {
 }
 
 extension Invalid {
-  var message: String {
+  var message: String { message { $0.formatted() } }
+
+  /// - number: how a limit is written.
+  func message(_ number: (Double) -> String) -> String {
     switch self {
     case .required: String(localized: "This is required.", bundle: #bundle)
     case .tooShort(let least):
@@ -95,12 +96,12 @@ extension Invalid {
       String(localized: "Use at most \(most) characters.", bundle: #bundle)
     case .tooSmall(let least):
       String(
-        localized: "This must be \(least.formatted()) or more.",
+        localized: "This must be \(number(least)) or more.",
         bundle: #bundle
       )
     case .tooLarge(let most):
       String(
-        localized: "This must be \(most.formatted()) or less.",
+        localized: "This must be \(number(most)) or less.",
         bundle: #bundle
       )
     case .notAnEmail:
@@ -124,6 +125,8 @@ struct ChangedByOther: Error {
       label = property.label
       if case .reference = property.view {
         value = String(localized: "a different one", bundle: #bundle)
+      } else if property.isUnitValue {
+        value = String(localized: "a different amount", bundle: #bundle)
       } else {
         value = property.text(in: row)
       }

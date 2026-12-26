@@ -287,7 +287,8 @@ struct RowSummary<Of: FObject>: View {
   var others: [any PropertyInfo] {
     Array(
       Of.tableColumns.filter {
-        !$0.isBare && $0.text(in: object) != nil && !repeatsTheName($0)
+        !$0.isBare && ($0.isUnitValue || $0.text(in: object) != nil)
+          && !repeatsTheName($0)
       }.prefix(2)
     )
   }

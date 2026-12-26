@@ -201,10 +201,17 @@ extension PropertyInfo {
   /// The value as text in a cell. A reference is written as the name of its
   /// row, or as its id when that row is gone. A value that could not be worked
   /// out is an empty cell.
-  func cell(in row: some FObject, _ names: Names, _ zone: TimeZone = .current)
-    -> String
-  {
+  /// - precision: the decimals of the currency, for an amount of money.
+  func cell(
+    in row: some FObject,
+    _ names: Names,
+    _ zone: TimeZone = .current,
+    precision: Int? = nil
+  ) -> String {
     guard let value = known(row) else { return "" }
+    if let precision, let amount = value as? Int {
+      return UnitText.cell(amount, precision)
+    }
     if let target = target(in: row) {
       return target.id.isUnset ? "" : names[target] ?? target.id.text
     }
@@ -327,21 +334,33 @@ enum CellNumber {
   /// way, so that its own file has one meaning.
   static func text(_ number: Double) -> String {
     if let whole = Int(exactly: number) { return String(whole) }
-    let text = String(number)
-    return text.wholeMatch(of: eitherWay) == nil ? text : text + "0"
+    return withOneMeaning(String(number))
+  }
+
+  static func withOneMeaning(_ text: String) -> String {
+    text.wholeMatch(of: eitherWay) == nil ? text : text + "0"
   }
 
   /// As this app writes it, or as a spreadsheet does where the person lives:
   /// 1,234.5 or 1.234,5. A part between two marks that is not three digits long
   /// is no thousand, so 9,5 is refused in Canada and not read as 95.
   static func read(_ text: String, _ locale: Locale = .current) -> Double? {
-    if text.wholeMatch(of: /-?\d+(\.\d+)?/) != nil { return Double(text) }
+    plain(text, locale).flatMap(Double.init)
+  }
+
+  /// The same number with a point and no other mark.
+  static func plain(_ text: String, _ locale: Locale = .current) -> String? {
+    text.wholeMatch(of: /-?\d+(\.\d+)?/) != nil ? text : localized(text, locale)
+  }
+
+  /// Only as it is written where the person lives.
+  static func localized(_ text: String, _ locale: Locale) -> String? {
     let parts = text.components(separatedBy: locale.decimalSeparator ?? "."),
       whole = parts[0].components(separatedBy: locale.groupingSeparator ?? ",")
     guard parts.count <= 2, whole.dropFirst().allSatisfy({ $0.count == 3 })
     else { return nil }
     let plain = whole.joined() + (parts.count == 2 ? "." + parts[1] : "")
-    return plain.wholeMatch(of: /-?\d+(\.\d+)?/) == nil ? nil : Double(plain)
+    return plain.wholeMatch(of: /-?\d+(\.\d+)?/) == nil ? nil : plain
   }
 }
 

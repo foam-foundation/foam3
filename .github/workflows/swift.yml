@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24', cache: 'npm' }
       - run: npm ci
+      - name: The Swift files of the models that FoamUI uses are up to date
+        run: node tools/build.js -TSwift --poms:pom --swift-config:swift/FoamKit/models.js --swift-check
       - name: The Swift files of the test models are up to date
         run: node tools/build.js -TSwift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift-check
       - name: The two packages

@@ -360,5 +360,6 @@ xcrun simctl launch --terminate-running-process barns com.example.Barns
 ## Where to go next
 
 - [What each word of a model becomes on the phone](#flow_/SwiftModelWords?flowMode=PRESENTATION): sections, actions, relationships, and what the phone leaves out.
+- [DAOs on the phone](#flow_/SwiftDAOs?flowMode=PRESENTATION): a cache, changes with no connection, and a rule of your own.
 - [How the Swift support works inside](#flow_/SwiftInside?flowMode=PRESENTATION): for the person who has to keep it working.
 - The demo app in `foam3/swift/demo`: barns and gates, ready to run.

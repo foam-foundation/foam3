@@ -42,7 +42,7 @@ New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=P
 | the demo app | `foam3/swift/demo` | barns and gates, with rows in memory |
 | the models that `FoamUI` reads itself | `foam3/swift/FoamKit/models.js` | foam3's `Menu`, `DAOMenu2`, `DAOControllerConfig` and `Currency`. The maker writes them into `Sources/FoamUI/Model` |
 
-The maker is about 1,000 lines, and the two packages are about 4,600 lines. None of it knows an app.
+The maker is about 2,100 lines, and the two packages are about 12,000 lines, with their comments. None of it knows an app.
 
 ## 1. The maker
 
@@ -110,40 +110,34 @@ It gives lines such as this one:
 
 ## 3. The boxes
 
-**The problem.** Many things have to happen to each call: a session on it, a second try when the connection breaks, an answer when there is no connection. You do not want to write that in each DAO.
+**The problem.** Some things have to happen to each call, whatever it asks: a session on it, or a second try when the connection breaks. You do not want to write that in each DAO.
 
-**The answer** is foam3's own: a box around a box. A `Box` has one method, `send(message)`. A DAO makes a message, and the boxes pass it on. This is the chain of an app that also works with no connection:
+**The answer** is foam3's own: a box around a box. A `Box` has one method, `send(message)`. A DAO makes a message, and the boxes pass it on. This is the chain of an app with a server:
 
 ```text
  x.barnDAO.find("1")
     |
     v
- OfflineBox          no connection? then the last answer that was kept
-    v
- CachingBox          keeps the answer of each read, in a file; a saved row replaces the kept one
-    v
- SessionClientBox    puts the session on it, and says when the person has to sign in again
+ SessionClientBox    puts the session on it, knows who is signed in, and says when the person has to sign in again
     v
  RetryBox            sends a read once more when the connection broke; never a write
     v
  HTTPBox             POST /service/barnDAO
 ```
 
-In Swift, with `url`, `sessionId` and a `folder` for the kept answers:
+In Swift, with `url`, and with the `sessionId` and the `user` of the sign-in:
 
 ```swift
-let cache = AnswerCache(folder: folder)
-let server = CachingBox(SessionClientBox(RetryBox(HTTPBox(server: url)), sessionId: sessionId), cache: cache)
-let x = Context(box: OfflineBox(server, cache: cache), models: Context.served)
+let server = SessionClientBox(RetryBox(HTTPBox(server: url)), sessionId: sessionId, userId: user.id)
+let x = Context(box: server, models: Context.served)
 ```
-
-`OfflineBox` is always the outermost box. A save reads the row again before it writes, and it asks `box.live` for that: the box under `OfflineBox`. So a save never starts from an old kept row.
 
 The message on the wire is the one that foam3's JavaScript client sends: an `Envelope` with a `SessionedMessage` with an `RPCMessage`. **So the server needs no change.** The guide with the first app uses only two of these boxes, and an app takes the ones that it needs.
 
-Two more boxes stand beside the chain:
+More boxes stand beside the chain:
 
-- `WebSocketBox` listens to the changes of a DAO, for a list that changes while you look at it. It works while the app is open. Keeping rows in step while the app is closed was not tried.
+- `WebSocketBox` listens to the changes of a DAO, for a list that changes while you look at it. It works while the app is open. When the person comes back to the app, the screens read their rows again.
+- `CachingBox` and `OfflineBox` keep the answers of a service, for a screen of your own that shows them with no connection. For the rows of a DAO, use the DAOs of part 4: they can answer a new question, and a box only knows the questions that it has heard before.
 - `EvictingBox` gives a kept answer a last time and removes it.
 
 ## 4. The DAOs
@@ -154,7 +148,15 @@ A query is answered in one place, as in foam3: each mlang has its `f`, and each 
 
 `MemoryBox` stands in for a whole server. It has an `MDAO` for each `daoKey`, and gives a new row the next number for its id. That makes it good for two things: a first look at a screen with no server, and tests.
 
-It has no users. When a screen asks whether a person may do something, it says yes. So it shows every button, and it is not the place to test permissions.
+It has no permissions. When a screen asks whether a person may do something, it says yes. So it shows every button, and it is not the place to test permissions.
+
+**The rows on the phone.** A `JDAO` writes them to a file in the format of a foam3 journal. `CachingDAO` fills it when the app opens, and replaces all rows in one step. So a row that was deleted on the server goes away here too.
+
+**The changes that wait.** A `StoreAndForwardDAO` adds each change to `x.unsent`: the row as the person found it, and the row as they want it. `Sender` sends them. For each one it reads the server's row, puts only the changed properties on it, and saves that. When it cannot do that without a guess, the change waits for a person, and `waitsFor` says for what. An error of the server that says nothing about the row is tried 5 times first.
+
+**The person.** The files belong to one person. When another person signs in, the copies are deleted, and the changes of the first one stay hidden and unsent.
+
+**A limit.** Somebody else can save between the moment when the phone reads the server's row and the moment when it saves. Then the last save wins, as in foam3's web client.
 
 Two answers differ between a server and the phone:
 
@@ -172,7 +174,9 @@ Two answers differ between a server and the phone:
 | the form | which fields can be changed in this mode, and what is wrong with them |
 | a related list | which rows of the other DAO belong to this row |
 
-One thing is good to know before you change the form. It keeps two rows: the one that was read, and the one that the person types in. To save, it reads the row again and puts only the changed fields on top. So a change that somebody else made in another field stays. When somebody else changed the same field, nothing is saved yet: the form says so, and the next Save is the person's choice.
+One thing is good to know before you change the form. It keeps two rows: the one that was read, and the one that the person types in. Only the changed fields go to the server, so a change that somebody else made in another field stays.
+
+When somebody else changed the same field, it depends on the DAO. With `saf`, the change waits on the page "Not sent yet", and that page asks. Without it, the form itself says so, and the next Save is the person's choice.
 
 ## 6. How it is tested
 
@@ -191,7 +195,7 @@ node --test tools/swift/*.test.js
 (cd swift/FoamKit && swift test)
 ```
 
-On 2026-12-25 the first ran 54 tests, and the second ran 166 tests: 58 of `Foam` and 108 of `FoamUI`.
+On 2026-12-26 the first ran 60 tests, and the second ran 344 tests: 179 of `Foam` and 165 of `FoamUI`.
 
 **The models of the tests.** The tests of `FoamUI` use a farm of their own, in `swift/FoamKit/Tests/models`. The maker writes its Swift into `swift/FoamKit/Tests/FarmModel`, and those files are in git, so `swift test` needs no build first. After a change of a test model or of the maker, write them again:
 
@@ -212,6 +216,8 @@ No test draws a screen. So after a change in `FoamUI`, look at it on a simulator
 | "The build says that the phone cannot run this function" | the function in the model, then `tools/swift/modelFunctions.js` |
 | "The check is on the web and not on the phone" | the log of the phone (part 2) |
 | "The server says no" | `Box.swift`, and the permission of the person |
+| "My change is not on the server" | the page "Not sent yet", then `Sender.swift` and `StoreAndForwardDAO.swift` |
+| "The list shows an old row" | `CachingDAO.swift` |
 | "The number of rows is wrong" | `mlang.swift` for what goes to a server and for the answer in memory, then `MDAO.swift` |
 
 ## What it does not do
@@ -225,3 +231,4 @@ No test draws a screen. So after a change in `FoamUI`, look at it on a simulator
 
 - [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=PRESENTATION)
 - [What each word of a model becomes on the phone](#flow_/SwiftModelWords?flowMode=PRESENTATION)
+- [DAOs on the phone](#flow_/SwiftDAOs?flowMode=PRESENTATION)

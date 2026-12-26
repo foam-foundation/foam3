@@ -177,8 +177,7 @@ extension CachingDAO {
     }
 
     /// The row that a change starts from when nobody says it: the one that
-    /// the
-    /// phone shows.
+    /// the phone shows.
     func start(of object: Of) async -> UnsentChange.Start<Of> {
       guard (try? await rows.isLoaded()) == true else { return .unknown }
       return (try? await rows.find(object.key)).map { .row($0) } ?? .new

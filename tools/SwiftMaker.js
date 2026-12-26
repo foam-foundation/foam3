@@ -37,8 +37,7 @@ exports.init = function() {
     );
   }
 
-  // the models are loaded. The flag 'swift' stays off: it loads the files of
-  // src/foam/swift, which do not load
+  // the models are loaded
   flags.loadFiles = true;
 }
 

@@ -6,9 +6,7 @@
 
 // What Swift needs to know of a FOAM property or method, with foam3's own
 // names: swiftType beside javaType, swiftCode beside code and javaCode. They
-// are refinements of foam.swift.refines. The older files of that package, in
-// src/foam/swift, load only with the flag 'swift', which SwiftMaker does not
-// use. No id here is one of theirs.
+// are refinements of foam.swift.refines.
 
 /** The class name in Swift: the last part of its id. */
 const swiftName = id => id.split('.').pop();
@@ -46,17 +44,6 @@ const isAnyObject = (foam, p) =>
     foam.lang.InterfaceModel.isInstance(p.of.model_) );
 
 function define(foam) {
-  // Some foam3 models have method bodies for the older support in
-  // src/foam/swift, which do not compile here. foam3 builds a class when it is
-  // first used, and the classes that are built already lost those bodies:
-  // `swiftCode` was not a property of a method then. When no model of foam3 has
-  // such a body, this line must go, or it throws away new ones too.
-  Object
-    .values(foam.UNUSED)
-    .filter(m => m.id.startsWith('foam.'))
-    .forEach(m =>
-      ( m.methods || [] ).forEach(method => delete method.swiftCode));
-
   /**
    * `empty` is the Swift of a property with no `value`, and `literal` that of a
    * `value`: undefined when it cannot be written.

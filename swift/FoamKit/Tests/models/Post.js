@@ -31,17 +31,38 @@ foam.CLASS({
   tableColumns: [ 'ordinal', 'height', 'type', 'text' ],
 
   properties: [
-    { class: 'String', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
+    {
+      class: 'String',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
     { class: 'Int', name: 'ordinal' },
     { class: 'Int', name: 'height' },
-    { class: 'Enum', of: 'com.example.farm.Wood', name: 'type', value: 'OTHER' },
-    { class: 'String', name: 'text', view: { class: 'foam.u2.tag.TextArea', rows: 4 } },
+    {
+      class: 'Enum',
+      of: 'com.example.farm.Wood',
+      name: 'type',
+      value: 'OTHER'
+    },
+    {
+      class: 'String',
+      name: 'text',
+      view: { class: 'foam.u2.tag.TextArea', rows: 4 }
+    },
     { class: 'String', name: 'paintedNumber' },
-    { class: 'Reference', of: 'com.example.farm.Fence', name: 'fenceId', targetDAOKey: 'fenceDAO' }
+    {
+      class: 'Reference',
+      of: 'com.example.farm.Fence',
+      name: 'fenceId',
+      targetDAOKey: 'fenceDAO'
+    }
   ],
 
   methods: [
-    function toSummary() { return '#' + (this.paintedNumber || this.id) + ' ' + this.type.label; }
+    function toSummary() {
+      return '#' + (this.paintedNumber || this.id) + ' ' + this.type.label;
+    }
   ]
 });
 

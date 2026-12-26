@@ -4,7 +4,8 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  */
 
-// The models of the tests of FoamUI. tools/SwiftMaker.js reads this and writes FarmModel/. After a change, in foam3's folder:
+// The models of the tests of FoamUI. tools/SwiftMaker.js reads this and writes
+// FarmModel/. After a change, in foam3's folder:
 // node tools/build.js -Tswift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift
 const M = 'com.example.farm.';
 
@@ -20,7 +21,10 @@ module.exports = {
     M + 'Visit',
     M + 'VisitSignJunction',
     M + 'Horse',
-    { id: 'foam.core.auth.User', only: [ 'id', 'userName', 'firstName', 'lastName', 'email' ] }
+    {
+      id: 'foam.core.auth.User',
+      only: [ 'id', 'userName', 'firstName', 'lastName', 'email' ]
+    }
   ],
 
   daos: [

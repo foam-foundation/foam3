@@ -18,22 +18,50 @@ struct DetailView<Of: FObject>: View {
 
   var body: some View {
     SectionedForm(record: record, onChange: saved) {
-      if record.mode == .VIEW { ForEach(Of.relationships, id: \.name) { RelatedRows(relationship: $0, row: record.data, x: record.x) } }
-    }
-      .navigationTitle(Text(verbatim: record.data.toSummary()))
-      .navigationBarBackButtonHidden(record.mode == .EDIT)
-      .task { await record.load() }
-      .toolbar { if record.mode == .EDIT { editing } else { reading } }
-      .confirmationDialog(Text("Delete “\(record.data.toSummary())”?", bundle: #bundle), isPresented: $isAskingToDelete, titleVisibility: .visible) {
-        Button(role: .destructive) { delete() } label: { Text("Delete", bundle: #bundle) }
+      if record.mode == .VIEW {
+        ForEach(Of.relationships, id: \.name) {
+          RelatedRows(relationship: $0, row: record.data, x: record.x)
+        }
       }
+    }
+    .navigationTitle(Text(verbatim: record.data.toSummary()))
+    .navigationBarBackButtonHidden(record.mode == .EDIT)
+    .task { await record.load() }
+    .toolbar { if record.mode == .EDIT { editing } else { reading } }
+    .confirmationDialog(
+      Text("Delete “\(record.data.toSummary())”?", bundle: #bundle),
+      isPresented: $isAskingToDelete,
+      titleVisibility: .visible
+    ) {
+      Button(role: .destructive) {
+        delete()
+      } label: {
+        Text("Delete", bundle: #bundle)
+      }
+    }
   }
 
   @ToolbarContentBuilder private var reading: some ToolbarContent {
-    if record.canUpdate { ToolbarItem(placement: .primaryAction) { Button { record.edit() } label: { Text("Edit", bundle: #bundle) } } }
+    if record.canUpdate {
+      ToolbarItem(placement: .primaryAction) {
+        Button {
+          record.edit()
+        } label: {
+          Text("Edit", bundle: #bundle)
+        }
+      }
+    }
     if record.canRemove {
       ToolbarItem(placement: .secondaryAction) {
-        Button(role: .destructive) { isAskingToDelete = true } label: { Label { Text("Delete", bundle: #bundle) } icon: { Image(systemName: "trash") } }
+        Button(role: .destructive) {
+          isAskingToDelete = true
+        } label: {
+          Label {
+            Text("Delete", bundle: #bundle)
+          } icon: {
+            Image(systemName: "trash")
+          }
+        }
       }
     }
   }
@@ -62,7 +90,8 @@ struct DetailView<Of: FObject>: View {
 struct CreateView<Of: FObject>: View {
   @State var record: Record<Of>
   let daoKey: String
-  /// The DAO has the row, or can have it: a person can also leave a row without its link, or before its answer came.
+  /// The DAO has the row, or can have it: a person can also leave a row without
+  /// its link, or before its answer came.
   let onSave: (Of) -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(ReferenceNames.self) private var names
@@ -86,7 +115,8 @@ struct CreateView<Of: FObject>: View {
   }
 }
 
-/// The sections of a model with their properties. A row of a DAO also has its buttons, and the message of a save that was refused.
+/// The sections of a model with their properties. A row of a DAO also has its
+/// buttons, and the message of a save that was refused.
 struct SectionedForm<Of: FObject, More: View>: View {
   @Bindable private var draft: Draft<Of>
   /// nil for a nested record.
@@ -98,7 +128,11 @@ struct SectionedForm<Of: FObject, More: View>: View {
   @Environment(ReferenceNames.self) private var names
   @Environment(\.foamLook) private var look
 
-  init(record: Record<Of>, onChange: @escaping () -> Void = {}, @ViewBuilder more: () -> More) {
+  init(
+    record: Record<Of>,
+    onChange: @escaping () -> Void = {},
+    @ViewBuilder more: () -> More
+  ) {
     (draft, self.record, self.onChange) = (record, record, onChange)
     self.more = more()
   }
@@ -111,8 +145,11 @@ struct SectionedForm<Of: FObject, More: View>: View {
   var body: some View {
     ScrollViewReader { page in
       form.onChange(of: record?.refusal == nil) { _, isFine in
-        // Save is in the toolbar, so the person may be far below the error. The page scrolls after the row of the error exists.
-        if !isFine { Task { withAnimation { page.scrollTo(Self.refusal, anchor: .top) } } }
+        // Save is in the toolbar, so the person may be far below the error. The
+        // page scrolls after the row of the error exists.
+        if !isFine {
+          Task { withAnimation { page.scrollTo(Self.refusal, anchor: .top) } }
+        }
       }
     }
   }
@@ -123,18 +160,32 @@ struct SectionedForm<Of: FObject, More: View>: View {
     Form {
       Group {
         if let refusal = record?.refusal {
-          Label { VStack(alignment: .leading) {
-            if let record, record.isUnlinked { record.unlinked }
-            Text(verbatim: message(for: refusal))
-          } } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(.red).id(Self.refusal)
+          Label {
+            VStack(alignment: .leading) {
+              if let record, record.isUnlinked { record.unlinked }
+              Text(verbatim: message(for: refusal))
+            }
+          } icon: {
+            Image(systemName: "exclamationmark.circle")
+          }.foregroundStyle(.red).id(Self.refusal)
           SignInButton(problem: refusal)
         }
         ForEach(draft.sections, id: \.offset) { _, section in
-          let shown = section.properties.filter(isShown), actions = record?.mode == .VIEW ? section.actions.filter { $0.isAvailable.allows(draft.data) } : []
+          let shown = section.properties.filter(isShown),
+            actions =
+              record?.mode == .VIEW
+              ? section.actions.filter { $0.isAvailable.allows(draft.data) }
+              : []
           if !shown.isEmpty || !actions.isEmpty {
             Section {
-              ForEach(shown, id: \.name) { PropertyRow(property: $0, draft: draft) }
-              if let record { ForEach(actions, id: \.name) { ActionButton(action: $0, record: record, onChange: onChange) } }
+              ForEach(shown, id: \.name) {
+                PropertyRow(property: $0, draft: draft)
+              }
+              if let record {
+                ForEach(actions, id: \.name) {
+                  ActionButton(action: $0, record: record, onChange: onChange)
+                }
+              }
             } header: {
               if !section.title.isEmpty { Text(verbatim: section.title) }
             }
@@ -151,18 +202,21 @@ struct SectionedForm<Of: FObject, More: View>: View {
     .navigationDestination(item: $draft.opened) { $0.view.environment(names) }
   }
 
-  /// While a person types, only what they can change is there, and what is DISABLED. While they read, only what has a value.
+  /// While a person types, only what they can change is there, and what is
+  /// DISABLED. While they read, only what has a value.
   private func isShown(_ property: any PropertyInfo) -> Bool {
     switch draft.visibility(of: property) {
     case .HIDDEN: false
     case .RW: names.x.has(property)
     case .DISABLED: ReadRow.isShown(property, draft.draft, names.x)
-    case .RO: draft.mode == .VIEW && ReadRow.isShown(property, draft.data, names.x)
+    case .RO:
+      draft.mode == .VIEW && ReadRow.isShown(property, draft.data, names.x)
     }
   }
 }
 
-/// A button of the model. It asks for a confirmation where the model requires one.
+/// A button of the model. It asks for a confirmation where the model requires
+/// one.
 private struct ActionButton<Of: FObject>: View {
   let action: Action<Of>
   let record: Record<Of>
@@ -170,18 +224,38 @@ private struct ActionButton<Of: FObject>: View {
   @State private var isAsking = false
 
   var body: some View {
-    Button(action.label) { if action.confirmation.isRequired(for: record.data) { isAsking = true } else { run() } }
-      .disabled(!action.isEnabled.allows(record.data))
-      .confirmationDialog(Text("\(action.label) “\(record.data.toSummary())”?", bundle: #bundle, comment: "An action and the name of the record, such as Archive “Barn rules”?"), isPresented: $isAsking, titleVisibility: .visible) {
-        Button(action.label, action: run)
+    Button(action.label) {
+      if action.confirmation.isRequired(for: record.data) {
+        isAsking = true
+      } else {
+        run()
       }
+    }
+    .disabled(!action.isEnabled.allows(record.data))
+    .confirmationDialog(
+      Text(
+        "\(action.label) “\(record.data.toSummary())”?",
+        bundle: #bundle,
+        comment:
+          "An action and the name of the record, such as Archive “Barn rules”?"
+      ),
+      isPresented: $isAsking,
+      titleVisibility: .visible
+    ) {
+      Button(action.label, action: run)
+    }
   }
 
   private func run() { Task { if await record.run(action) { onChange() } } }
 }
 
 extension Record {
-  fileprivate var unlinked: Text { Text("“\(data.toSummary())” is saved, but its link to the record that you came from may be missing. Save again to add the link.", bundle: #bundle) }
+  fileprivate var unlinked: Text {
+    Text(
+      "“\(data.toSummary())” is saved, but its link to the record that you came from may be missing. Save again to add the link.",
+      bundle: #bundle
+    )
+  }
 }
 
 private struct CancelItem<Of: FObject>: ToolbarContent {
@@ -191,22 +265,43 @@ private struct CancelItem<Of: FObject>: ToolbarContent {
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .cancellationAction) {
-      Button { if record.isUnsaved { isAsking = true } else { onCancel() } } label: { Text("Cancel", bundle: #bundle) }
-        .disabled(record.isBusy)
-        .confirmationDialog(question, isPresented: $isAsking, titleVisibility: .visible) {
-          Button(role: .destructive, action: onCancel) { isOnServer ? Text("Close anyway", bundle: #bundle) : Text("Discard changes", bundle: #bundle) }
-        } message: {
-          if record.isUnlinked, record.isDirty { Text("What you changed after that is not saved.", bundle: #bundle) }
+      Button {
+        if record.isUnsaved { isAsking = true } else { onCancel() }
+      } label: {
+        Text("Cancel", bundle: #bundle)
+      }
+      .disabled(record.isBusy)
+      .confirmationDialog(
+        question,
+        isPresented: $isAsking,
+        titleVisibility: .visible
+      ) {
+        Button(role: .destructive, action: onCancel) {
+          isOnServer
+            ? Text("Close anyway", bundle: #bundle)
+            : Text("Discard changes", bundle: #bundle)
         }
+      } message: {
+        if record.isUnlinked, record.isDirty {
+          Text("What you changed after that is not saved.", bundle: #bundle)
+        }
+      }
     }
   }
 
   /// The server has the row, or can have it.
   private var isOnServer: Bool { record.isUnlinked || record.mayBeSaved }
   private var question: Text {
-    if record.isUnlinked { record.unlinked }
-    else if record.mayBeSaved { Text("This may be saved already, because the connection broke before the answer came. Look in the list before you make it again.", bundle: #bundle) }
-    else { Text("Discard changes?", bundle: #bundle) }
+    if record.isUnlinked {
+      record.unlinked
+    } else if record.mayBeSaved {
+      Text(
+        "This may be saved already, because the connection broke before the answer came. Look in the list before you make it again.",
+        bundle: #bundle
+      )
+    } else {
+      Text("Discard changes?", bundle: #bundle)
+    }
   }
 }
 
@@ -216,8 +311,15 @@ private struct SaveItem<Of: FObject>: ToolbarContent {
 
   var body: some ToolbarContent {
     ToolbarItem(placement: .confirmationAction) {
-      if record.isBusy { ProgressView() }
-      else { Button { Task { if await record.save() { onSaved() } } } label: { Text("Save", bundle: #bundle) }.disabled(!record.canSave) }
+      if record.isBusy {
+        ProgressView()
+      } else {
+        Button {
+          Task { if await record.save() { onSaved() } }
+        } label: {
+          Text("Save", bundle: #bundle)
+        }.disabled(!record.canSave)
+      }
     }
   }
 }

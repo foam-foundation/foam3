@@ -13,10 +13,6 @@ foam.CLASS({
   tableColumns: [ 'name', 'town', 'state', 'freeStalls' ],
   searchColumns: [ 'name', 'town' ],
 
-  messages: [
-    { name: 'TOO_MANY', message: 'There are more horses than stalls.' }
-  ],
-
   sections: [
     { name: 'horsesInside', title: 'Horses', order: 2 },
     { name: 'place',        title: 'Place',  order: 1 },
@@ -24,22 +20,82 @@ foam.CLASS({
       isAvailable: function(state) { return state === this.BarnState.CLOSED; } }
   ],
 
+  messages: [
+    { name: 'TOO_MANY', message: 'There are more horses than stalls.' }
+  ],
+
   properties: [
-    { class: 'String', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
-    { class: 'String', name: 'name', label: 'Name on the sign', required: true, maxLength: 40, section: 'place', order: 1 },
+    {
+      class: 'String',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
+    {
+      class: 'String',
+      name: 'name',
+      label: 'Name on the sign',
+      required: true,
+      maxLength: 40,
+      section: 'place',
+      order: 1
+    },
     { class: 'String', name: 'town', section: 'place', order: 2 },
-    { class: 'FObjectProperty', of: 'com.example.barns.Address', name: 'address', section: 'place', order: 3 },
-    { class: 'Enum', of: 'com.example.barns.BarnState', name: 'state', createVisibility: 'HIDDEN', updateVisibility: 'RO', section: 'place', order: 4 },
+    {
+      class: 'FObjectProperty',
+      of: 'com.example.barns.Address',
+      name: 'address',
+      section: 'place',
+      order: 3
+    },
+    {
+      class: 'Enum',
+      of: 'com.example.barns.BarnState',
+      name: 'state',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO',
+      section: 'place',
+      order: 4
+    },
 
-    { class: 'Int', name: 'stalls', min: 0, max: 60, section: 'horsesInside', order: 1 },
-    { class: 'Int', name: 'horses', section: 'horsesInside', order: 2,
-      validateObj: function(horses, stalls) { return horses > stalls ? this.TOO_MANY : ''; } },
-    { class: 'Int', name: 'freeStalls', section: 'horsesInside', order: 3, transient: true,
-      expression: function(stalls, horses) { return stalls - horses; } },
+    {
+      class: 'Int',
+      name: 'stalls',
+      min: 0,
+      max: 60,
+      section: 'horsesInside',
+      order: 1
+    },
+    {
+      class: 'Int',
+      name: 'horses',
+      section: 'horsesInside',
+      order: 2,
+      validateObj: function(horses, stalls) {
+        return horses > stalls ? this.TOO_MANY : '';
+      }
+    },
+    {
+      class: 'Int',
+      name: 'freeStalls',
+      section: 'horsesInside',
+      order: 3,
+      transient: true,
+      expression: function(stalls, horses) { return stalls - horses; }
+    },
 
-    { class: 'String', name: 'reason', section: 'closing', view: { class: 'foam.u2.tag.TextArea', rows: 3 } },
+    {
+      class: 'String',
+      name: 'reason',
+      section: 'closing',
+      view: { class: 'foam.u2.tag.TextArea', rows: 3 }
+    },
     { class: 'FObjectArray', of: 'com.example.barns.Repair', name: 'repairs' },
     { class: 'String', name: 'vetNotes', readPermissionRequired: true }
+  ],
+
+  methods: [
+    function toSummary() { return this.name; }
   ],
 
   actions: [
@@ -62,10 +118,6 @@ foam.CLASS({
       name: 'printSign',
       code: function() { window.print(); }
     }
-  ],
-
-  methods: [
-    function toSummary() { return this.name; }
   ]
 });
 

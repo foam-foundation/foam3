@@ -10,35 +10,62 @@ import SwiftUI
 /// A value type that has its own edit field. A type without one is read-only.
 nonisolated protocol EditableValue: FoamValue {
   associatedtype Editor: View
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<Self>) -> Editor
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<Self>
+  ) -> Editor
 }
 
 nonisolated extension String: EditableValue {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<String>) -> some View { TextEditorField(property: property, text: value) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<String>
+  ) -> some View { TextEditorField(property: property, text: value) }
 }
 
 nonisolated extension Bool: EditableValue {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<Bool>) -> some View { Toggle(property.label, isOn: value) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<Bool>
+  ) -> some View { Toggle(property.label, isOn: value) }
 }
 
 nonisolated extension Int: EditableValue {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<Int>) -> some View {
-    NumberField(property: property, value: value) { try? Int($0, format: .number) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<Int>
+  ) -> some View {
+    NumberField(property: property, value: value) {
+      try? Int($0, format: .number)
+    }
   }
 }
 
 nonisolated extension Double: EditableValue {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<Double>) -> some View {
-    NumberField(property: property, value: value) { try? Double($0, format: .number) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<Double>
+  ) -> some View {
+    NumberField(property: property, value: value) {
+      try? Double($0, format: .number)
+    }
   }
 }
 
 nonisolated extension Optional: EditableValue where Wrapped == Date {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<Date?>) -> some View { DateField(label: property.label, isDay: property.view == .day, date: value) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<Date?>
+  ) -> some View {
+    DateField(label: property.label, isDay: property.view == .day, date: value)
+  }
 }
 
 nonisolated extension Array: EditableValue where Element == String {
-  @MainActor static func editor(_ property: any PropertyInfo, _ value: Binding<[String]>) -> some View { LinesField(property: property, lines: value) }
+  @MainActor static func editor(
+    _ property: any PropertyInfo,
+    _ value: Binding<[String]>
+  ) -> some View { LinesField(property: property, lines: value) }
 }
 
 private struct TextEditorField: View {
@@ -48,14 +75,23 @@ private struct TextEditorField: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       FieldLabel(property: property)
-      field.textFieldStyle(.plain).labelsHidden().accessibilityLabel(property.label)
+      field.textFieldStyle(.plain).labelsHidden().accessibilityLabel(
+        property.label
+      )
     }
   }
 
   @ViewBuilder private var field: some View {
     switch property.view {
-    case .password: SecureField(property.label, text: $text, prompt: Text(verbatim: ""))
-    case .textArea(let rows): TextField(property.label, text: $text, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(rows...12)
+    case .password:
+      SecureField(property.label, text: $text, prompt: Text(verbatim: ""))
+    case .textArea(let rows):
+      TextField(
+        property.label,
+        text: $text,
+        prompt: Text(verbatim: ""),
+        axis: .vertical
+      ).lineLimit(rows...12)
     case .email: line.typing(.email)
     case .phone: line.typing(.phone)
     case .url: line.typing(.url)
@@ -63,10 +99,13 @@ private struct TextEditorField: View {
     }
   }
 
-  private var line: some View { TextField(property.label, text: $text, prompt: Text(verbatim: "")) }
+  private var line: some View {
+    TextField(property.label, text: $text, prompt: Text(verbatim: ""))
+  }
 }
 
-/// The digits as they are typed. The value follows them at once, so that Save has what is on screen.
+/// The digits as they are typed. The value follows them at once, so that Save
+/// has what is on screen.
 private struct NumberField<Value: FoamValue & Numeric>: View {
   let property: any PropertyInfo
   @Binding var value: Value
@@ -77,17 +116,25 @@ private struct NumberField<Value: FoamValue & Numeric>: View {
     VStack(alignment: .leading, spacing: 4) {
       FieldLabel(property: property)
       TextField(property.label, text: $text, prompt: Text(verbatim: "0"))
-        .typing(.number).textFieldStyle(.plain).labelsHidden().accessibilityLabel(property.label)
+        .typing(.number).textFieldStyle(.plain).labelsHidden()
+        .accessibilityLabel(property.label)
     }
     .onAppear { text = value == .zero ? "" : Self.text(for: value) }
     .onChange(of: text) {
       // a person types the minus first
-      if text.isEmpty || text == "-" { value = .zero } else if let typed = read(text) { value = typed } else { text = value == .zero ? "" : Self.text(for: value) }
+      if text.isEmpty || text == "-" {
+        value = .zero
+      } else if let typed = read(text) {
+        value = typed
+      } else {
+        text = value == .zero ? "" : Self.text(for: value)
+      }
     }
   }
 
   private static func text(for value: Value) -> String {
-    (value as? Double)?.formatted(.number.grouping(.never)) ?? (value as? Int)?.formatted(.number.grouping(.never)) ?? ""
+    (value as? Double)?.formatted(.number.grouping(.never)) ?? (value as? Int)?
+      .formatted(.number.grouping(.never)) ?? ""
   }
 }
 
@@ -99,14 +146,32 @@ struct DateField: View {
   var body: some View {
     if let set = Binding($date) {
       HStack {
-        DatePicker(label, selection: set, displayedComponents: isDay ? .date : [.date, .hourAndMinute])
-          .environment(\.timeZone, isDay ? .gmt : .current)
-        Button { date = nil } label: { Label { Text("Clear", bundle: #bundle) } icon: { Image(systemName: "xmark.circle.fill") } }
-          .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+        DatePicker(
+          label,
+          selection: set,
+          displayedComponents: isDay ? .date : [.date, .hourAndMinute]
+        )
+        .environment(\.timeZone, isDay ? .gmt : .current)
+        Button {
+          date = nil
+        } label: {
+          Label {
+            Text("Clear", bundle: #bundle)
+          } icon: {
+            Image(systemName: "xmark.circle.fill")
+          }
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(
+          .secondary
+        )
       }
     } else {
       LabeledContent(label) {
-        Button { date = isDay ? Self.noon(.now) : .now } label: { Text("Set a date", bundle: #bundle) }.buttonStyle(.borderless)
+        Button {
+          date = isDay ? Self.noon(.now) : .now
+        } label: {
+          Text("Set a date", bundle: #bundle)
+        }.buttonStyle(.borderless)
       }
     }
   }
@@ -130,12 +195,24 @@ private struct LinesField: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       FieldLabel(property: property)
-      TextField(property.label, text: $text, prompt: Text("One on each line", bundle: #bundle), axis: .vertical)
-        .lineLimit(2...12).textFieldStyle(.plain).labelsHidden().accessibilityLabel(property.label)
+      TextField(
+        property.label,
+        text: $text,
+        prompt: Text("One on each line", bundle: #bundle),
+        axis: .vertical
+      )
+      .lineLimit(2...12).textFieldStyle(.plain).labelsHidden()
+      .accessibilityLabel(property.label)
     }
     .onAppear { text = lines.joined(separator: "\n") }
     // the text is also set when the field appears, and that changes nothing
-    .onChange(of: text) { if text != lines.joined(separator: "\n") { lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } } }
+    .onChange(of: text) {
+      if text != lines.joined(separator: "\n") {
+        lines = text.split(separator: "\n").map {
+          $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
+      }
+    }
   }
 }
 
@@ -145,10 +222,17 @@ extension View {
   /// The keyboard for what is typed. A Mac has only one.
   func typing(_ kind: Typing) -> some View {
     #if os(iOS)
-    let keyboard: UIKeyboardType = switch kind { case .email: .emailAddress; case .phone: .phonePad; case .url: .URL; case .number: .numbersAndPunctuation }
-    return keyboardType(keyboard).textInputAutocapitalization(.never).autocorrectionDisabled()
+      let keyboard: UIKeyboardType =
+        switch kind {
+        case .email: .emailAddress;
+        case .phone: .phonePad;
+        case .url: .URL;
+        case .number: .numbersAndPunctuation
+        }
+      return keyboardType(keyboard).textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
     #else
-    return autocorrectionDisabled()
+      return autocorrectionDisabled()
     #endif
   }
 }

@@ -15,7 +15,13 @@ public struct ClassInfo: Sendable {
   /// Its own id and the ids of every class that extends it.
   let instances: Set<String>
 
-  public init(id: String, label: String, plural: String? = nil, isAbstract: Bool = false, instances: Set<String>) {
+  public init(
+    id: String,
+    label: String,
+    plural: String? = nil,
+    isAbstract: Bool = false,
+    instances: Set<String>
+  ) {
     self.id = id
     self.label = label
     self.plural = plural ?? label + "s"
@@ -23,20 +29,24 @@ public struct ClassInfo: Sendable {
     self.instances = instances
   }
 
-  /// The permission to create, read, update or remove, as foam3's AuthorizationDAO checks it: `barn.create`, `barn.update.7`.
+  /// The permission to create, read, update or remove, as foam3's
+  /// AuthorizationDAO checks it: `barn.create`, `barn.update.7`.
   public func permission(_ action: String, id: String? = nil) -> String {
-    ([String(self.id.split(separator: ".").last ?? "").lowercased(), action] + (id.map { [$0] } ?? [])).joined(separator: ".")
+    ([String(self.id.split(separator: ".").last ?? "").lowercased(), action]
+      + (id.map { [$0] } ?? [])).joined(separator: ".")
   }
 }
 
-/// One property of a class: the name it travels under, its type, its value when none is set, and how it is shown.
-/// A query uses it as well: `EQ(Gate.BARN_ID, id)`.
+/// One property of a class: the name it travels under, its type, its value when
+/// none is set, and how it is shown. A query uses it as well: `EQ(Gate.BARN_ID,
+/// id)`.
 public struct Property<Value: FoamValue>: PropertyInfo {
   public let name: String
   /// foam3's server writes a value under this name when the property has one.
   public let shortName: String?
   public let value: Value
-  /// Works the value out from other properties, where the row has no stored value.
+  /// Works the value out from other properties, where the row has no stored
+  /// value.
   public let expression: ModelFunction?
   let forClass: String
   public let label: String
@@ -49,8 +59,21 @@ public struct Property<Value: FoamValue>: PropertyInfo {
   public let checks: [ModelFunction]
   public let autoValidate: Bool
 
-  public init(_ name: String, shortName: String? = nil, of info: ClassInfo, value: Value, expression: ModelFunction? = nil, label: String? = nil, help: String = "",
-              view: ViewSpec = .ofItsType, visibility: Visibility = Visibility(), isRequired: Bool = false, limits: Limits? = nil, checks: [ModelFunction] = [], autoValidate: Bool = false) {
+  public init(
+    _ name: String,
+    shortName: String? = nil,
+    of info: ClassInfo,
+    value: Value,
+    expression: ModelFunction? = nil,
+    label: String? = nil,
+    help: String = "",
+    view: ViewSpec = .ofItsType,
+    visibility: Visibility = Visibility(),
+    isRequired: Bool = false,
+    limits: Limits? = nil,
+    checks: [ModelFunction] = [],
+    autoValidate: Bool = false
+  ) {
     self.name = name
     self.shortName = shortName
     self.forClass = info.id
@@ -68,12 +91,20 @@ public struct Property<Value: FoamValue>: PropertyInfo {
 
   public func get(_ object: some FObject) -> Value { object[self] }
   public func known(_ object: some FObject) -> Value? { object.known(self) }
-  public func set(_ object: inout some FObject, _ value: Value) { object[self] = value }
+  public func set(_ object: inout some FObject, _ value: Value) {
+    object[self] = value
+  }
 
-  public var json: JSON { ["class": "__Property__", "forClass_": .string(forClass), "name": .string(name)] }
+  public var json: JSON {
+    [
+      "class": "__Property__", "forClass_": .string(forClass),
+      "name": .string(name)
+    ]
+  }
 }
 
-/// The class of an object and the values that were set, as `instance_` in foam3's JS.
+/// The class of an object and the values that were set, as `instance_` in
+/// foam3's JS.
 public struct Instance: Hashable, Sendable {
   public var cls: String
   public var values: [String: JSON]
@@ -83,15 +114,19 @@ public struct Instance: Hashable, Sendable {
     self.values = values
   }
 
-  func storedValue(of property: some PropertyInfo) -> JSON? { values[property.name] ?? property.shortName.flatMap { values[$0] } }
+  func storedValue(of property: some PropertyInfo) -> JSON? {
+    values[property.name] ?? property.shortName.flatMap { values[$0] }
+  }
 }
 
-/// An object of a FOAM model. A generated struct gives its values typed names. A value that this app does not know
-/// stays in `instance_` and goes back with the next save, and so does the class of a subclass.
+/// An object of a FOAM model. A generated struct gives its values typed names.
+/// A value that this app does not know stays in `instance_` and goes back with
+/// the next save, and so does the class of a subclass.
 public protocol FObject: FoamValue {
   static var classInfo: ClassInfo { get }
   static var properties: [any PropertyInfo] { get }
-  /// Its properties and actions, in the groups and the order in which a person sees them.
+  /// Its properties and actions, in the groups and the order in which a person
+  /// sees them.
   static var sections: [SectionAxiom<Self>] { get }
   static var relationships: [Relationship<Self>] { get }
   static var tableColumns: [any PropertyInfo] { get }
@@ -120,13 +155,31 @@ extension FObject {
   public init?(json: JSON) {
     guard case .object(var values) = json else { return nil }
     // foam3 leaves the class out where the property already gives it
-    let cls = values.removeValue(forKey: "class").flatMap(String.init(json:)) ?? Self.classInfo.id
+    let cls =
+      values.removeValue(forKey: "class").flatMap(String.init(json:))
+      ?? Self.classInfo.id
     self.init(instance_: Instance(cls: cls, values: values))
   }
 
-  public var json: JSON { .object(instance_.values.merging(["class": .string(instance_.cls)]) { _, cls in cls }) }
-  /// A value that could not be worked out is left out, so a function does not take the default for it.
-  public var inModelFunction: JSON { .object(Dictionary(Self.properties.compactMap { property in property.inModelFunction(self).map { (property.name, $0) } }) { first, _ in first }) }
+  public var json: JSON {
+    .object(
+      instance_.values.merging(["class": .string(instance_.cls)]) { _, cls in
+        cls
+      }
+    )
+  }
+
+  /// A value that could not be worked out is left out, so a function does not
+  /// take the default for it.
+  public var inModelFunction: JSON {
+    .object(
+      Dictionary(
+        Self.properties.compactMap { property in
+          property.inModelFunction(self).map { (property.name, $0) }
+        }
+      ) { first, _ in first }
+    )
+  }
 
   public subscript<Value>(property: Property<Value>) -> Value {
     get { known(property) ?? property.value }
@@ -137,22 +190,30 @@ extension FObject {
   }
 
   func known<Value>(_ property: Property<Value>) -> Value? {
-    // a newer server can have a value that this app does not know, and the default would be a wrong answer
-    if let stored = instance_.storedValue(of: property), !stored.isNull { return Value(json: stored) }
+    // a newer server can have a value that this app does not know, and the
+    // default would be a wrong answer
+    if let stored = instance_.storedValue(of: property), !stored.isNull {
+      return Value(json: stored)
+    }
     guard let function = property.expression else { return property.value }
     // an answer of no value, as null, is the default, as on the web
     return function(self).map { Value(json: $0) ?? property.value }
   }
 
-  /// This object as a subclass, or nil when it is not one: `animal.as(Cow.self)?.milk`.
+  /// This object as a subclass, or nil when it is not one:
+  /// `animal.as(Cow.self)?.milk`.
   public func `as`<Sub: FObject>(_ type: Sub.Type) -> Sub? {
-    Sub.classInfo.instances.contains(instance_.cls) ? Sub(instance_: instance_) : nil
+    Sub.classInfo.instances.contains(instance_.cls)
+      ? Sub(instance_: instance_) : nil
   }
 
   /// What tells this row from the others of its DAO, whatever type its id has.
   public var key: String { MemoryBox.key(json) }
-  /// The id as a property of any class, for a query by a row that is only known by its key.
-  public static var untypedID: Property<JSON> { Property("id", of: classInfo, value: .null) }
+  /// The id as a property of any class, for a query by a row that is only known
+  /// by its key.
+  public static var untypedID: Property<JSON> {
+    Property("id", of: classInfo, value: .null)
+  }
 
   public func toSummary() -> String { key }
 

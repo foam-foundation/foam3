@@ -13,15 +13,36 @@ foam.POM({
   name: 'swift',
 
   options: {
-    swiftConfig: [ '', 'swift-config', 'SWIFT_CONFIG', 'The app\'s config file: what the app takes from the models.', '', arg => SWIFT_CONFIG = arg ]
+    swiftConfig: [
+      '',
+      'swift-config',
+      'SWIFT_CONFIG',
+      'The app\'s config file: what the app takes from the models.',
+      '',
+      arg => SWIFT_CONFIG = arg
+    ]
   },
 
   tasks: {
-    swift: [ 'swift', 'Write the Swift files that changed.', [], function swift() {
-      this.pmake.bind(this, `-makers=Swift -flags=${this.flag('js,java')} -pom=${POMS} -builddir=${BUILD_DIR} -swiftConfig=${SWIFT_CONFIG}`)();
-    } ],
-    swiftCheck: [ 'swift-check', 'Fail when a Swift file is out of date.', [], function swiftCheck() {
-      this.pmake.bind(this, `-makers=Swift -flags=${this.flag('js,java')} -pom=${POMS} -builddir=${BUILD_DIR} -swiftConfig=${SWIFT_CONFIG} -swiftCheck=true`)();
-    } ]
+    swift: [
+      'swift',
+      'Write the Swift files that changed.',
+      [],
+      function swift() {
+        this.pmake.bind(
+          this,
+          `-makers=Swift -flags=${this.flag('js,java')} -pom=${POMS} -builddir=${BUILD_DIR} -swiftConfig=${SWIFT_CONFIG}`
+        )();
+      } ],
+    swiftCheck: [
+      'swift-check',
+      'Fail when a Swift file is out of date.',
+      [],
+      function swiftCheck() {
+        this.pmake.bind(
+          this,
+          `-makers=Swift -flags=${this.flag('js,java')} -pom=${POMS} -builddir=${BUILD_DIR} -swiftConfig=${SWIFT_CONFIG} -swiftCheck=true`
+        )();
+      } ]
   }
 });

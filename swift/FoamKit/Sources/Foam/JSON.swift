@@ -17,18 +17,25 @@ public enum JSON: Hashable, Sendable {
   case object([String: JSON])
 
   public init(parsing data: Data) throws {
-    self.init(any: try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+    self.init(
+      any: try JSONSerialization.jsonObject(
+        with: data,
+        options: .fragmentsAllowed
+      )
+    )
   }
 
-  /// Its text, always the same for the same value. `class` comes first in every object: foam3 on the server picks the
-  /// class to fill by the first key, and drops an object that starts with another one.
+  /// Its text, always the same for the same value. `class` comes first in every
+  /// object: foam3 on the server picks the class to fill by the first key, and
+  /// drops an object that starts with another one.
   public var data: Data {
     var text = ""
     write(to: &text)
     return Data(text.utf8)
   }
 
-  /// A field of an object; null for anything else, so a path through missing fields reads as null.
+  /// A field of an object; null for anything else, so a path through missing
+  /// fields reads as null.
   public subscript(key: String) -> JSON {
     if case .object(let fields) = self { fields[key] ?? .null } else { .null }
   }
@@ -39,11 +46,16 @@ public enum JSON: Hashable, Sendable {
     switch any {
     case let text as String: self = .string(text)
     case let number as NSNumber:
-      if CFGetTypeID(number) == CFBooleanGetTypeID() { self = .bool(number.boolValue) }
-      else if CFNumberIsFloatType(number) { self = .double(number.doubleValue) }
-      else { self = .int(number.intValue) }
+      if CFGetTypeID(number) == CFBooleanGetTypeID() {
+        self = .bool(number.boolValue)
+      } else if CFNumberIsFloatType(number) {
+        self = .double(number.doubleValue)
+      } else {
+        self = .int(number.intValue)
+      }
     case let list as [Any]: self = .array(list.map(JSON.init(any:)))
-    case let fields as [String: Any]: self = .object(fields.mapValues(JSON.init(any:)))
+    case let fields as [String: Any]:
+      self = .object(fields.mapValues(JSON.init(any:)))
     default: self = .null
     }
   }
@@ -65,7 +77,9 @@ public enum JSON: Hashable, Sendable {
       text += "]"
     case .object(let fields):
       text += "{"
-      let names = (fields["class"] == nil ? [] : ["class"]) + fields.keys.filter { $0 != "class" }.sorted()
+      let names =
+        (fields["class"] == nil ? [] : ["class"])
+        + fields.keys.filter { $0 != "class" }.sorted()
       for (place, name) in names.enumerated() {
         if place > 0 { text += "," }
         Self.write(name, to: &text)
@@ -85,7 +99,8 @@ public enum JSON: Hashable, Sendable {
       case "\n": text += "\\n"
       case "\r": text += "\\r"
       case "\t": text += "\\t"
-      case _ where letter.value < 0x20: text += String(format: "\\u%04x", letter.value)
+      case _ where letter.value < 0x20:
+        text += String(format: "\\u%04x", letter.value)
       default: text.unicodeScalars.append(letter)
       }
     }
@@ -93,10 +108,15 @@ public enum JSON: Hashable, Sendable {
   }
 }
 
-extension JSON: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral {
+extension JSON: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral,
+  ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral,
+  ExpressibleByDictionaryLiteral
+{
   public init(stringLiteral value: String) { self = .string(value) }
   public init(integerLiteral value: Int) { self = .int(value) }
   public init(booleanLiteral value: Bool) { self = .bool(value) }
   public init(arrayLiteral elements: JSON...) { self = .array(elements) }
-  public init(dictionaryLiteral elements: (String, JSON)...) { self = .object(Dictionary(elements) { _, last in last }) }
+  public init(dictionaryLiteral elements: (String, JSON)...) {
+    self = .object(Dictionary(elements) { _, last in last })
+  }
 }

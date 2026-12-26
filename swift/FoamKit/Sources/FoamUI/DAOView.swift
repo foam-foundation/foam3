@@ -7,7 +7,8 @@
 import Foam
 import SwiftUI
 
-/// What a person may do with rows. The raw values are the actions in foam3's permission names, such as `barn.create`.
+/// What a person may do with rows. The raw values are the actions in foam3's
+/// permission names, such as `barn.create`.
 public nonisolated enum Permission: String, CaseIterable, Sendable {
   case create, update, remove
   /// Only a menu can remove these two: the server has no permission for them.
@@ -25,8 +26,8 @@ public nonisolated enum Permission: String, CaseIterable, Sendable {
   }
 }
 
-/// The list of a DAO, a record of it, and the form for a new one, made from the model alone (foam3's DAOController).
-/// The app puts it in a NavigationStack.
+/// The list of a DAO, a record of it, and the form for a new one, made from the
+/// model alone (foam3's DAOController). The app puts it in a NavigationStack.
 public struct DAOController: View {
   let x: Context
   let daoKey: String
@@ -34,8 +35,14 @@ public struct DAOController: View {
   let allows: Set<Permission>
   @State private var names: ReferenceNames
 
-  /// - allows: what this list offers. The server is also asked whether the person has the permission.
-  public init(x: Context, daoKey: String, title: String, allows: Set<Permission> = Set(Permission.allCases)) {
+  /// - allows: what this list offers. The server is also asked whether the
+  ///   person has the permission.
+  public init(
+    x: Context,
+    daoKey: String,
+    title: String,
+    allows: Set<Permission> = Set(Permission.allCases)
+  ) {
     self.x = x
     self.daoKey = daoKey
     self.title = title
@@ -44,11 +51,22 @@ public struct DAOController: View {
   }
 
   public var body: some View {
-    if let model = x.models[daoKey] { Self.view(model, self).environment(names) }
+    if let model = x.models[daoKey] {
+      Self.view(model, self).environment(names)
+    }
   }
 
-  private static func view<Of: FObject>(_: Of.Type, _ from: DAOController) -> AnyView {
-    AnyView(DAOView<Of>(daoKey: from.daoKey, title: from.title, allows: from.allows, x: from.x))
+  private static func view<Of: FObject>(_: Of.Type, _ from: DAOController)
+    -> AnyView
+  {
+    AnyView(
+      DAOView<Of>(
+        daoKey: from.daoKey,
+        title: from.title,
+        allows: from.allows,
+        x: from.x
+      )
+    )
   }
 }
 
@@ -69,18 +87,33 @@ struct DAOView<Of: FObject>: View {
   @Environment(ReferenceNames.self) private var names
 
   /// - relationship: which rows of the DAO, for the list of a relationship.
-  init(daoKey: String, title: String, allows: Set<Permission>, x: Context, relationship: (any RelationshipOfRecord)? = nil) {
+  init(
+    daoKey: String,
+    title: String,
+    allows: Set<Permission>,
+    x: Context,
+    relationship: (any RelationshipOfRecord)? = nil
+  ) {
     self.daoKey = daoKey
     self.title = title
     self.allows = allows
     self.x = x
     self.relationship = relationship
-    _list = State(initialValue: DAOList(x.dao(daoKey), among: relationship.map { relationship -> DAOList<Of>.Among in { try await relationship.predicate(x) } }))
+    _list = State(
+      initialValue: DAOList(
+        x.dao(daoKey),
+        among: relationship.map { relationship -> DAOList<Of>.Among in
+          { try await relationship.predicate(x) }
+        }
+      )
+    )
     _chosenColumns = AppStorage(wrappedValue: "", ChosenColumns.key(daoKey))
   }
 
   /// Those that the person chose; nil while they chose none.
-  private var chosen: [any PropertyInfo]? { ChosenColumns.columns(chosenColumns, of: Of.self, x) }
+  private var chosen: [any PropertyInfo]? {
+    ChosenColumns.columns(chosenColumns, of: Of.self, x)
+  }
 
   var body: some View {
     Group { if isTable { table } else { rows } }
@@ -90,12 +123,32 @@ struct DAOView<Of: FObject>: View {
       .searchable(text: $list.query.text)
       .refreshable { await list.load() }
       .loads(list)
-      .task { canCreate = await x.canCreate(Of.self, within: allows, in: relationship) }
-      .toolbar { ListTools(list: list, name: Of.classInfo.label, canCreate: canCreate, allows: allows, sheet: $sheet) }
+      .task {
+        canCreate = await x.canCreate(Of.self, within: allows, in: relationship)
+      }
+      .toolbar {
+        ListTools(
+          list: list,
+          name: Of.classInfo.label,
+          canCreate: canCreate,
+          allows: allows,
+          sheet: $sheet
+        )
+      }
       .navigationDestination(item: $opened) { row in
-        DetailView(record: Record(row.object, in: daoKey, x: x, mode: .VIEW, allows: allows), daoKey: daoKey) { Task { await list.load() } }
-          // a pushed page takes its environment from the stack, not from this list
-          .environment(names)
+        DetailView(
+          record: Record(
+            row.object,
+            in: daoKey,
+            x: x,
+            mode: .VIEW,
+            allows: allows
+          ),
+          daoKey: daoKey
+        ) { Task { await list.load() } }
+        // a pushed page takes its environment from the stack, not from this
+        // list
+        .environment(names)
       }
       .sheet(item: $sheet) { page(of: $0).foamSheet() }
   }
@@ -103,29 +156,60 @@ struct DAOView<Of: FObject>: View {
   @ViewBuilder private func page(of sheet: ListSheet) -> some View {
     let onChange = { _ = Task { await list.load() } }
     switch sheet {
-    case .create: CreateView(record: Record(Of(), in: daoKey, x: x, mode: .CREATE, relationship: relationship), daoKey: daoKey) { _ in onChange() }
+    case .create:
+      CreateView(
+        record: Record(
+          Of(),
+          in: daoKey,
+          x: x,
+          mode: .CREATE,
+          relationship: relationship
+        ),
+        daoKey: daoKey
+      ) { _ in onChange() }
     case .filter: FilterSheet(list: list)
     case .columns: ColumnsSheet<Of>(saved: $chosenColumns, x: x)
-    case .export: ExportSheet(list: list, columns: chosen ?? Of.tableColumns, title: title)
-    case .import(let file): ImportSheet(rows: RowImport<Of>(file, into: daoKey, allows: allows, names: names), onChange: onChange)
+    case .export:
+      ExportSheet(list: list, columns: chosen ?? Of.tableColumns, title: title)
+    case .import(let file):
+      ImportSheet(
+        rows: RowImport<Of>(file, into: daoKey, allows: allows, names: names),
+        onChange: onChange
+      )
     }
   }
 
   /// Columns need width, and very large text leaves none.
-  private var isTable: Bool { width == .regular && !textSize.isAccessibilitySize }
+  private var isTable: Bool {
+    width == .regular && !textSize.isAccessibilitySize
+  }
 
   /// The chosen row is the open one, so coming back leaves none chosen.
   private var openedID: Binding<String?> {
-    Binding { opened?.id } set: { id in opened = list.rows.first { $0.id == id } }
+    Binding {
+      opened?.id
+    } set: { id in
+      opened = list.rows.first { $0.id == id }
+    }
   }
 
   private var table: some View {
-    Table(of: DAORow<Of>.self, selection: openedID, sortOrder: $list.query.order) {
+    Table(
+      of: DAORow<Of>.self,
+      selection: openedID,
+      sortOrder: $list.query.order
+    ) {
       TableColumnForEach(chosen ?? Of.tableColumns, id: \.name) { column in
-        TableColumn(Text(verbatim: column.label), sortUsing: ColumnOrder(column: column.name)) { row in
+        TableColumn(
+          Text(verbatim: column.label),
+          sortUsing: ColumnOrder(column: column.name)
+        ) { row in
           PropertyText(property: column, object: row.object).lineLimit(2)
-            // a table has no last cell of its own to wait for, as MoreRows is in a list
-            .onAppear { if row.id == list.rows.last?.id { Task { await list.loadMore() } } }
+            // a table has no last cell of its own to wait for, as MoreRows is
+            // in a list
+            .onAppear {
+              if row.id == list.rows.last?.id { Task { await list.loadMore() } }
+            }
         }
       }
     } rows: {
@@ -137,17 +221,23 @@ struct DAOView<Of: FObject>: View {
   private var rows: some View {
     List {
       ForEach(list.rows) { row in
-        Button { opened = row } label: { RowSummary(object: row.object, chosen: chosen) }.buttonStyle(.plain).listRowBackground(look.row)
+        Button {
+          opened = row
+        } label: {
+          RowSummary(object: row.object, chosen: chosen)
+        }.buttonStyle(.plain).listRowBackground(look.row)
       }
       MoreRows(list: list).listRowBackground(look.row)
     }
   }
 }
 
-/// A row on a narrow screen: its name, and under it the values of the other columns of the table.
+/// A row on a narrow screen: its name, and under it the values of the other
+/// columns of the table.
 struct RowSummary<Of: FObject>: View {
   let object: Of
-  /// The columns that the person wants to see. Each is then shown with its label.
+  /// The columns that the person wants to see. Each is then shown with its
+  /// label.
   var chosen: [any PropertyInfo]?
   @Environment(ReferenceNames.self) private var names
 
@@ -156,14 +246,21 @@ struct RowSummary<Of: FObject>: View {
       Text(verbatim: object.toSummary()).lineLimit(2)
       Group {
         if let chosen {
-          ForEach(chosen.filter { ReadRow.isShown($0, object, names.x) && !repeatsTheName($0) }, id: \.name) { column in
+          ForEach(
+            chosen.filter {
+              ReadRow.isShown($0, object, names.x) && !repeatsTheName($0)
+            },
+            id: \.name
+          ) { column in
             HStack(alignment: .firstTextBaseline, spacing: 4) {
               Text(verbatim: column.label + ":")
               PropertyText(property: column, object: object)
             }
           }
         } else {
-          ForEach(others, id: \.name) { PropertyText(property: $0, object: object) }
+          ForEach(others, id: \.name) {
+            PropertyText(property: $0, object: object)
+          }
         }
       }
       .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -173,14 +270,27 @@ struct RowSummary<Of: FObject>: View {
     .accessibilityElement(children: .combine)
   }
 
-  /// A number, a yes and a no mean nothing without the label of their column, so they are left out here.
-  var others: [any PropertyInfo] { Array(Of.tableColumns.filter { !$0.isBare && $0.text(in: object) != nil && !repeatsTheName($0) }.prefix(2)) }
+  /// A number, a yes and a no mean nothing without the label of their column,
+  /// so they are left out here.
+  var others: [any PropertyInfo] {
+    Array(
+      Of.tableColumns.filter {
+        !$0.isBare && $0.text(in: object) != nil && !repeatsTheName($0)
+      }.prefix(2)
+    )
+  }
 
-  private func repeatsTheName(_ column: any PropertyInfo) -> Bool { column.text(in: object) == object.toSummary() }
+  private func repeatsTheName(_ column: any PropertyInfo) -> Bool {
+    column.text(in: object) == object.toSummary()
+  }
 }
 
 private extension PropertyInfo {
-  var isBare: Bool { view == .ofItsType && (self is Property<Int> || self is Property<Double> || self is Property<Bool>) }
+  var isBare: Bool {
+    view == .ofItsType
+      && (self is Property<Int> || self is Property<Double>
+        || self is Property<Bool>)
+  }
 }
 
 /// Reads the next page when a person comes to the end of the rows.
@@ -189,7 +299,9 @@ struct MoreRows<Of: FObject>: View {
 
   var body: some View {
     if list.hasMore {
-      ProgressView().frame(maxWidth: .infinity).task(id: list.rows.count) { await list.loadMore() }
+      ProgressView().frame(maxWidth: .infinity).task(id: list.rows.count) {
+        await list.loadMore()
+      }
     }
   }
 }
@@ -199,24 +311,39 @@ struct ListState<Of: FObject>: View {
   let list: DAOList<Of>
 
   var body: some View {
-    if !list.rows.isEmpty { EmptyView() }
-    else if !list.isLoaded { ProgressView() }
-    else if let problem = list.problem {
+    if !list.rows.isEmpty {
+      EmptyView()
+    } else if !list.isLoaded {
+      ProgressView()
+    } else if let problem = list.problem {
       ProblemPage(problem: problem) { Task { await list.load() } }
     } else if !list.query.filters.isEmpty {
-      ContentUnavailableView { Text("No rows match the filters", bundle: #bundle) } actions: {
-        Button { list.query.filters = [:] } label: { Text("Clear filters", bundle: #bundle) }.pageButton()
+      ContentUnavailableView {
+        Text("No rows match the filters", bundle: #bundle)
+      } actions: {
+        Button {
+          list.query.filters = [:]
+        } label: {
+          Text("Clear filters", bundle: #bundle)
+        }.pageButton()
       }
-    } else if !list.query.text.isEmpty { ContentUnavailableView.search(text: list.query.text) }
-    else { ContentUnavailableView { Text("Nothing here yet", bundle: #bundle) } }
+    } else if !list.query.text.isEmpty {
+      ContentUnavailableView.search(text: list.query.text)
+    } else {
+      ContentUnavailableView { Text("Nothing here yet", bundle: #bundle) }
+    }
   }
 }
 
 extension View {
-  /// Reads the rows now, and again when the search or the order changes. While a person types, the server is not asked at each letter.
+  /// Reads the rows now, and again when the search or the order changes. While
+  /// a person types, the server is not asked at each letter.
   func loads<Of: FObject>(_ list: DAOList<Of>) -> some View {
     task(id: list.query) {
-      if list.isLoaded, !list.query.text.isEmpty || !list.query.filters.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+      if list.isLoaded, !list.query.text.isEmpty || !list.query.filters.isEmpty
+      {
+        try? await Task.sleep(for: .milliseconds(250))
+      }
       if !Task.isCancelled { await list.load() }
     }
   }

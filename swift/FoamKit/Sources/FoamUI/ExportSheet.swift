@@ -11,7 +11,8 @@ import SwiftUI
 public enum ExportedFiles {
   static let folder = URL.temporaryDirectory.appending(path: "Export")
 
-  /// Deletes the files. The next export calls it, and the app calls it when a person signs out.
+  /// Deletes the files. The next export calls it, and the app calls it when a
+  /// person signs out.
   public static func clear() { try? FileManager.default.removeItem(at: folder) }
 }
 
@@ -22,19 +23,38 @@ struct RowExport {
   let json: URL
 
   /// All rows that match the query of the list, not only those on screen.
-  init<Of: FObject>(_ list: DAOList<Of>, columns: [any PropertyInfo], title: String, names: ReferenceNames) async throws {
+  init<Of: FObject>(
+    _ list: DAOList<Of>,
+    columns: [any PropertyInfo],
+    title: String,
+    names: ReferenceNames
+  ) async throws {
     let rows = try await list.filteredDAO().select()
     // a later import finds the row of a line by its id
-    let columns = columns + (columns.contains { $0.name == "id" } ? [] : [Of.idInfo].compactMap(\.self))
-    let known = try await names.all(Set(rows.flatMap { row in columns.compactMap { $0.target(in: row) } }))
+    let columns =
+      columns
+      + (columns.contains { $0.name == "id" }
+        ? [] : [Of.idInfo].compactMap(\.self))
+    let known = try await names.all(
+      Set(rows.flatMap { row in columns.compactMap { $0.target(in: row) } })
+    )
     let folder = ExportedFiles.folder
     ExportedFiles.clear()
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let name = title.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
+    try FileManager.default.createDirectory(
+      at: folder,
+      withIntermediateDirectories: true
+    )
+    let name = title.components(separatedBy: CharacterSet(charactersIn: "/:\\"))
+      .joined(separator: "-")
     count = rows.count
     csv = folder.appending(path: name + ".csv")
     json = folder.appending(path: name + ".json")
-    try Data(CSV.text([columns.map { Of.column($0) }] + rows.map { row in columns.map { $0.cell(in: row, known) } }).utf8).write(to: csv)
+    try Data(
+      CSV.text(
+        [columns.map { Of.column($0) }]
+          + rows.map { row in columns.map { $0.cell(in: row, known) } }
+      ).utf8
+    ).write(to: csv)
     try rows.json.data.write(to: json)
   }
 }
@@ -55,20 +75,46 @@ struct ExportSheet<Of: FObject>: View {
         if let made {
           Section {
             Group {
-              ShareLink(item: made.csv) { choice(Text("Spreadsheet (CSV)", bundle: #bundle), Text("The columns that you see", bundle: #bundle), "tablecells") }
-              ShareLink(item: made.json) { choice(Text("JSON", bundle: #bundle), Text("Every field, for another program", bundle: #bundle), "curlybraces") }
+              ShareLink(item: made.csv) {
+                choice(
+                  Text("Spreadsheet (CSV)", bundle: #bundle),
+                  Text("The columns that you see", bundle: #bundle),
+                  "tablecells"
+                )
+              }
+              ShareLink(item: made.json) {
+                choice(
+                  Text("JSON", bundle: #bundle),
+                  Text("Every field, for another program", bundle: #bundle),
+                  "curlybraces"
+                )
+              }
             }
             .listRowBackground(look.row)
-          } header: { Text("^[\(made.count) row](inflect: true)", bundle: #bundle) }
+          } header: {
+            Text("^[\(made.count) row](inflect: true)", bundle: #bundle)
+          }
         }
       }
       .formStyle(.grouped)
       .foamList()
       .overlay {
-        if let problem { ProblemPage(problem: problem) { Task { await make() } } } else if made == nil { ProgressView() }
+        if let problem {
+          ProblemPage(problem: problem) { Task { await make() } }
+        } else if made == nil {
+          ProgressView()
+        }
       }
       .navigationTitle(Text("Export", bundle: #bundle))
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { Text("Done", bundle: #bundle) } } }
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button {
+            dismiss()
+          } label: {
+            Text("Done", bundle: #bundle)
+          }
+        }
+      }
     }
     .task { await make() }
   }
@@ -79,13 +125,20 @@ struct ExportSheet<Of: FObject>: View {
         name.foregroundStyle(.primary)
         what.font(.subheadline).foregroundStyle(.secondary)
       }
-    } icon: { Image(systemName: icon) }
+    } icon: {
+      Image(systemName: icon)
+    }
   }
 
   private func make() async {
     do {
       problem = nil
-      made = try await RowExport(list, columns: columns, title: title, names: names)
+      made = try await RowExport(
+        list,
+        columns: columns,
+        title: title,
+        names: names
+      )
     } catch is CancellationError {} catch { problem = error }
   }
 }

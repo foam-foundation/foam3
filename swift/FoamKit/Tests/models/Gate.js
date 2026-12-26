@@ -11,10 +11,27 @@ foam.CLASS({
   tableColumns: [ 'name', 'barnId' ],
 
   properties: [
-    { class: 'String', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
-    { class: 'Reference', of: 'com.example.farm.Barn', name: 'barnId', targetDAOKey: 'barnDAO', updateVisibility: 'RO', required: true },
+    {
+      class: 'String',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
+    {
+      class: 'Reference',
+      of: 'com.example.farm.Barn',
+      name: 'barnId',
+      targetDAOKey: 'barnDAO',
+      updateVisibility: 'RO',
+      required: true
+    },
     { class: 'String', name: 'name', required: true },
-    { class: 'DateTime', name: 'created', createVisibility: 'HIDDEN', updateVisibility: 'RO' }
+    {
+      class: 'DateTime',
+      name: 'created',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    }
   ],
 
   methods: [

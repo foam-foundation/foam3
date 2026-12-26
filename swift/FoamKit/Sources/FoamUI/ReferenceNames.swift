@@ -7,7 +7,8 @@
 import Foam
 import SwiftUI
 
-/// The names of the rows that other rows point at. The ids that one screen asks for at the same time go to the server in one query.
+/// The names of the rows that other rows point at. The ids that one screen asks
+/// for at the same time go to the server in one query.
 @Observable
 final class ReferenceNames {
   struct Target: Hashable {
@@ -17,7 +18,8 @@ final class ReferenceNames {
 
   let x: Context
   private(set) var names: [Target: String] = [:]
-  /// Those that the server does not show: the row was deleted, or this person may not read it.
+  /// Those that the server does not show: the row was deleted, or this person
+  /// may not read it.
   private(set) var gone: Set<Target> = []
   @ObservationIgnored private var asked: Set<Target> = []
   @ObservationIgnored private var waiting: Set<Target> = []
@@ -27,7 +29,8 @@ final class ReferenceNames {
   func want(_ target: Target) async {
     guard asked.insert(target).inserted else { return }
     waiting.insert(target)
-    // a task of its own: the row that asked first can go away, and the others wait for the same answer
+    // a task of its own: the row that asked first can go away, and the others
+    // wait for the same answer
     await Task { await askAll() }.value
   }
 
@@ -47,10 +50,16 @@ final class ReferenceNames {
     }
   }
 
-  /// The names of all these rows at once, for a file. A row that is gone has none.
+  /// The names of all these rows at once, for a file. A row that is gone has
+  /// none.
   func all(_ targets: Set<Target>) async throws -> [Target: String] {
-    for (daoKey, unknown) in Dictionary(grouping: targets.filter { names[$0] == nil && !$0.id.isUnset }, by: \.daoKey) {
-      if let model = x.models[daoKey] { try await read(model, daoKey, unknown.map(\.id)) }
+    for (daoKey, unknown) in Dictionary(
+      grouping: targets.filter { names[$0] == nil && !$0.id.isUnset },
+      by: \.daoKey
+    ) {
+      if let model = x.models[daoKey] {
+        try await read(model, daoKey, unknown.map(\.id))
+      }
     }
     return names.filter { targets.contains($0.key) }
   }
@@ -62,10 +71,18 @@ final class ReferenceNames {
   }
 
   /// A row was renamed or made.
-  func set(_ object: some FObject, in daoKey: String) { names[Target(daoKey: daoKey, id: object[type(of: object).untypedID])] = object.toSummary() }
+  func set(_ object: some FObject, in daoKey: String) {
+    names[Target(daoKey: daoKey, id: object[type(of: object).untypedID])] =
+      object.toSummary()
+  }
 
-  private func read<Of: FObject>(_: Of.Type, _ daoKey: String, _ ids: [JSON]?) async throws {
+  private func read<Of: FObject>(_: Of.Type, _ daoKey: String, _ ids: [JSON]?)
+    async throws
+  {
     let dao: DAO<Of> = x.dao(daoKey)
-    for row in try await (ids.map { dao.where(IN(Of.untypedID, $0)) } ?? dao).select() { set(row, in: daoKey) }
+    for row in try await (ids.map { dao.where(IN(Of.untypedID, $0)) } ?? dao)
+      .select() {
+      set(row, in: daoKey)
+    }
   }
 }

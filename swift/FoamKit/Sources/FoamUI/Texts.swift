@@ -10,48 +10,80 @@ import SwiftUI
 // The text on screen for a value, a problem or an error.
 
 extension PropertyInfo {
-  /// The value as a person reads it, or nil when there is nothing to show. A reference is not here: its name is on the server.
+  /// The value as a person reads it, or nil when there is nothing to show. A
+  /// reference is not here: its name is on the server.
   func text(in object: some FObject) -> String? {
-    if case .reference = view { nil } else { known(object).flatMap { Self.text(for: $0, view) } }
+    if case .reference = view {
+      nil
+    } else {
+      known(object).flatMap { Self.text(for: $0, view) }
+    }
   }
 
   static func text(for value: Value, _ view: ViewSpec) -> String? {
     if view == .password { return nil }
-    let shown: String? = switch value as Any {
-    case let text as String: text
-    case let value as any FoamEnum: value.label
-    case let flag as Bool: flag ? String(localized: "Yes", bundle: #bundle) : String(localized: "No", bundle: #bundle)
-    case let number as Int: number.formatted()
-    case let number as Double: number.formatted()
-    case let date as Date: view == .day ? date.formatted(.day) : date.formatted(date: .abbreviated, time: .shortened)
-    case let texts as [String]: texts.formatted(.list(type: .and))
-    case let nested as any NestedRecords: nested.names
-    default: nil
-    }
+    let shown: String? =
+      switch value as Any {
+      case let text as String: text
+      case let value as any FoamEnum: value.label
+      case let flag as Bool:
+        flag
+          ? String(localized: "Yes", bundle: #bundle)
+          : String(localized: "No", bundle: #bundle)
+      case let number as Int: number.formatted()
+      case let number as Double: number.formatted()
+      case let date as Date:
+        view == .day
+          ? date.formatted(.day)
+          : date.formatted(date: .abbreviated, time: .shortened)
+      case let texts as [String]: texts.formatted(.list(type: .and))
+      case let nested as any NestedRecords: nested.names
+      default: nil
+      }
     return shown?.isEmpty == true ? nil : shown
   }
 }
 
-/// Shown in place of a value whose function fails: the default would look like a value.
+/// Shown in place of a value whose function fails: the default would look like
+/// a value.
 struct NotWorkedOut: View {
-  var body: some View { Text("This could not be worked out.", bundle: #bundle).foregroundStyle(.secondary) }
+  var body: some View {
+    Text("This could not be worked out.", bundle: #bundle).foregroundStyle(
+      .secondary
+    )
+  }
 }
 
 extension FormatStyle where Self == Date.FormatStyle {
-  /// A FOAM Date is noon in Greenwich, so that it is the same day for everybody.
-  static var day: Date.FormatStyle { Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt) }
+  /// A FOAM Date is noon in Greenwich, so that it is the same day for
+  /// everybody.
+  static var day: Date.FormatStyle {
+    Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)
+  }
 }
 
 extension Invalid {
   var message: String {
     switch self {
     case .required: String(localized: "This is required.", bundle: #bundle)
-    case .tooShort(let least): String(localized: "Use at least \(least) characters.", bundle: #bundle)
-    case .tooLong(let most): String(localized: "Use at most \(most) characters.", bundle: #bundle)
-    case .tooSmall(let least): String(localized: "This must be \(least.formatted()) or more.", bundle: #bundle)
-    case .tooLarge(let most): String(localized: "This must be \(most.formatted()) or less.", bundle: #bundle)
-    case .notAnEmail: String(localized: "This is not an email address.", bundle: #bundle)
-    case .nested: String(localized: "Something in it is not right yet.", bundle: #bundle)
+    case .tooShort(let least):
+      String(localized: "Use at least \(least) characters.", bundle: #bundle)
+    case .tooLong(let most):
+      String(localized: "Use at most \(most) characters.", bundle: #bundle)
+    case .tooSmall(let least):
+      String(
+        localized: "This must be \(least.formatted()) or more.",
+        bundle: #bundle
+      )
+    case .tooLarge(let most):
+      String(
+        localized: "This must be \(most.formatted()) or less.",
+        bundle: #bundle
+      )
+    case .notAnEmail:
+      String(localized: "This is not an email address.", bundle: #bundle)
+    case .nested:
+      String(localized: "Something in it is not right yet.", bundle: #bundle)
     case .message(let message): message
     }
   }
@@ -67,7 +99,11 @@ struct ChangedByOther: Error {
 
     @MainActor init(_ property: any PropertyInfo, in row: some FObject) {
       label = property.label
-      if case .reference = property.view { value = String(localized: "a different one", bundle: #bundle) } else { value = property.text(in: row) }
+      if case .reference = property.view {
+        value = String(localized: "a different one", bundle: #bundle)
+      } else {
+        value = property.text(in: row)
+      }
     }
   }
   let fields: [Field]
@@ -77,14 +113,19 @@ extension RemoteException {
   var isSignedOut: Bool { name == "AuthenticationException" }
 }
 
-/// Signs in again from the place of the problem, when the problem is that the session ended.
+/// Signs in again from the place of the problem, when the problem is that the
+/// session ended.
 struct SignInButton: View {
   let problem: any Error
   @Environment(\.isAskingToSignIn) private var isAsking
 
   var body: some View {
     if let isAsking, (problem as? RemoteException)?.isSignedOut == true {
-      Button { isAsking.wrappedValue = true } label: { Text("Sign in", bundle: #bundle).bold() }
+      Button {
+        isAsking.wrappedValue = true
+      } label: {
+        Text("Sign in", bundle: #bundle).bold()
+      }
     }
   }
 }
@@ -96,7 +137,14 @@ struct ProblemPage: View {
 
   var body: some View {
     ContentUnavailableView {
-      Label { Text(verbatim: message(for: problem)) } icon: { Image(systemName: problem is URLError ? "wifi.exclamationmark" : "exclamationmark.circle") }
+      Label {
+        Text(verbatim: message(for: problem))
+      } icon: {
+        Image(
+          systemName: problem is URLError
+            ? "wifi.exclamationmark" : "exclamationmark.circle"
+        )
+      }
     } actions: {
       SignInButton(problem: problem).pageButton()
       TryAgainButton(action: again).pageButton()
@@ -106,40 +154,74 @@ struct ProblemPage: View {
 
 struct TryAgainButton: View {
   let action: () -> Void
-  var body: some View { Button(action: action) { Text("Try again", bundle: #bundle) } }
+  var body: some View {
+    Button(action: action) { Text("Try again", bundle: #bundle) }
+  }
 }
 
 extension View {
-  /// For a button alone on a page: without this it is only a small text, too low for a finger.
+  /// For a button alone on a page: without this it is only a small text, too
+  /// low for a finger.
   func pageButton() -> some View { buttonStyle(.bordered).controlSize(.large) }
 }
 
-/// The connection broke after a new row was sent, and only the server knows its id. So nobody here can tell whether it was saved.
+/// The connection broke after a new row was sent, and only the server knows its
+/// id. So nobody here can tell whether it was saved.
 struct AnswerLost: Error {}
 
 /// The server refused, or there was no connection from the start.
 func isSurelyNotSaved(_ error: any Error) -> Bool {
-  let nothingSent: [URLError.Code] = [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost]
-  return error is RemoteException || (error as? URLError).map { nothingSent.contains($0.code) } ?? false
+  let nothingSent: [URLError.Code] = [
+    .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,
+    .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost
+  ]
+  return error is RemoteException
+    || (error as? URLError).map { nothingSent.contains($0.code) } ?? false
 }
 
 extension ChangedByOther {
   /// What the other person wrote.
   var message: String {
-    ([String(localized: "Somebody else changed this meanwhile. It is now:", bundle: #bundle)] + fields.map { "\($0.label): \($0.value ?? "–")" }).joined(separator: "\n")
+    ([
+      String(
+        localized: "Somebody else changed this meanwhile. It is now:",
+        bundle: #bundle
+      )
+    ] + fields.map { "\($0.label): \($0.value ?? "–")" }).joined(
+      separator: "\n"
+    )
   }
 }
 
 func message(for error: any Error) -> String {
   switch error {
-  case is AnswerLost: String(localized: "The connection broke before the answer came. This may be saved already, so look in the list first.", bundle: #bundle)
-  case is RowIsGone: String(localized: "This was deleted by somebody else.", bundle: #bundle)
+  case is AnswerLost:
+    String(
+      localized:
+        "The connection broke before the answer came. This may be saved already, so look in the list first.",
+      bundle: #bundle
+    )
+  case is RowIsGone:
+    String(localized: "This was deleted by somebody else.", bundle: #bundle)
   case let theirs as ChangedByOther:
-    theirs.message + "\n" + String(localized: "Press Save to keep yours, or Cancel to keep theirs.", bundle: #bundle)
-  case let refusal as RemoteException where refusal.isSignedOut: String(localized: "You were signed out. Sign in, and try again.", bundle: #bundle)
-  case is URLError: String(localized: "No connection to the server.", bundle: #bundle)
-  case let refusal as RemoteException where !refusal.message.isEmpty: refusal.message
-  case let refusal as RemoteException where refusal.name == "AuthorizationException": String(localized: "You may not do this.", bundle: #bundle)
-  default: String(localized: "Something went wrong. Try again.", bundle: #bundle)
+    theirs.message + "\n"
+      + String(
+        localized: "Press Save to keep yours, or Cancel to keep theirs.",
+        bundle: #bundle
+      )
+  case let refusal as RemoteException where refusal.isSignedOut:
+    String(
+      localized: "You were signed out. Sign in, and try again.",
+      bundle: #bundle
+    )
+  case is URLError:
+    String(localized: "No connection to the server.", bundle: #bundle)
+  case let refusal as RemoteException where !refusal.message.isEmpty:
+    refusal.message
+  case let refusal as RemoteException
+  where refusal.name == "AuthorizationException":
+    String(localized: "You may not do this.", bundle: #bundle)
+  default:
+    String(localized: "Something went wrong. Try again.", bundle: #bundle)
   }
 }

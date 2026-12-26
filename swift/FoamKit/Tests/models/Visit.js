@@ -13,9 +13,23 @@ foam.CLASS({
   tableColumns: [ 'note', 'created' ],
 
   properties: [
-    { class: 'String', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
-    { class: 'String', name: 'note', view: { class: 'foam.u2.tag.TextArea', rows: 3 } },
-    { class: 'DateTime', name: 'created', createVisibility: 'HIDDEN', updateVisibility: 'RO' }
+    {
+      class: 'String',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
+    {
+      class: 'String',
+      name: 'note',
+      view: { class: 'foam.u2.tag.TextArea', rows: 3 }
+    },
+    {
+      class: 'DateTime',
+      name: 'created',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    }
   ],
 
   methods: [

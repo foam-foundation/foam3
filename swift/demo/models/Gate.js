@@ -11,13 +11,25 @@ foam.CLASS({
   tableColumns: [ 'name', 'width', 'barnId' ],
 
   properties: [
-    { class: 'String', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
+    {
+      class: 'String',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
     { class: 'String', name: 'name', required: true },
     { class: 'Double', name: 'width', label: 'Width in metres' },
-    { class: 'Reference', of: 'com.example.barns.Barn', name: 'barnId', targetDAOKey: 'barnDAO' }
+    {
+      class: 'Reference',
+      of: 'com.example.barns.Barn',
+      name: 'barnId',
+      targetDAOKey: 'barnDAO'
+    }
   ],
 
   methods: [
-    function toSummary() { return this.width > 3 ? this.name + ' (carts)' : this.name; }
+    function toSummary() {
+      return this.width > 3 ? this.name + ' (carts)' : this.name;
+    }
   ]
 });

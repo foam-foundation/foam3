@@ -13,7 +13,12 @@ foam.CLASS({
   tableColumns: [ 'name', 'otherNames' ],
 
   properties: [
-    { class: 'Long', name: 'id', createVisibility: 'HIDDEN', updateVisibility: 'RO' },
+    {
+      class: 'Long',
+      name: 'id',
+      createVisibility: 'HIDDEN',
+      updateVisibility: 'RO'
+    },
     { class: 'String', name: 'name' },
     { class: 'StringArray', name: 'otherNames' }
   ],

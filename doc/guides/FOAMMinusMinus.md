@@ -18,10 +18,8 @@ Replacement exists and is stable. These can be deleted as soon as all callers in
 | **`foam.classloader`** package | `foam.apploader` | The TODO in `foam/apploader/ClassLoader.js` header says "Remove foam.classloader classes"; the package is in no pom. |
 | **Comics v1, v2** (`foam.comics`, `foam.comics.v2`) | **Comics v3** (`foam.comics.v3`) | v3 DAOBrowser/DAOController is the current path. |
 | **Old `SearchManager`(s)** (`foam.u2.search.*`) | **`foam.u2.filter.FilterController`** | `ReciprocalSearch` and `SimpleSearch` still reference the old managers. |
-| **JSON2** | Standard JSON / FObjectParser | No active users; old serialization format. |
 | **FON** (`foam/parsers/FON.js`) | — | FOAM Object Notation parser; superseded. |
 | **Reflow Standard & Advanced Prompts** | Auto Prompt | Auto replaces both prompt modes; Standard and Advanced can be removed. |
-| **Swift** (`foam/swift/`, `swift*:` model attributes) | — | Not in any pom. Also leaves ~300 `swiftType`/`swiftCode`-style lines across ~75 models and `flags: ['swift']` requires (e.g. `box/HTTPBox.js`). |
 | **`foam/android/`, `foam/typescript/`, `foam/web/`, `foam/tools/`** | — | Not in any pom and not referenced elsewhere. |
 | **`DeletedAware` / `DeletedAwareDAO`** | `LifecycleAware` / `LifecycleAwareDAO` | Marked DEPRECATED; no users besides their own test. |
 | **`SMTPConfig`** | — | Empty stub documented "Deprecated and removed."; only its pom entry remains. |

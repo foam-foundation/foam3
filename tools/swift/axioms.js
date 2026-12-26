@@ -42,6 +42,65 @@ function viewOf(foam, p) {
   return found && found[1](p) || null;
 }
 
+/** The class of a view, as a model can give it. */
+function classOfView(view) {
+  if ( typeof view === 'function' ) return 'a function';
+  if ( typeof view === 'string' ) return view;
+  const cls = view.class || view.cls_;
+  return cls && cls.id || cls;
+}
+
+/**
+ * Whether the field on the phone does the work of the property's `view`: the
+ * maker reads that view, or it is the one that U2 has for the class of the
+ * property.
+ */
+function hasViewOf(foam, p) {
+  const view = classOfView(p.view);
+  if ( String(viewOf(foam, p)).startsWith('.textArea') ) return true;
+  // U2 has a check box for a Boolean, and the phone has a switch
+  if ( foam.lang.Boolean.isInstance(p) && view === 'foam.u2.Switch' ) {
+    return true;
+  }
+  const plain = p.clone();
+  plain.clearProperty('view');
+  const usual = classOfView(plain.view),
+        cls = foam.lookup(usual, true),
+        typed = cls && cls.getAxiomByName('writeView');
+  return view === usual ||
+    !! ( typed && typed.value ) && view === classOfView(typed.value);
+}
+
+/**
+ * Warns of what the model says about a property and the phone does not do. An
+ * app has many properties, so there is one line for each class.
+ */
+function warnOfProperties(foam, functions) {
+  const shown = functions.properties.filter(p => ! p.hidden),
+        names = properties => properties.map(p => `\`${p.name}\``).join(', ');
+  const guarded = shown.filter(p => p.readPermissionRequired);
+  if ( guarded.length ) {
+    functions.say(
+      `a person needs a permission to read ${names(guarded)}. The phone does not ask for that permission. It hides the property on the page and in the form for everybody. A list has it as a column when the model does, and shows the value there when the server sends it.`
+    );
+  }
+  const isNeverShown = p => {
+    const mode = functions.settle(p.visibility);
+    return ( mode && mode.name || mode ) === 'HIDDEN';
+  };
+  const unknown = shown.filter(p =>
+    p.hasOwnProperty('view') &&
+    p.view &&
+    ! guarded.includes(p) &&
+    ! isNeverShown(p) &&
+    ! hasViewOf(foam, p));
+  if ( unknown.length ) {
+    functions.say(
+      `the phone does not know the view of ${unknown.map(p => `${names([ p ])} (${classOfView(p.view)})`).join(', ')}. It uses the field for the type of the property.`
+    );
+  }
+}
+
 const MODES = [
   [ 'create', 'createVisibility', 'RW', 'HIDDEN', 'CREATE' ],
   [ 'read', 'readVisibility', 'RO', 'RO', 'VIEW' ],
@@ -374,7 +433,9 @@ function columnsOf(foam, cls, functions) {
     const axiom = cls.getAxiomByName(name);
     return axiom &&
       axiom.columns &&
-      axiom.columns.map(name => shown.find(p => p.name === name)).filter(Boolean);
+      axiom.columns
+        .map(name => shown.find(p => p.name === name))
+        .filter(Boolean);
   };
   const table = named('tableColumns') || shown;
   // foam3 searches every text of a row; the phone searches the columns that a
@@ -427,6 +488,7 @@ function writeSummary(foam, cls, functions) {
 
 module.exports = {
   shownAs,
+  warnOfProperties,
   writeSections,
   writeRelationships,
   columnsOf,

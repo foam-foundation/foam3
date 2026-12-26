@@ -51,9 +51,10 @@ function read(code) {
 }
 
 /**
- * Whether `this` goes to a function as its `this`, and the code of that function
- * is read here too: `this.isLong.call(this)`, `function() {…}.bind(this)` and
- * `list.some(function() {…}, this)`. `isRow` says that a node is the row.
+ * Whether `this` goes to a function as its `this`, and the code of that
+ * function is read here too: `this.isLong.call(this)`, `function()
+ * {…}.bind(this)` and `list.some(function() {…}, this)`. `isRow` says that a
+ * node is the row.
  */
 function isHandedOn(node, call, isRow) {
   if ( ! ( call instanceof uglify.AST_Call &&
@@ -485,6 +486,8 @@ function modelFunctions(foam, warn, only = new Map()) {
       propertiesOf,
       takes: p => isTaken(cls, p),
       workOut: p => workOut(cls, p),
+      /** Warns of something in the model as a whole. */
+      say: what => warn(`${cls.id}: ${what}`),
       /** Warns that something of the model is not on the phone, and why. */
       leaveOut(name, why) {
         warn(`${cls.id}.${name}: not generated, because ${why}`);
@@ -562,7 +565,8 @@ function writeModelFunctions(functions) {
     1 +
     Math.max(
       0,
-      ...[ ...functions.script.matchAll(/(?:"""|\\)(#*)/g) ].map(m => m[1].length)
+      ...[ ...functions.script.matchAll(/(?:"""|\\)(#*)/g) ].map(m =>
+        m[1].length)
     )
   );
   return `/// The JavaScript functions of the models, with the enums, messages and helpers that those functions name.

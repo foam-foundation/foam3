@@ -7,10 +7,14 @@
 // Writes one FOAM class, enum or service as Swift.
 const { swiftName, swiftTypeOf } = require('./refinements');
 const { named, constantOf, travels } = require('./names');
-const { shownAs, writeSections, writeRelationships, columnsOf, writeSummary } =
-require(
-  './axioms'
-);
+const {
+  shownAs,
+  warnOfProperties,
+  writeSections,
+  writeRelationships,
+  columnsOf,
+  writeSummary
+} = require('./axioms');
 
 /**
  * The first sentence of a documentation, as a Swift comment. The period of
@@ -70,6 +74,7 @@ function valueOf(p, functions) {
 function writeClass(foam, cls, { instances, functions, daos }) {
   const name = swiftName(cls.id), properties = functions.properties;
   const hasId = properties.some(p => p.name === 'id');
+  warnOfProperties(foam, functions);
   // with its type, because a function of a property names that property again
   const constants = properties.map(p =>
     `  public static let ${constantOf(foam, p)}: Property<${p.swiftType}> = Property("${p.name}", ${p.shortName ? `shortName: "${p.shortName}", ` : ''}of: classInfo, value: ${valueOf(p, functions)}${shownAs(foam, p, functions)})`);

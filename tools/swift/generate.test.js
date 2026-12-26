@@ -867,6 +867,78 @@ test('a file that a person wrote is not removed, and not written over', () => {
   );
 });
 
+/** The files of these models alone, and what the build says about them. */
+function build(...models) {
+  const said = [],
+        files = generate(
+          foam,
+          root,
+          { models, daos: [], services: [], themes: [], colors: [] },
+          warning => said.push(warning)
+        );
+  return { files, said };
+}
+
+test('the build names each view that the phone does not know, in one line for each class', () => {
+  foam.CLASS({
+    package: 'test.swift',
+    name: 'Fence',
+    properties: [
+      { class: 'String', name: 'id' },
+      {
+        class: 'String',
+        name: 'wood',
+        view: { class: 'foam.u2.view.ChoiceView', choices: [ 'Oak', 'Pine' ] }
+      },
+      { class: 'Int', name: 'posts', view: 'foam.u2.RangeView' },
+      { class: 'String', name: 'made', view: function() { return null; } },
+      { class: 'Boolean', name: 'isHigh', view: 'foam.u2.view.TextField' },
+      { class: 'String', name: 'text', view: 'foam.u2.tag.TextArea' },
+      {
+        class: 'String',
+        name: 'line',
+        view: { class: 'foam.u2.TextField', placeholder: 'Oak' }
+      },
+      { class: 'Boolean', name: 'isOld', view: 'foam.u2.Switch' },
+      { class: 'Int', name: 'usual', view: 'foam.u2.view.IntView' },
+      { class: 'Date', name: 'day' },
+      { class: 'String', name: 'never', view: 'x.Odd', hidden: true },
+      { class: 'String', name: 'away', view: 'x.Odd', visibility: 'HIDDEN' }
+    ]
+  });
+  const { files, said } = build('test.swift.Fence');
+  assert.deepEqual(said, [
+    'test.swift.Fence: the phone does not know the view of `wood` (foam.u2.view.ChoiceView), `posts` (foam.u2.RangeView), `made` (a function), `isHigh` (foam.u2.view.TextField). It uses the field for the type of the property.'
+  ]);
+  assert.match(files.get('Fence.swift'), /"text".*view: \.textArea\(rows: 4\)/);
+});
+
+test('the build says what the phone does with a property that needs a permission to read, in one line for each class', () => {
+  foam.CLASS({
+    package: 'test.swift',
+    name: 'Animal',
+    properties: [
+      { class: 'String', name: 'id' },
+      { class: 'String', name: 'vetNotes', readPermissionRequired: true },
+      {
+        class: 'String',
+        name: 'owner',
+        view: 'x.Odd',
+        readPermissionRequired: true
+      },
+      {
+        class: 'String',
+        name: 'never',
+        readPermissionRequired: true,
+        hidden: true
+      }
+    ]
+  });
+  assert.deepEqual(build('test.swift.Animal').said, [
+    'test.swift.Animal: a person needs a permission to read `vetNotes`, `owner`. The phone does not ask for that permission. It hides the property on the page and in the form for everybody. A list has it as a column when the model does, and shows the value there when the server sends it.'
+  ]);
+});
+
 test('an amount of money is hidden, and the build says so', () => {
   foam.CLASS({
     package: 'test.swift',

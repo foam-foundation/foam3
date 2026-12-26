@@ -46,6 +46,10 @@ foam.CLASS({
         Essentially stores a set.
         Key is 'node:descendant'.
         Value is 'true'
+
+        A descendant is a node that can be reached by following one or more
+        links. So a node on a circle is a descendant of every node on that
+        circle, itself included.
       `,
       name: 'nodeToDescendants'
     },
@@ -60,17 +64,22 @@ foam.CLASS({
       for ( const fn of x.sequence ) fn({ ...x });
     },
     function updateNodeToDescendants(currentNodeId) {
+      // Returns true if this adds a descendant that was not known yet
+      let isNew = false;
       this.currentPath.forEach(ancestorId => {
-        this.nodeToDescendants[`${ancestorId}:${currentNodeId}`] = true
+        const key = `${ancestorId}:${currentNodeId}`;
+        if ( this.nodeToDescendants[key] ) return;
+        this.nodeToDescendants[key] = isNew = true;
       });
+      return isNew;
     },
 
     function addToCurrentPath(currentNodeId){
       this.currentPath.push(currentNodeId);
     },
 
-    function removeFromCurrentPath(currentNodeId){
-      this.currentPath.filter(nodeId => nodeId !== currentNodeId);
+    function removeFromCurrentPath() {
+      this.currentPath.pop();
     }
   ],
 
@@ -91,13 +100,20 @@ foam.CLASS({
         const childNodes = forwardLinks.map(link => this.graph.data[link.id]);
 
         for ( const current of childNodes ) {
-          this.updateNodeToDescendants(current.id);
+          const isNew      = this.updateNodeToDescendants(current.id);
+          const isOnCircle = this.currentPath.includes(current.id);
 
           this.addToCurrentPath(current.id);
 
-          this.step({ ...x, parent: x.current, current });
+          this.step({
+            ...x,
+            parent: x.current,
+            current,
+            // Go round a circle again only while that adds descendants
+            sequence: isOnCircle && ! isNew ? [VISIT] : x.sequence
+          });
 
-          this.removeFromCurrentPath(current.id);
+          this.removeFromCurrentPath();
         }
       };
       const VISIT = x => {
@@ -107,13 +123,13 @@ foam.CLASS({
         this.process.pub(x)
       };
       const sequence = this.order === this.TraversalOrder.PRE_ORDER ?
-        [RECUR, VISIT] : [VISIT, RECUR];
+        [VISIT, RECUR] : [RECUR, VISIT];
       for ( const current of this.graph.roots ) {
         this.addToCurrentPath(current.id);
 
         this.step({ current, sequence });
 
-        this.removeFromCurrentPath(current.id);
+        this.removeFromCurrentPath();
       }
     }
   ]

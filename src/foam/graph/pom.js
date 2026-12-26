@@ -13,6 +13,10 @@ foam.POM({
     `
   ],
 
+  projects: [
+    { name: "test/pom", flags: "test" }
+  ],
+
   files: [
     { name: "map2d/RelationshipGridPlacementStrategy",            flags: "web" },
     { name: "map2d/ScaleNodeSecondaryRelationshipStrategy",       flags: "web" },

@@ -10,8 +10,9 @@ import Foundation
 /// and then into the copy (foam3's foam.dao.CachingDAO). The copy has every row
 /// of the source, so it answers any query.
 ///
-/// The copy is filled at the first read. It is read again at `refresh`, and
-/// when the source reports that anything can have changed. The new rows replace
+/// The copy is filled at the first read, which can be the one of
+/// `Context.fillCopies`. It is read again at `refresh`, and when the source
+/// reports that anything can have changed. The new rows replace
 /// the old ones in one step, so a row that is gone from the source goes away
 /// here too.
 ///

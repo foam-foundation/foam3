@@ -366,8 +366,9 @@ extension View {
   }
 }
 
-/// Sends what waits when a screen opens, and reads the copies again when the
-/// person comes back to the app or signs in. An app does nothing for it.
+/// Sends what waits and fills the copies on the phone when a screen opens, and
+/// reads the copies again when the person comes back to the app or signs in. An
+/// app does nothing for it.
 private struct KeepsInStep: ViewModifier {
   let unsent: Unsent
   @Environment(\.scenePhase) private var phase
@@ -377,7 +378,7 @@ private struct KeepsInStep: ViewModifier {
     content
       .task {
         unsent.follow()
-        await unsent.send()
+        await unsent.open()
       }
       .onChange(of: phase) { old, new in
         if new == .active, old != .active { refresh() }

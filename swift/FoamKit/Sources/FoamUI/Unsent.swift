@@ -84,6 +84,13 @@ final class Unsent {
   func refresh() async { hear(await x.refresh()) }
   func send() async { hear(await x.sendUnsent()) }
 
+  /// A screen opens.
+  func open() async {
+    async let copies: Void = x.fillCopies()
+    await send()
+    await copies
+  }
+
   private func hear(_ end: (any Error)?) {
     let end = end as? RemoteException
     signedOut = end?.isSignedOut == true ? end : nil

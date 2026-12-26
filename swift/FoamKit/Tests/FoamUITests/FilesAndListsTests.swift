@@ -223,6 +223,22 @@ struct FilesAndListsTests {
     #expect(try await names.all([imported])[imported] == new)
   }
 
+  /// With no words a required field would look as if nothing was chosen.
+  @Test func aNameThatCouldNotBeReadIsNotAnEmptyField() async {
+    let server = Flaky()
+    await server.rows.put("barnDAO", ["id": "n", "name": "North"])
+    let names = ReferenceNames(
+      x: Context(box: server, models: ["barnDAO": Barn.self])
+    )
+    let barn = ReferenceNames.Target(daoKey: "barnDAO", id: "n")
+    await server.cut(true)
+    await names.want(barn)
+    #expect(names.unread == [barn] && names.gone.isEmpty)
+    await server.cut(false)
+    await names.want(barn)
+    #expect(names.unread.isEmpty && names.names[barn] != nil)
+  }
+
   @Test func theSectionsOfAScreenReadTheMenusOnce() async {
     let server = Flaky()
     let menus = SharedMenus(

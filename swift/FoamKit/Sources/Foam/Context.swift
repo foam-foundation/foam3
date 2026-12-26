@@ -83,6 +83,18 @@ public struct Context: Sendable {
     return await end
   }
 
+  /// Fills each copy on the phone that is still empty or can be old. FoamUI's
+  /// screens call it when the app opens. So a person who goes to a place with
+  /// no connection also finds the rows of a list that they did not open yet.
+  public func fillCopies() async {
+    await withTaskGroup { group in
+      for dao in daos.values where dao.traits.contains(.cache) {
+        // every read waits for the copy, so one that wants no rows will do
+        group.addTask { _ = try? await dao.limit(0).count() }
+      }
+    }
+  }
+
   /// Whether this person has a permission, such as `barn.create`. With no
   /// connection, an app whose DAOs work without one gets the last answer.
   public func check(_ permission: String) async throws -> Bool {

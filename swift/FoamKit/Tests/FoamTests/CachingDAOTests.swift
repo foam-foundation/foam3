@@ -495,6 +495,16 @@ struct EasyDAOTests {
     #expect(connection.calls == ["select_", "select_"])
   }
 
+  /// The app opens at the desk, and the first look at the list is in a barn
+  /// with no signal.
+  @Test func aListThatNobodyOpenedYetIsThereWithNoConnection() async throws {
+    let x = x.with(EasyDAO(of: Stall.self, daoKey: "stallDAO", cache: true))
+    await x.fillCopies()
+    connection.breaks()
+    #expect(try await names(x.dao("stallDAO")) == ["Oak"])
+    #expect(connection.calls == ["select_"])
+  }
+
   /// When the connection is back.
   @Test func refreshOfTheContextReadsTheCopiesAgain() async throws {
     let x = x.with(EasyDAO(of: Stall.self, daoKey: "stallDAO", cache: true))

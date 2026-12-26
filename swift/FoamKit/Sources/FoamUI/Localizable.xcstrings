@@ -374,6 +374,9 @@
     "The connection broke before the answer came. This may be saved already, so look in the list first." : {
 
     },
+    "The name could not be read" : {
+
+    },
     "The server could not save this. The app tries again by itself." : {
 
     },

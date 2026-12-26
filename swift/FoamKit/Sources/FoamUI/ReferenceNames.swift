@@ -21,6 +21,8 @@ final class ReferenceNames {
   /// Those that the server does not show: the row was deleted, or this person
   /// may not read it.
   private(set) var gone: Set<Target> = []
+  /// Those that could not be read, such as with no connection.
+  private(set) var unread: Set<Target> = []
   /// Those that a screen showed. An import and an export keep the names of
   /// other rows as well.
   @ObservationIgnored private var shown: Set<Target> = []
@@ -70,6 +72,7 @@ final class ReferenceNames {
       // no answer: the next screen may ask again
       do {
         let found = try await read(model, daoKey, targets.map(\.id))
+        unread.subtract(targets)
         for target in targets {
           if found.contains(target) {
             gone.remove(target)
@@ -78,7 +81,10 @@ final class ReferenceNames {
             gone.insert(target)
           }
         }
-      } catch { asked.subtract(targets) }
+      } catch {
+        asked.subtract(targets)
+        unread.formUnion(targets)
+      }
     }
   }
 

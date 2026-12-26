@@ -122,10 +122,16 @@ struct ReferenceText: View {
 
   var body: some View {
     Group {
-      if names.names[target] == nil, names.gone.contains(target) {
+      if let name = names.names[target] {
+        Text(verbatim: name)
+      } else if names.gone.contains(target) {
         Text("Not found", bundle: #bundle).foregroundStyle(.secondary)
+      } else if names.unread.contains(target) {
+        // an empty line would say that nothing is chosen
+        Text("The name could not be read", bundle: #bundle)
+          .foregroundStyle(.secondary)
       } else {
-        Text(verbatim: names.names[target] ?? " ")
+        Text(verbatim: " ")
       }
     }
     .task(id: target) {

@@ -1,0 +1,317 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "“%@”" : {
+
+    },
+    "“%@” is saved, but its link to the record that you came from may be missing. Save again to add the link." : {
+
+    },
+    "%@ · Required" : {
+      "comment" : "The label of a field that must be filled"
+    },
+    "%@ “%@”?" : {
+      "comment" : "An action and the name of the record, such as Archive “Barn rules”?",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ “%2$@”?"
+          }
+        }
+      }
+    },
+    "%@: “%@” cannot be used here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: “%2$@” cannot be used here."
+          }
+        }
+      }
+    },
+    "%@: more than one is called “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: more than one is called “%2$@”."
+          }
+        }
+      }
+    },
+    "%@: there is no “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: there is no “%2$@”."
+          }
+        }
+      }
+    },
+    "%@: write a date as 2026-12-25." : {
+
+    },
+    "%@: write a time as 2026-12-25 14:30." : {
+
+    },
+    "%lld chosen" : {
+
+    },
+    "%lld on" : {
+      "comment" : "How many filters are on"
+    },
+    "^[%lld row](inflect: true)" : {
+
+    },
+    "^[%lld row](inflect: true) with an id that is not in this list" : {
+
+    },
+    "a different one" : {
+
+    },
+    "Add %@" : {
+
+    },
+    "After" : {
+
+    },
+    "Any" : {
+
+    },
+    "Before" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Changed" : {
+
+    },
+    "Choose" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear all" : {
+
+    },
+    "Clear filters" : {
+
+    },
+    "Close anyway" : {
+
+    },
+    "Columns" : {
+
+    },
+    "Columns that are not used" : {
+
+    },
+    "Contains" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete “%@”?" : {
+
+    },
+    "Discard changes" : {
+
+    },
+    "Discard changes?" : {
+
+    },
+    "Done" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Every field, for another program" : {
+
+    },
+    "Export" : {
+
+    },
+    "Filters" : {
+
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
+    },
+    "Hide %@" : {
+
+    },
+    "Import" : {
+
+    },
+    "Import ^[%lld row](inflect: true)" : {
+
+    },
+    "JSON" : {
+
+    },
+    "New" : {
+
+    },
+    "New %@" : {
+
+    },
+    "No" : {
+
+    },
+    "No change" : {
+
+    },
+    "No connection to the server." : {
+
+    },
+    "No rows match the filters" : {
+
+    },
+    "None" : {
+
+    },
+    "Not found" : {
+
+    },
+    "Not shown" : {
+
+    },
+    "Nothing here yet" : {
+
+    },
+    "Nothing in it can be saved." : {
+
+    },
+    "One on each line" : {
+
+    },
+    "Other fields" : {
+
+    },
+    "Press Save to keep yours, or Cancel to keep theirs." : {
+
+    },
+    "Refused" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Row %lld" : {
+
+    },
+    "Row %lld has the same id. A row with no id makes a new one." : {
+
+    },
+    "Save" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Set a date" : {
+
+    },
+    "Show %@" : {
+
+    },
+    "Show all" : {
+
+    },
+    "Shown" : {
+
+    },
+    "Sign in" : {
+
+    },
+    "Somebody else changed this meanwhile. It is now:" : {
+
+    },
+    "Something in it is not right yet." : {
+
+    },
+    "Something went wrong. Try again." : {
+
+    },
+    "Spreadsheet (CSV)" : {
+
+    },
+    "Stop" : {
+
+    },
+    "The columns that you see" : {
+
+    },
+    "The connection broke before the answer came. This may be saved already, so look in the list first." : {
+
+    },
+    "This file cannot be read." : {
+
+    },
+    "This could not be worked out." : {
+
+    },
+    "This is not an email address." : {
+
+    },
+    "This is required." : {
+
+    },
+    "This may be saved already, because the connection broke before the answer came. Look in the list before you make it again." : {
+
+    },
+    "This must be %@ or less." : {
+
+    },
+    "This must be %@ or more." : {
+
+    },
+    "This was deleted by somebody else." : {
+
+    },
+    "To" : {
+
+    },
+    "Try again" : {
+
+    },
+    "Until %@" : {
+
+    },
+    "Use at least %lld characters." : {
+
+    },
+    "Use at most %lld characters." : {
+
+    },
+    "What you changed after that is not saved." : {
+
+    },
+    "With a problem" : {
+
+    },
+    "Yes" : {
+
+    },
+    "You may not do this." : {
+
+    },
+    "You were signed out. Sign in, and try again." : {
+
+    }
+  },
+  "version" : "1.0"
+}

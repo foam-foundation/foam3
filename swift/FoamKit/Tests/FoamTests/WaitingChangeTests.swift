@@ -186,6 +186,27 @@ struct WaitingChangeTests {
     #expect(try await x.waiting().map(\.mayHaveArrived) == [true])
   }
 
+  /// A reading that began before Sam's change does not have it.
+  @Test func aRefreshReadsWhatChangedBeforeIt() async throws {
+    let x = farm.phone()
+    _ = try await x.barnDAO.select()
+    way.breaks()
+    await x.refresh()
+    // the rows of this reading are there, and it is not done yet
+    way.trouble("getCurrentSubject", .held)
+    let asked = way.calls("getCurrentSubject").count
+    _ = try await x.barnDAO.select()
+    #expect(
+      try await until { way.calls("getCurrentSubject").count > asked }
+    )
+    try await sam.rename(barn: "north", "Sam's")
+    let refresh = Task { await x.refresh() }
+    try await Task.sleep(for: .milliseconds(50))
+    way.go()
+    _ = await refresh.value
+    #expect(try await x.barn("north")?.name == "Sam's")
+  }
+
   /// The server said yes, and the phone could not write that down.
   @Test func aFullDiskAfterTheSaveIsNoRefusal() async throws {
     let x = farm.phone()

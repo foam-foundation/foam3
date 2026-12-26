@@ -164,8 +164,8 @@ extension CachingDAO {
     private var listening: Task<Void, Never>?
     /// Nothing has changed since the last filling, as far as anybody knows.
     private var isFilled = false
-    /// The source reported a reset during the filling, so its rows can be too
-    /// old already.
+    /// Something can have changed since the filling began, so its rows can be
+    /// too old already.
     private var isOutdated = false
     /// The source gave no answer the last time.
     private var isUnreachable = false
@@ -226,7 +226,10 @@ extension CachingDAO {
     /// Reads the source again when there is a copy of it. While it runs, a read
     /// gets the old rows.
     func refresh() async throws {
-      if try await rows.isLoaded() { try await Self.wait(for: fill()) }
+      guard try await rows.isLoaded() else { return }
+      // one that runs already can have read the rows before this call
+      if filling != nil { isOutdated = true }
+      try await Self.wait(for: fill())
     }
 
     /// Anything can have changed in the source. Before the first read there is

@@ -42,10 +42,6 @@ foam.CLASS({
         this.pub('on', 'put', obj);
         return Promise.resolve(obj);
       },
-      swiftCode: `
-_ = on["put"].pub([obj])
-return obj
-      `,
       javaCode: `
 onPut(obj);
 return obj;
@@ -58,10 +54,6 @@ return obj;
         this.pub('on', 'remove', obj);
         return Promise.resolve();
       },
-      swiftCode: `
-_ = on["remove"].pub([obj])
-return obj
-      `,
       javaCode: `
 onRemove(obj);
 return obj;
@@ -73,7 +65,6 @@ return obj;
       code: function find_(x, id) {
         return Promise.resolve(null);
       },
-      swiftCode: 'return nil',
       javaCode: 'return null;',
     },
 
@@ -84,10 +75,6 @@ return obj;
         sink.eof();
         return Promise.resolve(sink);
       },
-      swiftCode: `
-sink?.eof()
-return sink
-      `,
       javaCode: `
 if ( sink == null ) {
   sink = new ArraySink();
@@ -102,7 +89,6 @@ return sink;
       code: function removeAll_(x, skip, limit, order, predicate) {
         return Promise.resolve();
       },
-      swiftCode: 'return',
       javaCode: '// NOOP',
     },
   ]

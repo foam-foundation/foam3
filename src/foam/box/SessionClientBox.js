@@ -75,16 +75,6 @@ foam.CLASS({
           })
         }));
       },
-      swiftCode: `
-let msg = msg!
-msg.attributes[foam_box_SessionClientBox.SESSION_KEY] = sessionID
-msg.attributes["replyBox"] = SessionReplyBox_create([
-  "msg": msg,
-  "clientBox": self,
-  "delegate": msg.attributes["replyBox"] as? foam_box_Box,
-])
-try delegate.send(msg)
-      `,
       javaCode: `
 getDelegate().send(new foam.box.Envelope(new foam.box.SessionedMessage(getSessionID(), envelope.getMessage(), getRefreshSessionTimer()), envelope.getReplyBox()));
 `

@@ -13,7 +13,6 @@ foam.INTERFACE({
       name: 'emailDoc',
       async: true,
       type: 'Boolean',
-      swiftThrows: true,
       args: [
         {
           name: 'user',

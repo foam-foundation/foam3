@@ -19,25 +19,21 @@ foam.CLASS({
     {
       name: 'put',
       code: function() {},
-      swiftCode: '// NOOP',
       javaCode: '// NOOP'
     },
     {
       name: 'remove',
       code: function() {},
-      swiftCode: '// NOOP',
       javaCode: '// NOOP'
     },
     {
       name: 'eof',
       code: function() {},
-      swiftCode: '// NOOP',
       javaCode: '// NOOP'
     },
     {
       name: 'reset',
       code: function() {},
-      swiftCode: '// NOOP',
       javaCode: '// NOOP'
     }
   ]

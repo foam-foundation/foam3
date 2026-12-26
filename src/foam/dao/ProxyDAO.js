@@ -27,20 +27,12 @@ foam.CLASS({
       postSet: function(old, nu) {
         if ( old ) this.on.reset.pub();
       },
-      swiftFactory: 'return NullDAO_create()',
-      swiftPostSet: `
-if let oldValue = oldValue as? foam_dao_AbstractDAO {
-  _ = oldValue.on["reset"].pub()
-}
-      `,
     },
     {
       name: 'of',
       expression: function(delegate) {
         return delegate.of || null;
       },
-      swiftExpressionArgs: ['delegate$of'],
-      swiftExpression: 'return delegate$of as! ClassInfo',
       javaFactory: `return getDelegate().getOf();`
     }
   ],
@@ -72,16 +64,6 @@ if let oldValue = oldValue as? foam_dao_AbstractDAO {
 
         return listener;
       },
-      swiftCode: `
-let listener = ProxyListener_create([
-  "delegate": sink,
-  "predicate": predicate
-], x)
-
-listener.onDetach(listener.dao$.follow(delegate$))
-
-return listener
-      `,
       javaCode: `
         // TODO: Support changing of delegate
         // TODO: Return a detachable

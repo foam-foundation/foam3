@@ -242,7 +242,6 @@ foam.CLASS({
   properties: [
     {
       name: 'dest',
-      swiftType: 'Topic',
     },
     {
       class: 'StringArray',
@@ -265,32 +264,16 @@ foam.CLASS({
             this.doUnsub();
           }
         }
-      },
-      swiftPostSet: `
-for child in children.values {
-  child.active = !newValue
-}
-
-if (oldValue as? Bool ?? false) != newValue {
-  if newValue {
-    self.doSub()
-  } else {
-    self.doUnsub()
-  }
-}
-      `
+      }
     },
     {
       name: 'parent',
-      swiftType: 'foam_core_EventProxy?',
     },
     {
       name: 'children',
       factory: function() {
         return {};
       },
-      swiftType: '[String:foam_core_EventProxy]',
-      swiftFactory: 'return [:]',
     },
     {
       name: 'src',
@@ -302,7 +285,6 @@ if (oldValue as? Bool ?? false) != newValue {
       }
     },
     {
-      swiftType: 'Subscription?',
       name: 'subscription',
     }
   ],
@@ -320,15 +302,6 @@ if (oldValue as? Bool ?? false) != newValue {
           }
         });
       },
-      swiftCode: `
-onDetach(Subscription(detach: { [weak self] in
-  self?.subscription?.detach()
-  if let parent = self?.parent {
-    parent.removeChild(self!)
-    parent.active = true
-  }
-}))
-      `,
     },
 
     {
@@ -342,12 +315,6 @@ onDetach(Subscription(detach: { [weak self] in
         args.push(this.onEvent);
         this.subscription = this.src.sub.apply(this.src, args);
       },
-      swiftCode: `
-subscription?.detach()
-if let src = src as? Topic {
-  subscription = src.sub(topics: topic, listener: onEvent_listener)
-}
-      `,
     },
 
     {
@@ -355,7 +322,6 @@ if let src = src as? Topic {
       code: function doUnsub() {
         if ( this.subscription ) this.subscription.detach();
       },
-      swiftCode: 'subscription?.detach()',
     },
 
     {
@@ -373,15 +339,7 @@ if let src = src as? Topic {
             return;
           }
         }
-      },
-      swiftCode: `
-for (key, child) in children {
-  if child === c {
-    children.removeValue(forKey: key)
-    return
-  }
-}
-      `
+      }
     },
 
     {
@@ -403,19 +361,7 @@ for (key, child) in children {
           });
         }
         return this.children[key];
-      },
-      swiftCode: `
-let key = key!
-if children[key] == nil {
-  children[key] = __context__.create(foam_core_EventProxy.self, args: [
-    "parent": self,
-    "dest": dest,
-    "src": src,
-    "topic": topic + [key],
-  ])!
-}
-return children[key]!
-      `
+      }
     },
 
     {
@@ -435,18 +381,7 @@ return children[key]!
         }
 
         c.active = active;
-      },
-      swiftCode: `
-let topics = topics!
-var c = self
-var active = true
-for t in topics {
-  active = active && !c.active
-  c = c.getChild(t)!
-}
-
-c.active = active;
-      `
+      }
     }
   ],
 
@@ -459,13 +394,7 @@ c.active = active;
           var c = this.dest.pub.apply(this.dest, args);
           if ( ! c ) this.detach();
         }
-      },
-      swiftCode: `
-if active {
-  let c = dest.pub(args);
-  if c == 0 { detach() }
-}
-      `
+      }
     }
   ]
 });

@@ -14,15 +14,13 @@ foam.CLASS({
       name: 'put',
       code: function put(_, sub) {
         this.reset(sub);
-      },
-      swiftCode: 'reset(sub)'
+      }
     },
     {
       name: 'remove',
       code: function remove(_, sub) {
         this.reset(sub);
-      },
-      swiftCode: 'reset(sub)'
+      }
     },
   ]
 });

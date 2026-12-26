@@ -64,13 +64,7 @@ foam.CLASS({
       name: 'remaining',
       hidden: true,
       units: 'seconds',
-      preSet: function(_, n) { return Math.max(0, n) },
-      swiftPreSet: 'return max(0, newValue)',
-      swiftPostSet: `
-if newValue == 0 {
-  state.next(self);
-}
-     `
+      preSet: function(_, n) { return Math.max(0, n) }
     },
     {
       class: 'String',
@@ -100,14 +94,6 @@ if newValue == 0 {
         this.seconds$ = t.time$.map(function(t) { return Math.floor(t / 1000); });
         return t;
       },
-      swiftFactory: `
-let t = Timer_create()
-self.seconds$ = t.time$.map({ t in
-  let t = t as! Int
-  return t/1000
-})
-return t
-      `,
     },
     {
       class: 'FObjectProperty',
@@ -115,7 +101,6 @@ return t
       name: 'state',
       required: true,
       factory: function() { return this.Warmup.create(); },
-      swiftFactory: 'return Warmup_create()',
       hidden: true
     }
   ],
@@ -124,20 +109,6 @@ return t
     {
       name: 'init',
       code: function() {},
-      swiftCode: `
-elapsed$ = ExpressionSlot([
-  "args": [seconds$, roundStart$],
-  "code": { (args: [Any?]) -> Any? in
-    return (args[0] as! Int) - (args[1] as! Int)
-  },
-])
-remaining$ = ExpressionSlot([
-  "args": [elapsed$, roundLength$],
-  "code": { (args: [Any?]) -> Any? in
-    return (args[1] as! Int) - (args[0] as! Int)
-  },
-])
-      `,
     }
   ],
 
@@ -153,11 +124,6 @@ remaining$ = ExpressionSlot([
             t.roundStart  = t.seconds;
             t.action      = 'Warmup';
           },
-          swiftCode: `
-t.roundLength = t.setupTime
-t.roundStart = t.seconds
-t.action = "Warmup"
-          `,
         },
         {
           name: 'next',
@@ -165,10 +131,6 @@ t.action = "Warmup"
             t.state = t.Work.create();
             t.state.start(t);
           },
-          swiftCode: `
-t.state = t.Work_create();
-t.state.start(t);
-          `,
         },
       ]
     },
@@ -189,11 +151,6 @@ t.state.start(t);
             t.roundStart = t.seconds;
             t.action = this.action_string;
           },
-          swiftCode: `
-t.roundLength = t.workTime
-t.roundStart = t.seconds
-t.action = type(of: self).action_string
-          `,
         },
         {
           name: 'next',
@@ -208,16 +165,6 @@ t.action = type(of: self).action_string
 
             t.state.start(t);
           },
-          swiftCode: `
-t.currentRound += 1
-if t.currentRound >= t.rounds + 1 {
-  t.state = t.Finish_create()
-  t.currentRound = t.rounds
-} else {
-  t.state = t.Rest_create()
-}
-t.state.start(t);
-          `,
         },
       ]
     },
@@ -238,11 +185,6 @@ t.state.start(t);
             t.roundStart  = t.seconds;
             t.action      = this.action_string;
           },
-          swiftCode: `
-t.roundLength = t.restTime
-t.roundStart = t.seconds
-t.action = type(of: self).action_string
-          `,
         },
         {
           name: 'next',
@@ -250,10 +192,6 @@ t.action = type(of: self).action_string
             t.state = t.Work.create();
             t.state.start(t);
           },
-          swiftCode: `
-t.state = t.Work_create();
-t.state.start(t);
-          `,
         },
       ]
     },
@@ -275,17 +213,10 @@ t.state.start(t);
             t.roundStart  = t.seconds;
             t.stop();
           },
-          swiftCode: `
-t.action = type(of: self).action_string
-t.roundLength = 0;
-t.roundStart = t.seconds;
-t.stop()
-          `,
         },
         {
           name: 'next',
           code: function(t) {},
-          swiftCode: '// Finished!',
         },
       ]
     }
@@ -297,16 +228,11 @@ t.stop()
       code: function() {
         this.timer.start();
         this.state.start(this);
-      },
-      swiftCode: `
-timer.start()
-state.start(self)
-     `
+      }
     },
     {
       name: 'stop',
       code: function() { this.timer.stop(); },
-      swiftCode: 'timer.stop()',
     },
     {
       name: 'reset',
@@ -316,14 +242,7 @@ state.start(self)
         this.currentRound = undefined;
         this.state        = undefined;
         this.action       = undefined;
-      },
-      swiftCode: `
-stop();
-clearProperty("timer")
-clearProperty("currentRound")
-clearProperty("state")
-clearProperty("action")
-      `
+      }
     }
   ]
 });

@@ -24,11 +24,6 @@ foam.CLASS({
         // First check is so that EQ(Class.PROPERTY, null | undefined) works.
         return ( v1 === undefined && v2 === null ) || foam.util.equals(v1, v2);
       },
-      swiftCode: `
-let v1 = arg1!.f(obj)
-let v2 = arg2!.f(obj)
-return FOAM_utils.equals(v1, v2)
-      `,
       javaCode: 'return foam.util.SafetyUtil.compare(getArg1().f(obj), getArg2().f(obj)) == 0;'
     },
     {

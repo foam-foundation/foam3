@@ -42,7 +42,7 @@ final class DAOList<Of: FObject> {
 
   /// The query of the rows on screen.
   @ObservationIgnored private var answered: Query?
-  private let dao: any DAO<Of>
+  let dao: any DAO<Of>
   /// Which rows of the DAO the list is about; nil for all of them. It runs at
   /// each read, because the rows of a junction come and go.
   private let among: Among?
@@ -80,6 +80,13 @@ final class DAOList<Of: FObject> {
     )
   }
 
+  /// Reads the rows again when the copy on the phone changes. Without a copy
+  /// it does nothing: that would take an open connection for each list.
+  func follow() async {
+    guard dao.traits.contains(.cache) else { return }
+    for await _ in dao.signals() { await load() }
+  }
+
   /// Reads the rows of the server, also where the phone has a copy of them.
   func refresh() async {
     // without an answer the list shows the copy
@@ -103,7 +110,8 @@ final class DAOList<Of: FObject> {
         .select()
       // the answer to an older query is not about the rows that are wanted now
       guard asked == query, !Task.isCancelled else { return }
-      let known = Set(shown.map(\.id))
+      // the rows above can have changed while the page was on its way
+      let shown = shown.isEmpty ? [] : rows, known = Set(shown.map(\.id))
       rows = shown + page.map(DAORow.init).filter { !known.contains($0.id) }
       hasMore = page.count == limit
       answered = asked

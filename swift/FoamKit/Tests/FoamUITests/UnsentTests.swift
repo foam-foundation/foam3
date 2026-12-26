@@ -1,0 +1,435 @@
+/**
+ * @license
+ * Copyright 2026 The FOAM Authors. All Rights Reserved.
+ * http://www.apache.org/licenses/LICENSE-2.0
+ */
+
+import FarmModel
+import Foundation
+import Synchronization
+import Testing
+@testable import Foam
+@testable import FoamUI
+
+/// The way from the phone of Dana to the server. A test breaks it.
+private nonisolated final class Way: Box {
+  let server: MemoryBox
+  let userId: Int? = 7
+  private let trouble = Mutex<(any Error)?>(nil)
+  private let sent = Mutex<[RPCMessage]>([])
+
+  init(_ server: MemoryBox) { self.server = server }
+
+  var calls: [RPCMessage] { sent.withLock { $0 } }
+  func breaks(_ error: any Error = URLError(.notConnectedToInternet)) {
+    trouble.withLock { $0 = error }
+  }
+
+  func works() { trouble.withLock { $0 = nil } }
+
+  func send(_ message: RPCMessage) async throws -> JSON {
+    sent.withLock { $0.append(message) }
+    if let trouble = trouble.withLock({ $0 }) { throw trouble }
+    if message.name == "getCurrentSubject" { return ["user": ["id": 7]] }
+    return try await server.send(message)
+  }
+}
+
+/// Dana works on a phone. Sam works at a desk, with the server itself.
+struct UnsentTests {
+  private let way: Way
+  private let x: Context
+  private let sam: Context
+
+  init() {
+    let server = MemoryBox([
+      "barnDAO": [("north", "North"), ("south", "South")].map { row in
+        Barn { ($0.id, $0.name) = row }
+      }, "gateDAO": [Gate](), "horseDAO": [Horse](),
+      "menuDAO": [
+        Menu(json: [
+          "id": "b", "label": "Barns",
+          "handler": ["config": ["daoKey": "barnDAO"]]
+        ])!
+      ]
+    ])
+    way = Way(server)
+    sam = Context(box: server, models: Context.served)
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    x = Context(
+      box: way,
+      models: Context.served,
+      storage: FileSystemStorage(folder: folder.appending(path: "foam"))
+    ).with(
+      EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: true, saf: true)
+    ).with(
+      EasyDAO(of: Horse.self, daoKey: "horseDAO", cache: true, saf: true)
+    )
+    // a test says itself when the next try is
+    x.sender?.pause = .seconds(1000)
+  }
+
+  private func barn(_ id: String = "north") async throws -> Barn {
+    try #require(try await x.barnDAO.find(id))
+  }
+
+  private func record(_ id: String = "north") async throws -> Record<Barn> {
+    Record(try await barn(id), in: "barnDAO", x: x, mode: .VIEW)
+  }
+
+  private func change(_ record: Record<Barn>, _ name: String) async -> Bool {
+    record.edit()
+    record.draft.name = name
+    return await record.save()
+  }
+
+  private func samRenames(_ name: String) async throws {
+    var barn = try #require(try await sam.barnDAO.find("north"))
+    barn.name = name
+    try await sam.barnDAO.put(barn)
+  }
+
+  private func following() -> Unsent {
+    let unsent = Unsent(x: x)
+    unsent.follow(AsyncStream { _ in })
+    return unsent
+  }
+
+  // MARK: The form
+
+  @Test func aFormSavesWithNoConnection() async throws {
+    let record = try await record()
+    way.breaks()
+    #expect(await change(record, "Main"))
+    #expect(record.mode == .VIEW && record.data.name == "Main")
+    #expect(try await barn().name == "Main")
+    #expect(try await sam.barnDAO.find("north")?.name == "North")
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.barnDAO.find("north")?.name == "Main")
+  }
+
+  @Test func aFormComparesWithTheRowThatThePersonStartedFrom() async throws {
+    let record = try await record()
+    record.edit()
+    // Sam's value is in the copy before Dana saves
+    try await samRenames("Sam's")
+    await x.refresh()
+    record.draft.name = "Dana's"
+    #expect(await record.save())
+    #expect(try await sam.barnDAO.find("north")?.name == "Sam's")
+    let waiting = try await x.unsent.select()
+    #expect(waiting.map(\.waitsFor) == [.CONFLICT])
+    #expect(record.data.name == "Dana's")
+  }
+
+  @Test func aNewRowIsMadeWithNoConnection() async throws {
+    _ = try await barn()
+    way.breaks()
+    let record = Record<Barn>(newIn: "barnDAO", x: x)
+    record.draft.name = "West"
+    #expect(await record.save())
+    #expect(!record.data.id.isEmpty && !record.mayBeSaved)
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.barnDAO.find(record.data.id)?.name == "West")
+  }
+
+  @Test func aRefusedNewRowStaysInTheFormAndCanBeSavedAgain() async throws {
+    way.breaks(RemoteException(id: "foam.X", message: "No."))
+    let record = Record<Barn>(newIn: "barnDAO", x: x)
+    record.draft.name = "West"
+    #expect(await !record.save())
+    #expect(record.mode == .CREATE && !record.mayBeSaved)
+    #expect(try await x.unsent.count() == 0)
+    way.breaks()
+    #expect(await record.save())
+    #expect(try await x.unsent.count() == 1)
+  }
+
+  @Test func aNewRowWithANumberSaysThatItNeedsAConnection() async throws {
+    way.breaks()
+    let record = Record<Horse>(newIn: "horseDAO", x: x)
+    record.draft.name = "Bo"
+    #expect(await !record.save())
+    #expect(record.refusal is NeedsConnection)
+    #expect(record.draft.name == "Bo" && record.mode == .CREATE)
+    #expect(try await x.unsent.count() == 0)
+    way.works()
+    #expect(await record.save())
+    #expect(try await sam.horseDAO.select().map(\.name) == ["Bo"])
+  }
+
+  @Test func aRowIsDeletedWithNoConnection() async throws {
+    let record = try await record()
+    way.breaks()
+    #expect(await record.remove())
+    await record.readAgain()
+    #expect(record.refusal == nil)
+    #expect(try await x.barnDAO.find("north") == nil)
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.barnDAO.find("north") == nil)
+  }
+
+  @Test func anActionRunsWithNoConnection() async throws {
+    let record = try await record()
+    way.breaks()
+    #expect(
+      await record.run(
+        Action("close", label: "Close") { barn, _ in
+          barn.description = "Closed"
+        }
+      )
+    )
+    #expect(record.data.description == "Closed")
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.barnDAO.find("north")?.description == "Closed")
+  }
+
+  // MARK: What a person may do
+
+  @Test func aRowThatWasNeverOpenedCanBeChangedWithNoConnection() async throws {
+    let record = try await record()
+    way.breaks()
+    await record.readPermissions()
+    #expect(record.canUpdate && record.canRemove)
+    #expect(
+      await x.canCreate(
+        Barn.self,
+        daoKey: "barnDAO",
+        within: [.create]
+      )
+    )
+    // these need a connection anyway
+    #expect(
+      await !x.canCreate(Gate.self, daoKey: "gateDAO", within: [.create])
+    )
+    // the server is there, and says no
+    way.breaks(RemoteException(id: "foam.X", message: "No."))
+    await record.readPermissions()
+    #expect(!record.canUpdate && !record.canRemove)
+  }
+
+  @Test func aReadOnlyDAOOffersNoChange() async throws {
+    let readOnly = x.with(
+      EasyDAO(of: Barn.self, daoKey: "barnDAO", readOnly: true)
+    )
+    let record = Record(
+      try await barn(),
+      in: "barnDAO",
+      x: readOnly,
+      mode: .VIEW
+    )
+    await record.readPermissions()
+    #expect(!record.canUpdate && !record.canRemove)
+    #expect(
+      await !readOnly.canCreate(
+        Barn.self,
+        daoKey: "barnDAO",
+        within: [.create]
+      )
+    )
+    #expect(
+      Set(Permission.allCases).possible(in: readOnly.barnDAO) == [.export]
+    )
+  }
+
+  // MARK: The screens follow the copy
+
+  @Test func aListFollowsTheCopy() async throws {
+    let list = DAOList<Barn>(x.barnDAO)
+    await list.load()
+    let following = Task { await list.follow() }
+    defer { following.cancel() }
+    try await x.barnDAO.put(Barn { ($0.id, $0.name) = ("east", "East") })
+    #expect(
+      try await until {
+        list.rows.map(\.object.name) == ["East", "North", "South"]
+      }
+    )
+  }
+
+  @Test func aListWithNoCopyOpensNoConnection() async throws {
+    let list = DAOList<Gate>(x.gateDAO)
+    // it ends at once
+    await list.follow()
+    #expect(!list.isLoaded && way.calls.isEmpty)
+  }
+
+  @Test func aRecordFollowsTheCopyAndAFormDoesNot() async throws {
+    let record = try await record()
+    let following = Task { await record.follow() }
+    defer { following.cancel() }
+    try await samRenames("Main")
+    await x.refresh()
+    #expect(try await until { record.data.name == "Main" })
+    record.edit()
+    record.draft.description = "Red"
+    try await samRenames("Old")
+    await x.refresh()
+    await record.readAgain()
+    #expect(record.data.name == "Main" && record.draft.description == "Red")
+    record.cancel()
+    await record.readAgain()
+    #expect(record.data.name == "Old")
+  }
+
+  @Test func aRecordSaysThatItsRowIsGone() async throws {
+    let record = try await record()
+    try await sam.barnDAO.remove(record.data)
+    await x.refresh()
+    await record.readAgain()
+    #expect(record.refusal is RowIsGone && record.data.name == "North")
+  }
+
+  // MARK: What waits
+
+  @Test func aRowWithAnUnsentChangeIsMarkedUntilItIsSent() async throws {
+    let unsent = following(), record = try await record()
+    way.breaks()
+    #expect(await change(record, "Main"))
+    #expect(
+      try await until { unsent.change(of: "north", in: "barnDAO") != nil }
+    )
+    #expect(unsent.change(of: "south", in: "barnDAO") == nil)
+    #expect(unsent.change(of: "north", in: "gateDAO") == nil)
+    #expect(unsent.changes.count == 1 && unsent.questions == 0)
+    way.works()
+    await unsent.refresh()
+    #expect(try await until { unsent.changes.isEmpty })
+    #expect(unsent.change(of: "north", in: "barnDAO") == nil)
+  }
+
+  @Test func aQuestionComesBeforeWhatGoesOutByItself() async throws {
+    let unsent = following(), south = try await record("south")
+    let north = try await record()
+    way.breaks()
+    #expect(await change(south, "Low"))
+    #expect(await change(north, "Dana's"))
+    try await samRenames("Sam's")
+    way.works()
+    await x.sendUnsent()
+    way.breaks()
+    #expect(await change(south, "Lower"))
+    #expect(try await until { unsent.changes.count == 2 })
+    #expect(unsent.changes.map(\.objId) == ["north", "south"])
+    #expect(unsent.questions == 1)
+  }
+
+  @Test func whatWaitsGoesOutWhenTheConnectionIsBack() async throws {
+    let unsent = Unsent(x: x), record = try await record()
+    let (reaches, reach) = AsyncStream.makeStream(of: Bool.self)
+    unsent.follow(reaches)
+    way.breaks()
+    #expect(await change(record, "Main"))
+    reach.yield(false)
+    way.works()
+    reach.yield(true)
+    #expect(
+      try await until { try await sam.barnDAO.find("north")?.name == "Main" }
+    )
+  }
+
+  @Test func theScreensThatAskAtTheSameTimeShareOneRound() async throws {
+    _ = try await barn()
+    let unsent = Unsent(x: x), before = way.calls.count
+    async let first: Void = unsent.refresh()
+    async let second: Void = unsent.refresh()
+    _ = await (first, second)
+    // the two DAOs with a copy: the barns were read, and the horses not yet
+    #expect(way.calls.count == before + 1)
+  }
+
+  // MARK: The page
+
+  @Test func bothValuesOfAConflictAreShown() async throws {
+    let record = try await record()
+    way.breaks()
+    record.edit()
+    (record.draft.name, record.draft.description) = ("Dana's", "Red")
+    #expect(await record.save())
+    try await samRenames("Sam's")
+    way.works()
+    await x.sendUnsent()
+    let change = try #require(try await x.unsent.select().first)
+    let row = try #require(ChangedRow<Barn>(change))
+    #expect(row.disputed.map(\.property.label) == ["Name"])
+    #expect(row.mine?.name == "Dana's" && row.theirs?.name == "Sam's")
+    #expect(row.name == "Dana's")
+    #expect(row.whatChanged == "Barn, changed: Name and Description")
+    #expect(change.decisions == [.keepMine, .takeTheirs])
+    try await Decision.takeTheirs.run(on: change, x)
+    let there = try #require(try await sam.barnDAO.find("north"))
+    #expect(there.name == "Sam's" && there.description == "Red")
+    #expect(try await x.unsent.count() == 0)
+  }
+
+  @Test func eachDecisionDoesWhatItsButtonSays() async throws {
+    let record = try await record()
+    way.breaks()
+    #expect(await change(record, "Dana's"))
+    try await samRenames("Sam's")
+    way.works()
+    await x.sendUnsent()
+    let question = try #require(try await x.unsent.select().first)
+    try await Decision.keepMine.run(on: question, x)
+    #expect(try await sam.barnDAO.find("north")?.name == "Dana's")
+
+    way.breaks()
+    #expect(await change(record, "Wrong"))
+    let waiting = try #require(try await x.unsent.select().first)
+    #expect(waiting.decisions == [.giveUp])
+    try await Decision.giveUp.run(on: waiting, x)
+    #expect(try await barn().name == "Dana's")
+    #expect(try await x.unsent.count() == 0)
+  }
+
+  @Test func aRefusedChangeCanBeSentAgain() async throws {
+    let record = try await record()
+    way.breaks()
+    #expect(await change(record, "Main"))
+    way.breaks(RemoteException(id: "foam.X", message: "The name is taken."))
+    await x.sendUnsent()
+    let change = try #require(try await x.unsent.select().first)
+    #expect(change.decisions == [.sendAgain, .giveUp])
+    #expect(
+      change.message == "The server did not accept this: The name is taken."
+    )
+    way.works()
+    try await Decision.sendAgain.run(on: change, x)
+    #expect(try await sam.barnDAO.find("north")?.name == "Main")
+  }
+
+  @Test func theReasonIsAWholeSentence() {
+    for waitsFor in WaitsFor.allCases {
+      let change = UnsentChange(json: [
+        "class": "foam.dao.UnsentChange", "waitsFor": .int(waitsFor.rawValue)
+      ])!
+      #expect(change.waitsFor == waitsFor)
+      #expect(change.message.hasSuffix(".") || change.message.hasSuffix("?"))
+      #expect(!change.decisions.isEmpty)
+    }
+  }
+
+  @Test func whatHappenedToTheRowIsSaid() async throws {
+    _ = try await barn()
+    way.breaks()
+    try await x.barnDAO.put(Barn { ($0.id, $0.name) = ("", "West") })
+    try await x.barnDAO.remove(try await barn())
+    let rows = try await x.unsent.orderBy(UnsentChange.CREATED).select()
+      .compactMap { ChangedRow<Barn>($0) }
+    #expect(rows.map(\.name) == ["West", "North"])
+    #expect(rows.map(\.whatChanged) == ["Barn, new", "Barn, deleted"])
+  }
+}
+
+/// Waits until something is true, and gives up after five seconds.
+private func until(_ isTrue: () async throws -> Bool) async throws -> Bool {
+  for _ in 0..<1000 {
+    if try await isTrue() { return true }
+    try await Task.sleep(for: .milliseconds(5))
+  }
+  return false
+}

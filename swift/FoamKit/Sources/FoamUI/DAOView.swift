@@ -130,13 +130,13 @@ struct DAOView<Of: FObject>: View {
     relationship: (any RelationshipOfRecord)? = nil,
     config: DAOControllerConfig = DAOControllerConfig()
   ) {
+    let all: any DAO<Of> = x.dao(daoKey)
     self.daoKey = daoKey
     self.title = title
-    self.allows = allows
+    self.allows = allows.possible(in: all)
     self.x = x
     self.relationship = relationship
     self.config = config
-    let all: any DAO<Of> = x.dao(daoKey)
     _list = State(
       initialValue: DAOList(
         predicate.map { all.where($0) } ?? all,
@@ -162,13 +162,22 @@ struct DAOView<Of: FObject>: View {
       .overlay { ListState(list: list) }
       .navigationTitle(Text(verbatim: title))
       .searches(list)
+      .unsentBar()
+      .keepsInStep(names.unsent)
       .refreshable {
+        await x.sendUnsent()
         await list.refresh()
         await names.readAgain()
       }
       .loads(list)
+      .task { await list.follow() }
       .task {
-        canCreate = await x.canCreate(Of.self, within: allows, in: relationship)
+        canCreate = await x.canCreate(
+          Of.self,
+          daoKey: daoKey,
+          within: allows,
+          in: relationship
+        )
       }
       .toolbar {
         ListTools(
@@ -243,12 +252,17 @@ struct DAOView<Of: FObject>: View {
           Text(verbatim: column.label),
           sortUsing: ColumnOrder(column: column.name)
         ) { row in
-          PropertyText(property: column, object: row.object).lineLimit(2)
-            // a table has no last cell of its own to wait for, as MoreRows is
-            // in a list
-            .onAppear {
-              if row.id == list.rows.last?.id { Task { await list.loadMore() } }
+          VStack(alignment: .leading, spacing: 2) {
+            PropertyText(property: column, object: row.object).lineLimit(2)
+            if column.name == (chosen ?? list.columns).first?.name {
+              UnsentMark(daoKey: daoKey, key: row.id)
             }
+          }
+          // a table has no last cell of its own to wait for, as MoreRows is in
+          // a list
+          .onAppear {
+            if row.id == list.rows.last?.id { Task { await list.loadMore() } }
+          }
         }
       }
     } rows: {
@@ -271,6 +285,7 @@ struct DAOView<Of: FObject>: View {
         } label: {
           RowSummary(
             object: row.object,
+            daoKey: daoKey,
             columns: list.columns,
             chosen: chosen
           )
@@ -285,6 +300,7 @@ struct DAOView<Of: FObject>: View {
 /// columns of the table.
 struct RowSummary<Of: FObject>: View {
   let object: Of
+  let daoKey: String
   var columns = Of.tableColumns
   /// The columns that the person wants to see. Each is then shown with its
   /// label.
@@ -314,6 +330,7 @@ struct RowSummary<Of: FObject>: View {
         }
       }
       .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+      UnsentMark(daoKey: daoKey, key: object.key)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(.rect)

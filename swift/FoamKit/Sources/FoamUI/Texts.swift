@@ -195,6 +195,10 @@ extension View {
 /// id. So nobody here can tell whether it was saved.
 struct AnswerLost: Error {}
 
+/// The changes of this DAO can wait for a connection, but this new row cannot:
+/// the server gives its id, or has to say whether the typed one is free.
+struct NeedsConnection: Error {}
+
 /// The server refused, or there was no connection from the start.
 func isSurelyNotSaved(_ error: any Error) -> Bool {
   let nothingSent: [URLError.Code] = [
@@ -225,6 +229,12 @@ func message(for error: any Error) -> String {
     String(
       localized:
         "The connection broke before the answer came. This may be saved already, so look in the list first.",
+      bundle: #bundle
+    )
+  case is NeedsConnection:
+    String(
+      localized:
+        "This can only be saved with a connection. Leave this page open, and save again when you have one.",
       bundle: #bundle
     )
   case is RowIsGone:

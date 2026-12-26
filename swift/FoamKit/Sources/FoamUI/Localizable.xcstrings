@@ -4,6 +4,23 @@
     "“%@”" : {
 
     },
+    "%@, changed" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, changed"
+    },
+    "%@, changed: %@" : {
+      "comment" : "A kind of record and its fields that were changed, such as Barn, changed: Name and Town",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, changed: %2$@"
+          }
+        }
+      }
+    },
+    "%@, deleted" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, deleted"
+    },
     "“%@” is saved, but its link to the record that you came from may be missing. Save again to add the link." : {
 
     },
@@ -41,6 +58,9 @@
         }
       }
     },
+    "%@, new" : {
+      "comment" : "A kind of record and what happened to it, such as Barn, new"
+    },
     "%@: there is no “%@”." : {
       "localizations" : {
         "en" : {
@@ -67,6 +87,50 @@
     "%@: write a time as 2026-12-25 14:30." : {
 
     },
+    "%lld changes are not sent yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld change is not sent yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld changes are not sent yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld changes need your answer" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld change needs your answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%lld changes need your answer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld chosen" : {
 
     },
@@ -77,6 +141,9 @@
 
     },
     "^[%lld row](inflect: true) with an id that is not in this list" : {
+
+    },
+    "A change from another version of this app" : {
 
     },
     "a different amount" : {
@@ -139,13 +206,25 @@
     "Discard changes?" : {
 
     },
+    "Discard my change" : {
+
+    },
+    "Discard this change?" : {
+
+    },
     "Done" : {
 
     },
     "Edit" : {
 
     },
+    "Empty" : {
+      "comment" : "In place of a value of a field in which nothing is"
+    },
     "Every field, for another program" : {
+
+    },
+    "Everything is sent" : {
 
     },
     "Export" : {
@@ -172,6 +251,9 @@
     "JSON" : {
 
     },
+    "Keep mine" : {
+      "comment" : "A button: the value of this person stands"
+    },
     "New" : {
 
     },
@@ -194,6 +276,12 @@
 
     },
     "Not found" : {
+
+    },
+    "Not sent yet" : {
+
+    },
+    "Not sent yet: needs your answer" : {
 
     },
     "Not shown" : {
@@ -235,6 +323,9 @@
     "Saved" : {
 
     },
+    "Send again" : {
+
+    },
     "Set a date" : {
 
     },
@@ -250,7 +341,13 @@
     "Sign in" : {
 
     },
+    "Somebody else changed this before you deleted it. Keep yours to delete it, or take theirs to keep it." : {
+
+    },
     "Somebody else changed this meanwhile. It is now:" : {
+
+    },
+    "Somebody else deleted this before your change was sent. Keep yours to make it again, or take theirs to leave it deleted." : {
 
     },
     "Something in it is not right yet." : {
@@ -265,10 +362,31 @@
     "Stop" : {
 
     },
+    "Take theirs" : {
+      "comment" : "A button: the value of the other person stands"
+    },
     "The columns that you see" : {
 
     },
     "The connection broke before the answer came. This may be saved already, so look in the list first." : {
+
+    },
+    "The server could not save this. The app tries again by itself." : {
+
+    },
+    "The server did not accept this." : {
+
+    },
+    "The server did not accept this: %@" : {
+
+    },
+    "The server never got it, so it is lost." : {
+
+    },
+    "Theirs" : {
+      "comment" : "The label of the value that somebody else saved"
+    },
+    "This can only be saved with a connection. Leave this page open, and save again when you have one." : {
 
     },
     "This file cannot be read." : {
@@ -281,6 +399,9 @@
 
     },
     "This could not be worked out." : {
+
+    },
+    "This goes out by itself when there is a connection and you are signed in." : {
 
     },
     "This is not an email address." : {
@@ -296,6 +417,9 @@
 
     },
     "This must be %@ or more." : {
+
+    },
+    "This version of the app cannot send this. It waits for an update of the app." : {
 
     },
     "This was deleted by somebody else." : {
@@ -325,11 +449,17 @@
     "Yes" : {
 
     },
+    "You and somebody else changed the same thing. Which one is right?" : {
+
+    },
     "You may not do this." : {
 
     },
     "You were signed out. Sign in, and try again." : {
 
+    },
+    "Yours" : {
+      "comment" : "The label of the value that this person saved"
     }
   },
   "version" : "1.0"

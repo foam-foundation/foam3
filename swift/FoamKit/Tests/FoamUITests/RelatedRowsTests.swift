@@ -283,10 +283,31 @@ struct RelatedRowsTests {
       targetProperty: BarnOwnerJunction.TARGET_ID,
       canCreate: false
     )
-    #expect(await x.canCreate(Gate.self, within: all, in: Barn.gates.of(north)))
-    #expect(!(await x.canCreate(Gate.self, within: all, in: locked.of(north))))
-    #expect(!(await x.canCreate(Owner.self, within: all, in: paired.of(north))))
-    #expect(!(await x.canCreate(Animal.self, within: all)))
+    #expect(
+      await x.canCreate(
+        Gate.self,
+        daoKey: "gateDAO",
+        within: all,
+        in: Barn.gates.of(north)
+      )
+    )
+    #expect(
+      !(await x.canCreate(
+        Gate.self,
+        daoKey: "gateDAO",
+        within: all,
+        in: locked.of(north)
+      ))
+    )
+    #expect(
+      !(await x.canCreate(
+        Owner.self,
+        daoKey: "ownerDAO",
+        within: all,
+        in: paired.of(north)
+      ))
+    )
+    #expect(!(await x.canCreate(Animal.self, daoKey: "animalDAO", within: all)))
   }
 
   @Test func theFormHasTheReferenceAndNobodyCanChangeIt() {

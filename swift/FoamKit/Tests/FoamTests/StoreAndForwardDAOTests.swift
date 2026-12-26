@@ -914,6 +914,21 @@ struct StoreAndForwardDAOTests {
     for change in left { try await change.giveUp(y) }
     #expect(try await y.waiting().isEmpty)
   }
+
+  @Test func aPermissionIsKnownWithNoConnection() async throws {
+    let farm = Farm(), x = farm.phone()
+    #expect(try await x.check("barn.create"))
+    farm.way.breaks()
+    #expect(try await farm.restarted().check("barn.create"))
+    await #expect(throws: URLError.self) {
+      try await x.check("barn.remove.north")
+    }
+    // an app whose DAOs all need a connection asks each time
+    let plain = Context(box: farm.way, storage: x.storage)
+    await #expect(throws: URLError.self) {
+      try await plain.check("barn.create")
+    }
+  }
 }
 
 /// A box that says that Dana is signed in, over a session of somebody else.

@@ -91,7 +91,7 @@ final class Related<Of: FObject> {
     await list.load()
     // no Import: the rows of a file would not be linked to the record
     if let answer = await answer {
-      allows = answer.subtracting([.import])
+      allows = answer.subtracting([.import]).possible(in: list.dao)
     }
     // no answer, and nobody left the page: the rows can be read
     else if allows == nil, !Task.isCancelled {
@@ -99,6 +99,7 @@ final class Related<Of: FObject> {
     }
     let canCreate = await x.canCreate(
       Of.self,
+      daoKey: daoKey,
       within: allows ?? [],
       in: relationship
     )
@@ -127,7 +128,7 @@ private struct RelatedSection<Of: FObject>: View {
           ) { Task { await related.load() } }
           .environment(names)
         } label: {
-          RowSummary(object: row.object)
+          RowSummary(object: row.object, daoKey: related.daoKey)
         }
       }
       if related.hasMore {
@@ -166,7 +167,10 @@ private struct RelatedSection<Of: FObject>: View {
           .padding(-14)
         }
       }
-      .task { await related.load() }
+      .task {
+        await related.load()
+        await related.list.follow()
+      }
       .sheet(isPresented: $isCreating) {
         CreateView(
           record: Record<Of>(

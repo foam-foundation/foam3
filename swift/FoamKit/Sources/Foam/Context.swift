@@ -77,18 +77,29 @@ public struct Context: Sendable {
     }
   }
 
-  /// Whether this person has a permission, such as `barn.create`.
+  /// Whether this person has a permission, such as `barn.create`. With no
+  /// connection, an app whose DAOs work without one gets the last answer.
   public func check(_ permission: String) async throws -> Bool {
-    Bool(
-      json: try await box.send(
-        RPCMessage(
-          service: "auth",
-          name: "check",
-          args: [.string(permission)],
-          isRead: true
-        )
-      )
-    ) ?? false
+    let message = RPCMessage(
+      service: "auth",
+      name: "check",
+      args: [.string(permission)],
+      isRead: true
+    )
+    guard keepsAnswers else {
+      return Bool(json: try await box.send(message)) ?? false
+    }
+    let cache = AnswerCache(storage: storage)
+    let kept = OfflineBox(CachingBox(box, cache: cache), cache: cache)
+    return Bool(json: try await kept.send(message)) ?? false
+  }
+
+  /// The files are of one person, so somebody has to know who that is.
+  private var keepsAnswers: Bool {
+    sender != nil
+      && daos.values.contains {
+        !$0.traits.isDisjoint(with: [.cache, .saf])
+      }
   }
 
   /// The DAO under a daoKey: the one that the app put there, or the server's.

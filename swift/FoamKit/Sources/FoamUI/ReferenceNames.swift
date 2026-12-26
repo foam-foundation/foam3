@@ -29,11 +29,13 @@ final class ReferenceNames {
   /// The sections of the screen share these, as they share the names.
   let menus: SharedMenus
   let currencies: Currencies
+  let unsent: Unsent
 
   init(x: Context) {
     self.x = x
     menus = SharedMenus(x: x)
     currencies = Currencies(x: x)
+    unsent = Unsent(x: x)
   }
 
   /// Reads the names on the screens again, for a person who pulls to refresh:

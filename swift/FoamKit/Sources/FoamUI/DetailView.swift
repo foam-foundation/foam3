@@ -27,6 +27,10 @@ struct DetailView<Of: FObject>: View {
     .navigationTitle(Text(verbatim: record.data.toSummary()))
     .navigationBarBackButtonHidden(record.mode == .EDIT)
     .task { await record.load() }
+    .task { await record.follow() }
+    // what changed while the person was typing shows after that
+    .task(id: record.isSettled) { await record.readAgain() }
+    .keepsInStep(names.unsent)
     .toolbar { if record.mode == .EDIT { editing } else { reading } }
     .confirmationDialog(
       Text("Delete “\(record.data.toSummary())”?", bundle: #bundle),
@@ -175,6 +179,12 @@ struct SectionedForm<Of: FObject, More: View>: View {
             Image(systemName: "exclamationmark.circle")
           }.foregroundStyle(.red).id(Self.refusal)
           SignInButton(problem: refusal)
+        }
+        if let record, record.mode == .VIEW {
+          UnsentSection(daoKey: record.daoKey, key: record.data.key) {
+            await record.load()
+            onChange()
+          }
         }
         ForEach(draft.sections, id: \.offset) { _, section in
           let shown = section.properties.filter(isShown),

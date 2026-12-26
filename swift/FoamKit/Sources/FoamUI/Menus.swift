@@ -157,9 +157,13 @@ public struct DAOMenus: View {
   let x: Context
   @State private var groups: [Branch]?
   @State private var problem: (any Error)?
+  @State private var names: ReferenceNames
   @Environment(\.foamLook) private var look
 
-  public init(x: Context) { self.x = x }
+  public init(x: Context) {
+    self.x = x
+    _names = State(initialValue: ReferenceNames(x: x))
+  }
 
   /// The menus under one parent.
   struct Branch: Identifiable, Equatable {
@@ -195,6 +199,9 @@ public struct DAOMenus: View {
         ContentUnavailableView { Text("Nothing here yet", bundle: #bundle) }
       }
     }
+    .unsentBar()
+    .keepsInStep(names.unsent)
+    .environment(names)
     .task { await load() }
   }
 

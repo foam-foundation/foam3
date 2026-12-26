@@ -90,7 +90,8 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     let start = Edit.start(of: row)
     guard case .unknown = start else { return start }
     do {
-      return try await delegate.live.find(row.objectID).map { .row($0) } ?? .new
+      let there = try await delegate.live.find(row.objectID)
+      return there.map { .found($0) } ?? .new
     } catch { return start }
   }
 
@@ -211,16 +212,24 @@ extension StoreAndForwardDAO: Forwarder {
     guard let change = try? await list.rows.find(id) else {
       return .waits(nil)
     }
+    // another edit can join while the server is asked for its row
+    var edits = change.edits
     do {
       let there = try await rowOfServer(change, sender)
-      let step: UnsentChange.Step<Of> = try await list.update(id) { change in
-        guard let step = change?.start(over: there) else { return .ask }
+      let next = try await list.update(id) { change in
+        guard let step = change?.start(over: there) else {
+          return nil as (step: UnsentChange.Step<Of>, edits: Int)?
+        }
+        let edits = change?.edits ?? 0
         if case .done = step { change = nil }
-        return step
+        return (step, edits)
       }
-      return try await take(step, id, list)
+      // that edit can also have taken the change back
+      guard let next else { return .waits(nil) }
+      edits = next.edits
+      return try await take(next.step, id, list)
     } catch  where Self.isNoAnswer(error) { return .waits(error) } catch {
-      return .refused(error, edits: change.edits)
+      return .refused(error, edits: edits)
     }
   }
 

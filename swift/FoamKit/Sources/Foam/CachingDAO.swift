@@ -203,7 +203,7 @@ extension CachingDAO {
     /// the phone shows.
     func start(of object: Of) async -> UnsentChange.Start<Of> {
       guard (try? await rows.isLoaded()) == true else { return .unknown }
-      return (try? await rows.find(object.key)).map { .row($0) } ?? .new
+      return (try? await rows.find(object.key)).map { .found($0) } ?? .new
     }
 
     /// The row to show after a save. A change that waits is laid over the row

@@ -237,6 +237,114 @@ struct WaitingChangeTests {
     #expect(way.calls("put_").count == 1, "it was sent once")
   }
 
+  @Test func anEditDuringTheQuestionToTheServerIsRefusedAlone() async throws {
+    let x = farm.phone()
+    let north = try #require(try await x.barn("north"))
+    way.trouble { message in
+      if message.name == "find_" { return .held }
+      return message.name == "put_" && message.args[0]["description"] == "Bad"
+        ? .error(RemoteException(id: "foam.X", message: "No.")) : nil
+    }
+    var renamed = north, refused = north
+    (renamed.name, refused.description) = ("Main", "Bad")
+    let first = Task { [renamed] in try await x.barnDAO.put(renamed) }
+    #expect(try await until { way.calls("find_").count == 1 })
+    let second = Task { [refused] in try await x.barnDAO.put(refused) }
+    #expect(
+      try await until {
+        try await x.waiting().first?.wanted["description"] == "Bad"
+      }
+    )
+    way.go()
+    #expect(try await first.value.name == "Main")
+    await #expect(throws: RemoteException.self) { try await second.value }
+    let there = try await sam.barn("north")
+    #expect(there?.name == "Main" && there?.description != "Bad")
+    #expect(try await x.waiting().isEmpty)
+  }
+
+  @Test func aSwitchThatGoesBackDuringASlowSaveIsSaved() async throws {
+    for (cache, held) in [
+      (true, "find_"), (true, "put_"), (false, "put_")
+    ] {
+      let farm = Farm(), x = farm.phone(cache: cache)
+      var north = try #require(try await x.barn("north"))
+      let isWaiting = { (name: String) in
+        try await until {
+          try await x.waiting().first?.wanted["name"] == .string(name)
+        }
+      }
+      let calls = farm.way.calls(held).count
+      farm.way.trouble(held, .held)
+      north.name = "Main"
+      let first = Task { [north] in try await x.barnDAO.put(north) }
+      #expect(try await isWaiting("Main"))
+      #expect(
+        try await until { farm.way.calls(held).count > calls }
+      )
+      north.name = "North"
+      let second = Task { [north] in try await x.barnDAO.put(north) }
+      try await Task.sleep(for: .milliseconds(20))
+      farm.way.go()
+      _ = try await (first.value, second.value)
+      await x.sendUnsent()
+      #expect(
+        try await farm.sam.barn("north")?.name == "North",
+        "cache: \(cache), slow: \(held)"
+      )
+      #expect(
+        try await x.barn("north")?.name == "North",
+        "cache: \(cache), slow: \(held)"
+      )
+      #expect(try await x.waiting().isEmpty)
+    }
+  }
+
+  // MARK: A row that stays in the hand
+
+  @Test func aSwitchThatGoesThereAndBackIsSavedBothTimes() async throws {
+    for isOffline in [false, true] {
+      let farm = Farm(), x = farm.phone()
+      var north = try #require(try await x.barn("north"))
+      if isOffline { farm.way.breaks() }
+      for name in ["Main", "North", "Main", "North", "Main"] {
+        north.name = name
+        try await x.barnDAO.put(north)
+        #expect(try await x.barn("north")?.name == name)
+      }
+      farm.way.works()
+      await x.sendUnsent()
+      #expect(try await x.waiting().isEmpty)
+      #expect(try await farm.sam.barn("north")?.name == "Main")
+    }
+  }
+
+  @Test func theOldRowTakesAChangeBack() async throws {
+    let x = farm.phone()
+    let old = try #require(try await x.barn("north"))
+    var new = old
+    new.name = "Main"
+    try await x.barnDAO.put(new)
+    try await x.barnDAO.put(old)
+    #expect(try await sam.barn("north")?.name == "North")
+  }
+
+  @Test func aRemovedRowCanBePutBack() async throws {
+    for isOffline in [false, true] {
+      let farm = Farm(), x = farm.phone()
+      let north = try #require(try await x.barn("north"))
+      try await x.barnDAO.remove(north)
+      #expect(try await farm.sam.barn("north") == nil)
+      if isOffline { farm.way.breaks() }
+      try await x.barnDAO.put(north)
+      #expect(try await x.barn("north")?.name == "North")
+      farm.way.works()
+      await x.sendUnsent()
+      #expect(try await farm.sam.barn("north")?.name == "North")
+      #expect(try await x.waiting().isEmpty)
+    }
+  }
+
   // MARK: Two edits of one row, one of them refused
 
   @Test func aRefusedEditDoesNotTakeAnEarlierOneAlong() async throws {

@@ -12,6 +12,7 @@ struct Edit: Sendable {
 
   /// The row before the edit, or null for a new row.
   let before: JSON
+  private let isFound: Bool
   private let key: String
   private let cls: String
 
@@ -19,7 +20,8 @@ struct Edit: Sendable {
   static func start<Of: FObject>(of row: Of) -> UnsentChange.Start<Of> {
     // a decorator can save other rows of the class meanwhile
     if let edit = current, edit.cls == row.instance_.cls, edit.key == row.key {
-      return Of(json: edit.before).map { .row($0) } ?? .new
+      guard let before = Of(json: edit.before) else { return .new }
+      return edit.isFound ? .found(before) : .row(before)
     }
     return row.hasNoID ? .new : .unknown
   }
@@ -30,8 +32,10 @@ struct Edit: Sendable {
     _ work: nonisolated(nonsending) () async throws -> Answer
   ) async rethrows -> Answer {
     if case .unknown = start { return try await work() }
+    let isFound = if case .found = start { true } else { false }
     let edit = Edit(
       before: start.row.json,
+      isFound: isFound,
       key: row.key,
       cls: row.instance_.cls
     )

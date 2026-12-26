@@ -775,6 +775,12 @@ test('a relationship that nobody may see, or into a DAO that the app does not ha
 test('a context knows the class of each DAO', () =>
   assert.match(files.get('Context.swift'), /"noteDAO": Note\.self,/));
 
+test('a context gives any DAO of the class, so an app can put its own there', () =>
+  assert.match(
+    files.get('Context.swift'),
+    /public var noteDAO: any DAO<Note> \{ dao\("noteDAO"\) \}/
+  ));
+
 test('an enum keeps its ordinals, labels and own properties', () => {
   assert.match(files.get('Mood.swift'), /case CROSS = 1/);
   assert.match(files.get('Mood.swift'), /case \.CROSS: "Cross \\"x\\""/);
@@ -957,7 +963,12 @@ test('a new row starts with the `value` of each property, and the build warns wh
     name: 'Stall',
     properties: [
       { class: 'String', name: 'id' },
-      { class: 'Reference', of: 'test.values.Barn', name: 'barn', value: 'main' },
+      {
+        class: 'Reference',
+        of: 'test.values.Barn',
+        name: 'barn',
+        value: 'main'
+      },
       { class: 'StringArray', name: 'tags', value: [ 'a', 'b' ] },
       { class: 'Array', name: 'list', value: [ 1, true ] },
       { class: 'FloatArray', name: 'sizes', value: [ 1.5 ] },
@@ -1063,7 +1074,10 @@ test('a relationship is left out when the app does not take its reference', () =
         );
   assert.doesNotMatch(files.get('Barn.swift'), /Relationship\(/);
   assert.match(warned.join('\n'), /Barn\.gates: .*`barn` of Gate/);
-  assert.match(warned.join('\n'), /Barn\.doors: .*`targetId` of BarnDoorJunction/);
+  assert.match(
+    warned.join('\n'),
+    /Barn\.doors: .*`targetId` of BarnDoorJunction/
+  );
 });
 
 test('a class that is renamed only by its capitals keeps its file', () => {

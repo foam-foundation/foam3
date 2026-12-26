@@ -105,6 +105,7 @@ struct CachingDAOTests {
     let dao = onThePhone()
     try await dao.refresh()
     try await dao.cmd("PURGE_CMD")
+    try await Task.sleep(for: .milliseconds(30))
     #expect(connection.calls.isEmpty)
     async let all = dao.select().count
     async let oak = dao.find(1)?[Stall.NAME]
@@ -153,6 +154,19 @@ struct CachingDAOTests {
       try await until { try await names(dao) == ["Oak", "Elm", "Yew"] },
       "the next reads try the source again"
     )
+  }
+
+  @Test func afterAReadWithNoConnectionTheNextOneDoesNotWait() async throws {
+    _ = try await onThePhone().select()
+    let dao = onThePhone(patience: .seconds(30))
+    connection.breaks()
+    _ = try await dao.select()
+    connection.breaks(nil)
+    connection.hold(true)
+    let start = ContinuousClock.now
+    #expect(try await names(dao) == ["Oak", "Elm"])
+    #expect(start.duration(to: .now) < .seconds(10))
+    connection.hold(false)
   }
 
   /// A connection that is there and does not answer.
@@ -252,6 +266,43 @@ struct CachingDAOTests {
     try await dao.remove(stall(2, ""))
     connection.hold(false)
     #expect(try await rows == ["Ash"])
+  }
+
+  @Test func aResetDuringTheFillingReadsTheSourceOnceMore() async throws {
+    let dao = onThePhone()
+    connection.hold(true)
+    async let rows = names(dao)
+    #expect(try await until { connection.calls == ["select_"] })
+    try await barn.put(stall(3, "Yew"))
+    try await dao.cmd("PURGE_CMD")
+    connection.hold(false)
+    #expect(try await rows == ["Oak", "Elm", "Yew"])
+    #expect(connection.calls == ["select_", "select_"])
+  }
+
+  @Test func removedRowsAreGoneBeforeTheSourceIsReadAgain() async throws {
+    let dao = onThePhone(patience: .zero)
+    _ = try await dao.select()
+    connection.hold(true)
+    try await dao.where(EQ(Stall.NAME, "Oak")).removeAll()
+    #expect(try await names(dao) == ["Elm"])
+    connection.hold(false)
+  }
+
+  @Test func aRowThatTheSourceDidNotRemoveComesBack() async throws {
+    struct Refusing: ProxyDAO {
+      var delegate: any DAO<Stall>
+      func removeAll_(
+        skip: Int,
+        limit: Int,
+        order: Order?,
+        predicate: Foam.Predicate?
+      ) async throws {}
+    }
+    let dao = CachingDAO(src: Refusing(delegate: client()))
+    _ = try await dao.select()
+    try await dao.removeAll()
+    #expect(try await names(dao) == ["Oak", "Elm"])
   }
 
   @Test func removeAllRemovesFromBoth() async throws {

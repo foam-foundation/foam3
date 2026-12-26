@@ -30,7 +30,6 @@ foam.INTERFACE({
         'foam.core.auth.AuthorizationException',
         'foam.core.auth.AuthenticationException'
       ],
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -47,7 +46,6 @@ foam.INTERFACE({
       documentation: `Returns a boolean indicating whether the provided agent has adequate permission to actAs the provided entity.`,
       type: 'Boolean',
       async: true,
-      swiftThrows: true,
       args: [
         {
           name: 'x',

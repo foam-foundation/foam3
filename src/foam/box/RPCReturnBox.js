@@ -33,9 +33,7 @@ foam.CLASS({
           this.resolve_ = resolve;
           this.reject_  = reject;
         });
-      },
-      swiftType: 'Future<Any?>',
-      swiftFactory: 'return Future()'
+      }
     },
     {
       name: 'resolve_'
@@ -82,15 +80,7 @@ foam.CLASS({
       javaCode: `
 setEnvelope(envelope);
 getSemaphore().release();
-`,
-      swiftCode: `
-let msg = msg!
-if let o = msg.object as? foam_box_RPCReturnMessage {
-  promise.set(o.data)
-  return
-}
-promise.error(FoamError(msg.object))
-      `
+`
     }
   ]
 });

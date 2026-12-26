@@ -29,7 +29,6 @@ foam.CLASS({
       code: function put(obj, sub) {
         this.array.push(obj);
       },
-      swiftCode: 'array.append(obj)',
       javaCode: `
         if ( getArray() == null ) setArray(new java.util.ArrayList());
         getArray().add(obj);
@@ -51,16 +50,6 @@ foam.CLASS({
           if ( detached ) break;
         }
       },
-      swiftCode: `array.sort(by: {
-  return comparator.compare($0, $1) < 0
-});
-
-var detached = false
-let sub = Subscription { detached = true }
-for obj in array {
-  delegate.put(obj as! foam_core_FObject, sub)
-  if detached { break }
-}`,
       javaCode: `
       if ( getArray() == null ) setArray(new java.util.ArrayList());
 
@@ -77,7 +66,6 @@ for obj in array {
       code: function remove(obj, sub) {
         // TODO
       },
-      swiftCode: '// TODO',
       javaCode: '// TODO'
     }
   ]

@@ -27,12 +27,6 @@ foam.CLASS({
           this.value = this.arg1.f(obj);
         }
       },
-      swiftCode: `
-        let arg1 = self.arg1!
-        if !hasOwnProperty("value") || FOAM_utils.compare(value, arg1.f(obj)) < 0 {
-          value = arg1.f(obj);
-        }
-      `,
       javaCode: `
 Object newValue = getArg1().f(obj);
 
@@ -82,8 +76,7 @@ if (other instanceof foam.mlang.sink.Max) {
     },
     {
       name: 'reset',
-      code: function() { this.value = 0; },
-      swiftCode: 'value = 0'
+      code: function() { this.value = 0; }
     },
     function toSummary() { return this.applyPrecision(this.value); },
     function valueOf() { return this.applyPrecision(this.value); },

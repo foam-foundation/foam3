@@ -43,7 +43,6 @@ foam.CLASS({
                   boxPropName: name,
                   type: m.type,
                   javaType: m.javaType,
-                  swiftType: m.swiftType,
                   args: m.args
                 });
               });

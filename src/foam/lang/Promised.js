@@ -114,9 +114,6 @@ foam.CLASS({
           factory: function() {
             return this[pendingState].create({ delegate: this });
           },
-          swiftFactory: `
-            return ${pendingState}_create(["delegate": self])
-          `,
           javaFactory: `
             return new ${pendingState}.Builder(getX()).setDelegate(this).build();
           `,

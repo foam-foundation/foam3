@@ -12,7 +12,6 @@ foam.INTERFACE({
       args: [
         {
           name: 't',
-          swiftType: 'Tabata',
         },
       ],
     },
@@ -21,7 +20,6 @@ foam.INTERFACE({
       args: [
         {
           name: 't',
-          swiftType: 'Tabata',
         },
       ],
     },

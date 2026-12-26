@@ -19,7 +19,7 @@ foam.CLASS({
   package: 'foam.box',
   name: 'SkeletonBox',
   implements: ['foam.box.Box'],
-  flags: ['js', 'swift'],
+  flags: ['js'],
 
   requires: [
     'foam.net.NetworkException',
@@ -84,35 +84,6 @@ foam.CLASS({
           }));
         }
       },
-      swiftCode: `
-let message = message!
-do {
-  guard let object = message.object as? foam_box_RPCMessage,
-        let data = self.data as? foam_core_FObject,
-        let method = data.ownClassInfo().axiom(byName: object.name) as? MethodInfo
-  else {
-    throw InvalidMessageException_create()
-  }
-
-  // TODO handle context oriented methods.
-
-  var p = try method.call(data, args: object.args)
-
-  guard let replyBox = message.attributes["replyBox"] as? foam_box_Box else { return }
-  if let pFut = p as? Future<Any> { p = try pFut.get() }
-  try replyBox.send(Message_create([
-    "object": RPCReturnMessage_create(["data": p])
-  ]))
-} catch let e {
-  if let errorBox = message.attributes["errorBox"] as? foam_box_Box {
-    try? errorBox.send(Message_create([
-      "object": RPCErrorMessage_create([
-        "data": e.localizedDescription
-      ])
-    ]))
-  }
-}
-      `,
     },
 
     {
@@ -135,17 +106,6 @@ do {
           messageType: envelope.cls_ && envelope.cls_.id
         });
       },
-      swiftCode: `
-let msg = msg!
-if let _ = msg.object as? foam_box_RPCMessage {
-  call(msg)
-  return
-}
-
-throw InvalidMessageException_create([
-  "messageType": msg.ownClassInfo().id,
-])
-      `,
     },
   ]
 });

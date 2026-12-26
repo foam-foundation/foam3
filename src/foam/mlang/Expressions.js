@@ -165,7 +165,6 @@ foam.CLASS({
       args: [ { name: 'a', type: 'foam.mlang.order.Comparator' } ],
       type: 'foam.mlang.order.Comparator',
       code: function DESC(a) { return this._unary_("Desc", a); },
-      swiftCode: `return Desc_create(["arg1": a])`,
     },
     function THEN_BY(a, b) { return this.ThenBy.create({head: a, tail: b}); },
 

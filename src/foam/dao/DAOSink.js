@@ -18,26 +18,22 @@ foam.CLASS({
     {
       name: 'put',
       code: function(o) { this.dao.put(o); },
-      javaCode: `getDao().put((foam.lang.FObject) obj);`,
-      swiftCode: '_ = try? dao?.put(obj as? foam_core_FObject)'
+      javaCode: `getDao().put((foam.lang.FObject) obj);`
     },
     {
       name: 'remove',
       code: function(o) { this.dao.remove(o); },
-      javaCode: `getDao().remove((foam.lang.FObject) obj);`,
-      swiftCode: '_ = try? dao?.remove(obj as? foam_core_FObject)'
+      javaCode: `getDao().remove((foam.lang.FObject) obj);`
     },
     {
       name: 'eof',
       code: function() {},
-      javaCode: `// NOOP`,
-      swiftCode: '// NOOP'
+      javaCode: `// NOOP`
     },
     {
       name: 'reset',
       code: function() { this.dao.removeAll(); },
       javaCode: `getDao().removeAll();`,
-      swiftCode: '_ = try? dao?.removeAll()',
     }
   ]
 });

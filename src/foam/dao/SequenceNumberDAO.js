@@ -16,13 +16,6 @@ foam.CLASS({
     }
   ],
 
-  requires: [
-    {
-      flags: ['swift'],
-      path: 'foam.mlang.sink.Max'
-    }
-  ],
-
   documentation: 'DAO Decorator which sets a specified property\'s value with an auto-increment sequence number on DAO.put() if the value is set to the default value.',
 
   properties: [
@@ -40,13 +33,6 @@ foam.CLASS({
       class: 'Long',
       name: 'value_',
       documentation: 'The next value to be used.',
-      swiftExpressionArgs: ['delegate', 'property_', 'startingValue'],
-      swiftExpression: `
-        let max = self.Max_create(["arg1": property_])
-        _ = try? delegate.select(max)
-        let v = max.value is Int ? (max.value as! Int) + 1 : 1
-        return v >= startingValue ? v : startingValue
-      `,
       javaFactory: `
         foam.mlang.sink.Max max = (foam.mlang.sink.Max) foam.mlang.MLang.MAX(getProperty_());
         getDelegate().select(max);
@@ -76,11 +62,6 @@ foam.CLASS({
       /** @private */
       name: 'property_',
       hidden: true,
-      swiftType: 'PropertyInfo',
-      swiftExpressionArgs: ['property', 'of'],
-      swiftExpression: `
-        return of.axiom(byName: property) as! PropertyInfo
-      `,
       expression: function(property, of) {
         var a = this.of.getAxiomByName(property);
         if ( ! a ) {
@@ -115,15 +96,6 @@ foam.CLASS({
           return self.delegate.put_(x, obj);
         });
       },
-      swiftSynchronized: true,
-      swiftCode: `
-        // TODO: update value_ if obj.id is greater.
-        if !property_.hasOwnProperty(obj) {
-          property_.set(obj, value: value_)
-          value_ += 1
-        }
-        return try delegate.put_(x, obj)
-      `,
       javaCode: `
         synchronized ( this ) {
           Object value = getProperty_().get(obj);

@@ -12,10 +12,6 @@ foam.CLASS({
       path: 'foam.audio.Beep',
       flags: ['js']
     },
-    {
-      path: 'foam.swift.ui.MidiNote',
-      flags: ['swift']
-    },
   ],
 
   properties: [
@@ -26,20 +22,16 @@ foam.CLASS({
       name: 'data'
     },
     {
-      swiftType: 'MidiNote',
       name: 'shortBeep',
       factory: function() {
         return this.Beep.create({duration: 150, frequency: 330, type: 'sine'});
-      },
-      swiftFactory: 'return MidiNote_create(["note": 65, "duration": Float(0.15)])'
+      }
     },
     {
-      swiftType: 'MidiNote',
       name: 'longBeep',
       factory: function() {
         return this.Beep.create({duration: 600, frequency: 600, type: 'sine'});
-      },
-      swiftFactory: 'return MidiNote_create(["note": 75, "duration": Float(0.7)])'
+      }
     }
   ],
 
@@ -49,11 +41,7 @@ foam.CLASS({
       code: function() {
         this.SUPER();
         this.onDetach(this.data.remaining$.sub(this.onTick));
-      },
-      swiftCode: `
-super.__foamInit__()
-onDetach(data.remaining$.swiftSub(onTick_listener))
-      `
+      }
     }
   ],
 
@@ -66,14 +54,7 @@ onDetach(data.remaining$.swiftSub(onTick_listener))
         } else if ( this.data.remaining < 4 ) {
           this.shortBeep.play();
         }
-      },
-      swiftCode: `
-        if data.remaining == 0 {
-          longBeep.play()
-        } else if data.remaining < 4 {
-          shortBeep.play()
-        }
-      `
+      }
     }
   ]
 });

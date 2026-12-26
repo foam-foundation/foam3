@@ -39,7 +39,6 @@ foam.INTERFACE({
       async: true,
       type: 'foam.core.auth.Subject',
       javaThrows: ['foam.core.auth.AuthenticationException'],
-      swiftThrows: true,
       args: 'Context x'
     },
     {
@@ -65,7 +64,6 @@ foam.INTERFACE({
       async: true,
       type: 'foam.core.auth.User',
       javaThrows: ['foam.core.auth.AuthenticationException'],
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -101,7 +99,6 @@ foam.INTERFACE({
       name: 'validatePassword',
       async: true,
       javaThrows: ['java.lang.RuntimeException'],
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -140,7 +137,6 @@ foam.INTERFACE({
       `,
       type: 'Boolean',
       async: true,
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -164,7 +160,6 @@ foam.INTERFACE({
       `,
       type: 'Boolean',
       async: true,
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -187,7 +182,6 @@ foam.INTERFACE({
       `,
       async: true,
       type: 'Boolean',
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -205,7 +199,6 @@ foam.INTERFACE({
       async: true,
       type: 'foam.core.auth.User',
       javaThrows: ['foam.core.auth.AuthenticationException'],
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -228,7 +221,6 @@ foam.INTERFACE({
       async: true,
       type: 'Void',
       javaThrows: ['foam.core.auth.AuthenticationException'],
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -245,7 +237,6 @@ foam.INTERFACE({
       documentation: 'Logs the user out.',
       async: true,
       type: 'Void',
-      swiftThrows: true,
       args: 'Context x'
     },
     {

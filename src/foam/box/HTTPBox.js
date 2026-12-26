@@ -33,15 +33,6 @@ foam.CLASS({
       path: 'foam.json.Outputter',
       flags: ['js'],
     },
-    {
-      path: 'foam.swift.parse.json.FObjectParser',
-      flags: ['swift'],
-    },
-    {
-      name: 'SwiftOutputter',
-      path: 'foam.swift.parse.json.output.Outputter',
-      flags: ['swift'],
-    },
     'foam.box.HTTPReplyBox',
     'foam.box.HTTPException'
   ],
@@ -98,7 +89,6 @@ foam.CLASS({
     {
       class: 'FObjectProperty',
       of: 'foam.json.Parser',
-      swiftType: 'foam_swift_parse_json_FObjectParser',
       name: 'parser',
       generateJava: false,
       factory: function() {
@@ -111,15 +101,12 @@ foam.CLASS({
             this.creationContext
         });
       },
-      swiftFactory: 'return FObjectParser_create()',
     },
     {
       class: 'FObjectProperty',
       of: 'foam.json.Outputter',
-      swiftType: 'foam_swift_parse_json_output_Outputter',
       name: 'outputter',
       generateJava: false,
-      swiftFactory: 'return SwiftOutputter_create()',
       factory: function() {
         return this.Outputter.create().copyFrom(foam.json.Network);
       }
@@ -241,33 +228,6 @@ foam.CLASS({
           }));
         });
       },
-      swiftCode: `
-let msg = msg!
-let replyBox = msg.attributes["replyBox"] as? foam_box_Box
-msg.attributes["replyBox"] = getReplyBox()
-
-var request = URLRequest(url: Foundation.URL(string: self.url)!)
-request.httpMethod = "POST"
-request.httpBody = outputter.swiftStringify(msg)!.data(using: .utf8)
-
-msg.attributes["replyBox"] = replyBox
-
-let task = URLSession.shared.dataTask(with: request) { data, response, error in
-  do {
-    guard let data = data else {
-      throw FoamError("HTTPBox no response")
-    }
-    guard let str = String(data: data, encoding: .utf8),
-          let obj = self.parser.parseString(str) as? foam_box_Message else {
-      throw FoamError("Failed to parse HTTPBox response")
-    }
-    try replyBox?.send(obj)
-  } catch let e {
-    try? replyBox?.send(self.__context__.create(foam_box_Message.self, args: ["object": e])!)
-  }
-}
-task.resume()
-      `,
       javaCode: `
       // TODO: Go async and make request in a separate thread.
 
@@ -298,9 +258,6 @@ task.resume()
       code: function() {
         return this.HTTPReplyBox.create();
       },
-      swiftCode: `
-      return HTTPReplyBox_create()
-                             `,
       javaCode: `
         return getX().create(foam.box.HTTPReplyBox.class);
       `

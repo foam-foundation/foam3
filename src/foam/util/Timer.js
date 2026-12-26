@@ -18,7 +18,6 @@
 foam.CLASS({
   package: 'foam.util',
   name: 'Timer',
-  swiftName: 'FoamTimer',
 
   documentation: 'Timer object. Useful for creating animations.',
 
@@ -62,12 +61,6 @@ foam.CLASS({
       name:  'time',
       help:  'The current time in milliseconds since epoch.',
       adapt: function(_, t) { return Math.ceil(t); },
-      swiftAdapt: `
-if let newValue = newValue as? Double {
-  return Int(ceil(newValue))
-}
-return newValue as! Int
-      `,
       value: 0
     },
     {
@@ -108,19 +101,15 @@ return newValue as! Int
          cycle(frequency, start, end) - cycle between start and end frequency times a second
       */
       name: 'cycle',
-      swiftType: 'Float',
       args: [
         {
           name: 'frequency',
-          swiftType: 'Float',
         },
         {
           name: 'a',
-          swiftType: 'Float?',
         },
         {
           name: 'b',
-          swiftType: 'Float?',
         }
       ],
       code: function(frequency, a, b) {
@@ -128,13 +117,7 @@ return newValue as! Int
         if ( arguments.length === 1 ) return s;
         if ( arguments.length === 2 ) return s * a;
         return a + (1 + s) * (b-a)/2;
-      },
-      swiftCode: `
-let s = sin(Float(time)/1000*frequency*Float.pi*2)
-if a == nil { return s }
-if b == nil { return s * a! }
-return a! + (1 + s) * (b!-a!)/2;
-     `
+      }
    },
    {
      /**
@@ -160,11 +143,6 @@ return a! + (1 + s) * (b!-a!)/2;
       help:  'Start the timer.',
       isEnabled: function(isStarted) { return ! isStarted; },
       code:      function() { this.startTime_ = Date.now(); this.isStarted = true; this.tick(); },
-      swiftCode: `
-        startTime_ = Int(Date().timeIntervalSince1970 * Double(1000))
-        isStarted = true
-        tick()
-      `,
     },
     {
       name:  'step',
@@ -175,21 +153,13 @@ return a! + (1 + s) * (b!-a!)/2;
         this.second = this.time /    1000 % 60 << 0;
         this.minute = this.time /   60000 % 60 << 0;
         this.hour   = this.time / 3600000 % 24 << 0;
-      },
-      swiftCode: `
-i+=1
-time  += Int(Float(interval) * timeWarp)
-second = time /    1000 % 60 << 0;
-minute = time /   60000 % 60 << 0;
-hour   = time / 3600000 % 24 << 0;
-     `
+      }
     },
     {
       name:  'stop',
       help:  'Stop the timer.',
       isEnabled: function(isStarted) { return isStarted; },
-      code:      function() { this.isStarted = false; },
-      swiftCode: 'isStarted = false'
+      code:      function() { this.isStarted = false; }
     }
   ],
 
@@ -205,16 +175,7 @@ hour   = time / 3600000 % 24 << 0;
         this.interval = this.startTime_ - prevTime;
         this.step();
         this.tick();
-      },
-      swiftCode: `
-if !isStarted { return }
-
-let prevTime = startTime_
-startTime_ = Int(Date().timeIntervalSince1970 * Double(1000))
-interval = startTime_ - prevTime
-step()
-tick()
-      `
+      }
     }
   ]
 });

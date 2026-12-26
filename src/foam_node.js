@@ -11,7 +11,6 @@ globalThis.foam = {
   defaultFlags: {
     node:  false,
     java:  true,
-    swift: false,
     debug: true,
     js:    true,
     // TODO: the following two shouldn't be needed and should be removed when possible
@@ -26,8 +25,6 @@ globalThis.foam = {
   /*
   checkFlags: function(flags) {
     if ( ! flags ) return true;
-
-    if ( flags.includes('swift') ) return false;
 
     if ( flags.includes('node') ) return false;
 

@@ -40,8 +40,7 @@ foam.CLASS({
       code: function compare(o1, o2) {
         return -1 * this.arg1.compare(o1, o2);
       },
-      javaCode: 'return -1 * getArg1().compare(o1, o2);',
-      swiftCode: 'return -1 * self.arg1!.compare(o1, o2);'
+      javaCode: 'return -1 * getArg1().compare(o1, o2);'
     },
     {
       name: 'createStatement',

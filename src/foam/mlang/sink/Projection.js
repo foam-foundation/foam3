@@ -151,7 +151,6 @@ foam.CLASS({
         }
         this.projectionWithClass.push(a);
       },
-// TODO:      swiftCode: 'array.append(obj)',
       javaCode: `
         Object[] a = new Object[getExprs().length+PROJECTION_VALUES_OFFSET];
         if ( ! getUseProjection() ) {

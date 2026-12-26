@@ -53,10 +53,20 @@ public protocol DAO<Of>: Sendable {
   /// The same DAO with every read answered by its source, and not by a copy on
   /// the phone. A save that starts from a row reads the row here.
   var live: any DAO<Of> { get }
+
+  /// Reads the source again where the phone has a copy of its rows. Without a
+  /// copy it does nothing.
+  func refresh() async throws
+
+  /// The changes that a DAO on the way to the server still has to send. A DAO
+  /// that has such changes tells in `listen` which row the server saved.
+  func unsentChanges() async throws -> [UnsentChange<Of>]
 }
 
 extension DAO {
   public var live: any DAO<Of> { self }
+  public func refresh() async throws {}
+  public func unsentChanges() async throws -> [UnsentChange<Of>] { [] }
 
   public func `where`(_ predicate: Predicate) -> any DAO<Of> {
     FilteredDAO(delegate: self, predicate: predicate)

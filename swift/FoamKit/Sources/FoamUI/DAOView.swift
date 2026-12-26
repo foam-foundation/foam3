@@ -131,7 +131,7 @@ struct DAOView<Of: FObject>: View {
       .navigationTitle(Text(verbatim: title))
       .searches(list)
       .refreshable {
-        await list.load()
+        await list.refresh()
         await names.readAgain()
       }
       .loads(list)

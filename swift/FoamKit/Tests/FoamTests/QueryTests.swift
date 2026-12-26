@@ -37,12 +37,19 @@ struct Stall: FObject {
 /// Every DAO that answers a query on the phone, with the same rows. All of them
 /// must give the same answers.
 enum Answering: CaseIterable {
-  case MDAO, JDAO, clientOfAServer
+  case MDAO, JDAO, CachingDAO, clientOfAServer
 
   func dao(_ rows: [Stall] = threeStalls) async throws -> any DAO<Stall> {
     switch self {
     case .MDAO: Foam.MDAO(rows)
     case .JDAO: try await fromAFile(rows)
+    case .CachingDAO:
+      Foam.CachingDAO(
+        src: ClientDAO(
+          daoKey: "stallDAO",
+          box: Connection(MemoryBox(["stallDAO": rows]))
+        )
+      )
     case .clientOfAServer:
       ClientDAO(daoKey: "stallDAO", box: MemoryBox(["stallDAO": rows]))
     }
@@ -316,9 +323,12 @@ private struct Names: Sink {
     #expect(try await dao.count() == 2)
   }
 
-  @Test(arguments: Answering.allCases)
+  @Test(.timeLimit(.minutes(1)), arguments: Answering.allCases)
   func aListenerHearsEachChange(_ kind: Answering) async throws {
-    let dao = try await kind.dao(), stall = threeStalls[1]
+    let dao = try await kind.dao()
+    var stall = threeStalls[1]
+    stall[Stall.NAME] = "Yew"
+    #expect(try await dao.count() == 3)  // a copy is filled
     var events = dao.where(EQ(Stall.ID_, 1)).listen().makeAsyncIterator()
     #expect(try await events.next() == .reset)
     try await dao.put(stall)

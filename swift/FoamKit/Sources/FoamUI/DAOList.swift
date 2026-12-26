@@ -64,6 +64,13 @@ final class DAOList<Of: FObject> {
     )
   }
 
+  /// Reads the rows of the server, also where the phone has a copy of them.
+  func refresh() async {
+    // without an answer the list shows the copy
+    try? await dao.refresh()
+    await load()
+  }
+
   func loadMore() async {
     // the next page of a new query does not belong under the rows of the old
     // one

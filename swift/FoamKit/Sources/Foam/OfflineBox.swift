@@ -207,10 +207,16 @@ public struct OfflineBox: Box {
     cached = CacheOnlyBox(cache: cache)
   }
 
+  /// Nobody knows what the server would say, so an older answer is the best
+  /// there is. A server that refuses is something else.
+  static func isNoAnswer(_ error: any Error) -> Bool {
+    error is URLError || error is NotAFoamServer
+      || (error as? RemoteException)?.name == "AuthenticationException"
+  }
+
   public func send(_ message: RPCMessage) async throws -> JSON {
     do { return try await delegate.send(message) } catch
-      where error is URLError
-      || (error as? RemoteException)?.name == "AuthenticationException"
+      where Self.isNoAnswer(error)
     {
       guard let answer = try? await cached.send(message) else { throw error }
       return answer

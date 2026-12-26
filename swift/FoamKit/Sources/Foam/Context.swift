@@ -46,6 +46,15 @@ public struct Context: Sendable {
     return x
   }
 
+  /// Reads again every DAO that the phone has a copy of. An app calls it when
+  /// it opens and when the connection is back. A DAO that gives no answer keeps
+  /// its copy.
+  public func refresh() async {
+    await withTaskGroup { group in
+      for dao in daos.values { group.addTask { try? await dao.refresh() } }
+    }
+  }
+
   /// Whether this person has a permission, such as `barn.create`.
   public func check(_ permission: String) async throws -> Bool {
     Bool(

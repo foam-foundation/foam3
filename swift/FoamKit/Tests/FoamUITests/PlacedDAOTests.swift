@@ -37,6 +37,14 @@ private struct FarmGates: ProxyDAO {
   }
 }
 
+/// A server that does not report its changes.
+private struct QuietBox: Box {
+  let server: any Box
+  func send(_ message: RPCMessage) async throws -> JSON {
+    try await server.send(message)
+  }
+}
+
 /// A DAO that the app puts under a daoKey is the one that every screen uses.
 struct PlacedDAOTests {
   private let barn = Barn {
@@ -96,5 +104,39 @@ struct PlacedDAOTests {
     record.draft.name = "Narrow"
     #expect(await record.save())
     #expect(try await x.gateDAO.find("a")?.name == "Narrow")
+  }
+
+  @Test func pullingAListReadsTheServerAgainWhereThePhoneHasACopy() async throws
+  {
+    let copied = Context(box: x.box).with(
+      "gateDAO",
+      CachingDAO<Gate>(
+        src: ClientDAO(daoKey: "gateDAO", box: QuietBox(server: x.box))
+      )
+    )
+    let list = DAOList<Gate>(copied.dao("gateDAO"))
+    await list.load()
+    try await x.gateDAO.put(
+      Gate {
+        $0.id = "c"; $0.name = "Back"
+      }
+    )
+    await list.load()
+    #expect(list.rows.map(\.object.name) == ["Hidden", "Main"])
+    await list.refresh()
+    #expect(list.rows.map(\.object.name) == ["Back", "Hidden", "Main"])
+  }
+
+  @Test func aFormSaysThatAReadOnlyRowCannotBeChanged() async throws {
+    let readOnly = x.with(
+      EasyDAO(of: Gate.self, daoKey: "gateDAO", readOnly: true)
+    )
+    let gate = try #require(try await x.gateDAO.find("a"))
+    let record = Record(gate, in: "gateDAO", x: readOnly, mode: .EDIT)
+    record.draft.name = "Narrow"
+    #expect(await !record.save())
+    #expect(
+      record.refusal.map(message) == "This can be read, but not changed."
+    )
   }
 }

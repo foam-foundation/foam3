@@ -237,6 +237,8 @@ func message(for error: any Error) -> String {
       localized: "You were signed out. Sign in, and try again.",
       bundle: #bundle
     )
+  case is CannotChange:
+    String(localized: "This can be read, but not changed.", bundle: #bundle)
   case is UnreadableQuery:
     String(
       localized: "This app cannot work out which rows belong in this list.",

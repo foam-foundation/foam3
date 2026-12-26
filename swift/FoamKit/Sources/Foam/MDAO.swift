@@ -5,6 +5,7 @@
  */
 
 import Foundation
+import OSLog
 
 /// Rows in memory (foam3's foam.dao.MDAO). A query is answered here, by the
 /// same rules as on the server, and `listen` tells every change. With a journal
@@ -16,6 +17,12 @@ public actor MDAO<Of: FObject>: DAO {
 
   private var journal: F3FileJournal<Of>?
   private var isReplayed = false
+  /// The rows are a whole copy of a source, which can have no rows at all.
+  private var isCopy = false
+  /// What changed while the source was read. The rows that arrive then can be
+  /// older than these.
+  private var changedInLoad: [String: Of?]?
+
   public init(_ rows: [Of] = []) { self.rows = Self.byKey(rows) }
 
   init(journal: F3FileJournal<Of>) {
@@ -36,7 +43,7 @@ public actor MDAO<Of: FObject>: DAO {
       throw error
     }
     guard !isReplayed else { return }
-    if let found = try journal?.replay() { rows = found }
+    if let found = try journal?.replay() { (rows, isCopy) = (found, true) }
     isReplayed = true
   }
 
@@ -67,6 +74,51 @@ public actor MDAO<Of: FObject>: DAO {
       throw error
     }
     tell(new.map { .put($0.json) } ?? .remove(old?.json ?? .null))
+  }
+
+  /// Whether this is a copy of a source, from this run of the app or from an
+  /// earlier one.
+  func isLoaded() throws -> Bool {
+    try replay()
+    return isCopy
+  }
+
+  func startLoad() { changedInLoad = [:] }
+  func endLoad() { changedInLoad = nil }
+
+  /// Replaces all rows in one step, so that nobody reads a half of them
+  /// (foam3's MDAO.bulkLoad). What changed since `startLoad` stays, and the
+  /// changes that the source does not have yet are laid over its rows.
+  func bulkLoad(_ all: [Of], unsent: [UnsentChange<Of>]) throws {
+    try journal?.storage.check()
+    rows = Self.byKey(all)
+    for (key, row) in changedInLoad ?? [:] { rows[key] = row }
+    for change in unsent {
+      rows[change.key] = change.laid(over: rows[change.key])
+    }
+    (isCopy, isReplayed, changedInLoad) = (true, true, nil)
+    tell(.reset)
+    writeCopy { try $0.compact(rows) }
+  }
+
+  /// A change that the source has already. It is not undone when the journal
+  /// cannot take it: the source is right, and the rows are read again when the
+  /// app starts.
+  func mirror(_ row: Of?, key: String) {
+    changedInLoad?.updateValue(row, forKey: key)
+    guard (try? isLoaded()) == true, rows[key] != row else { return }
+    let old = rows[key]
+    rows[key] = row
+    tell(row.map { .put($0.json) } ?? .remove(old?.json ?? .null))
+    writeCopy { try $0.write(row, over: old, rows: rows) }
+  }
+
+  private func writeCopy(_ write: (inout F3FileJournal<Of>) throws -> Void) {
+    guard var journal else { return }
+    do { try write(&journal) } catch {
+      log.error("a copy was not written: \(error)")
+    }
+    self.journal = journal
   }
 
   public func select_<S: Sink>(
@@ -142,3 +194,5 @@ public actor MDAO<Of: FObject>: DAO {
     for listener in listeners.values { listener.yield(event) }
   }
 }
+
+private let log = Logger(subsystem: "foam", category: "dao")

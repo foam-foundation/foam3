@@ -65,6 +65,17 @@ struct AdapterDAO<Of: FObject, Delegate: DAO>: DAO {
     delegate.listen()
   }
 
+  func refresh() async throws { try await delegate.refresh() }
+
+  func unsentChanges() async throws -> [UnsentChange<Of>] {
+    try await delegate.unsentChanges().map { change in
+      UnsentChange(
+        before: change.before.flatMap { Of(json: $0.json) },
+        wanted: change.wanted.flatMap { Of(json: $0.json) }
+      )
+    }
+  }
+
   func cmd(_ command: JSON) async throws -> JSON {
     try await delegate.cmd(command)
   }

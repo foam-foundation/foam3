@@ -210,7 +210,7 @@ extension FObject {
   }
 
   /// What tells this row from the others of its DAO, whatever type its id has.
-  public var key: String { MemoryBox.key(json) }
+  public var key: String { json.key }
   /// The id as a property of any class, for a query by a row that is only known
   /// by its key.
   public static var untypedID: Property<JSON> {
@@ -223,5 +223,14 @@ extension FObject {
   public func summary(from function: ModelFunction) -> String {
     let summary = function(self)?.text ?? ""
     return summary.isEmpty ? key : summary
+  }
+}
+
+extension JSON {
+  /// The key of a row as JSON. A junction has no id of its own: its two ends
+  /// are its id.
+  var key: String {
+    self["id"].isNull
+      ? self["sourceId"].text + "-" + self["targetId"].text : self["id"].text
   }
 }

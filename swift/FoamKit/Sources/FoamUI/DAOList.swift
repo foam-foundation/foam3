@@ -42,14 +42,14 @@ final class DAOList<Of: FObject> {
 
   /// The query of the rows on screen.
   @ObservationIgnored private var answered: Query?
-  private let dao: DAO<Of>
+  private let dao: any DAO<Of>
   /// Which rows of the DAO the list is about; nil for all of them. It runs at
   /// each read, because the rows of a junction come and go.
   private let among: Among?
   private let pageSize: Int
   typealias Among = @Sendable () async throws -> Foam.Predicate
 
-  init(_ dao: DAO<Of>, among: Among? = nil, pageSize: Int = 50) {
+  init(_ dao: any DAO<Of>, among: Among? = nil, pageSize: Int = 50) {
     self.dao = dao
     self.among = among
     self.pageSize = pageSize
@@ -109,18 +109,19 @@ final class DAOList<Of: FObject> {
 
   /// The DAO with the query of the list, or with that query without one of its
   /// filters.
-  func filteredDAO(without filter: String? = nil) async throws -> DAO<Of> {
+  func filteredDAO(without filter: String? = nil) async throws -> any DAO<Of> {
     var query = query
     if let filter { query.filters[filter] = nil }
     return try await filteredDAO(query)
   }
 
-  private func filteredDAO(_ query: Query) async throws -> DAO<Of> {
+  private func filteredDAO(_ query: Query) async throws -> any DAO<Of> {
     var filtered = dao
     if let among { filtered = filtered.where(try await among()) }
     for (name, condition) in query.filters {
       for predicate in Of.properties.first(where: { $0.name == name })?
-        .predicates(for: condition) ?? [] {
+        .predicates(for: condition) ?? []
+      {
         filtered = filtered.where(predicate)
       }
     }

@@ -159,7 +159,7 @@ struct DAOTests {
         "array": [["class": "test.Note", "id": "n1"]]
       ])
     )
-    let notes = DAO<Note>(daoKey: "noteDAO", box: server)
+    let notes = ClientDAO<Note>(daoKey: "noteDAO", box: server)
     let found = try await notes.where(EQ(Note.TEXT, "a")).where(
       IN(Note.ID_, ["n1", "n2"])
     ).orderBy(DESC(Note.WRITTEN)).limit(3).select()
@@ -181,9 +181,14 @@ struct DAOTests {
       .success(["groups": ["a": ["v": 2], "b": ["v": 1]]]),
       .success(.null)
     )
-    let notes = DAO<Note>(daoKey: "noteDAO", box: server)
+    let notes = ClientDAO<Note>(daoKey: "noteDAO", box: server)
     #expect(try await notes.select().isEmpty)
-    #expect(try await notes.groupCount(Note.TEXT) == ["a": 2, "b": 1])
+    #expect(
+      try await notes.select(GroupBy(Note.TEXT, Count())).groups.mapValues(
+        \.value
+      )
+        == ["a": 2, "b": 1]
+    )
     #expect(try await notes.find("gone") == nil)
   }
 }

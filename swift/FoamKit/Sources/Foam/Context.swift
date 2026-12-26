@@ -10,16 +10,32 @@ public struct Context: Sendable {
   public let box: any Box
   /// The class of the rows in each DAO that the app has a model for, by daoKey.
   /// The generator writes the list.
-  public let models: [String: any FObject.Type]
+  public private(set) var models: [String: any FObject.Type]
+  /// The DAOs that the app put in place of those of the server, by daoKey.
+  private var daos: [String: any DAO] = [:]
 
   public init(box: any Box, models: [String: any FObject.Type] = [:]) {
     self.box = box
     self.models = models
   }
 
-  /// The same DAOs with no cached answers. A write that starts from a row reads
-  /// the row here.
-  public var live: Context { Context(box: box.live, models: models) }
+  /// The same DAOs with no cached answers, and with what the app put around
+  /// them. A write that starts from a row reads the row here.
+  public var live: Context {
+    var live = Context(box: box.live, models: models)
+    live.daos = daos.mapValues { $0.live }
+    return live
+  }
+
+  /// This context with another DAO under a daoKey. Every screen, reference and
+  /// relationship that asks for the daoKey gets it:
+  /// `x.with("barnDAO", OnlyNamedBarns(delegate: x.barnDAO))`.
+  public func with<Placed: DAO>(_ daoKey: String, _ dao: Placed) -> Context {
+    var x = self
+    x.daos[daoKey] = dao
+    if x.models[daoKey] == nil { x.models[daoKey] = Placed.Of.self }
+    return x
+  }
 
   /// Whether this person has a permission, such as `barn.create`.
   public func check(_ permission: String) async throws -> Bool {
@@ -35,8 +51,12 @@ public struct Context: Sendable {
     ) ?? false
   }
 
-  public func dao<Of>(_ daoKey: String) -> DAO<Of> {
-    DAO(daoKey: daoKey, box: box)
+  /// The DAO under a daoKey: the one that the app put there, or the server's.
+  public func dao<Of: FObject>(_ daoKey: String) -> any DAO<Of> {
+    guard let placed = daos[daoKey] else {
+      return ClientDAO(daoKey: daoKey, box: box)
+    }
+    return placed as? any DAO<Of> ?? adapted(placed, to: Of.self)
   }
 }
 

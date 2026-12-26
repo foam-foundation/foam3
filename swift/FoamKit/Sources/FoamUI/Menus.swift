@@ -34,6 +34,7 @@ public struct FoamMenu: FObject, Identifiable {
     let stored = config["predicate"]
     return stored.isNull ? nil : Foam.Predicate(json: stored)
   }
+
   /// A menu can remove a permission, also for a person who has that permission.
   var allows: Set<Permission> {
     Set(
@@ -94,7 +95,7 @@ public struct DAOMenus: View {
   }
 
   static func menus(_ x: Context) async throws -> [FoamMenu] {
-    let all: DAO<FoamMenu> = x.dao("menuDAO")
+    let all: any DAO<FoamMenu> = x.dao("menuDAO")
     return try await all.select().filter { x.models[$0.daoKey] != nil }.sorted {
       $0.label.localizedStandardCompare($1.label) == .orderedAscending
     }

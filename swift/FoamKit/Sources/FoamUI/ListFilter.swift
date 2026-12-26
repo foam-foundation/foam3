@@ -106,13 +106,17 @@ extension PropertyInfo {
 
   /// The values that rows have here. Those of the model's own list keep its
   /// order; of others the most used comes first.
-  func valuesInUse<Of: FObject>(in dao: DAO<Of>) async throws -> [ValueInUse] {
+  func valuesInUse<Of: FObject>(in dao: any DAO<Of>) async throws
+    -> [ValueInUse]
+  {
     guard let property = self as? Property<Value> else { return [] }
     async let all = dao.count()
-    let groups = try await dao.groupCount(property)
+    let groups = try await dao.select(GroupBy(property, Count())).groups
     var counts = Dictionary(
       groups.compactMap { key, count in
-        (key.isEmpty ? value : Self.value(named: key)).map { ($0.json, count) }
+        (key.isEmpty ? value : Self.value(named: key)).map {
+          ($0.json, count.value)
+        }
       },
       uniquingKeysWith: +
     )

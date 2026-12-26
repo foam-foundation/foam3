@@ -11,113 +11,92 @@ import Foundation
 /// gets lost, the row can still be found, changed and removed.
 public func randomGUID() -> String { UUID().uuidString.lowercased() }
 
-/// The client of a DAO on the server. `where`, `orderBy`, `skip` and `limit`
-/// give a narrower DAO of the same type, so a query is built up and nothing is
-/// read before `select`, `count` or `groupCount`.
-public struct DAO<Of: FObject>: Sendable {
-  let daoKey: String
-  let box: any Box
-  private var predicate: Predicate?
-  private var order: Order?
-  private var skipped = 0
-  private var limited = Int.max
+/// Rows of one class that can be found, saved, removed and queried (foam3's
+/// foam.dao.DAO). A `ClientDAO` has them on a server and an `MDAO` in memory.
+/// A `ProxyDAO` goes around another DAO and changes what a call does.
+///
+/// `where`, `orderBy`, `skip` and `limit` give a narrower DAO, so a query is
+/// built up and nothing is read before `select`, `count` or `removeAll`.
+public protocol DAO<Of>: Sendable {
+  associatedtype Of: FObject
 
-  public init(daoKey: String, box: any Box) {
-    self.daoKey = daoKey
-    self.box = box
-  }
+  func find(_ id: some FoamValue) async throws -> Of?
+  /// The row as it was saved: a DAO can fill in values, such as the id.
+  @discardableResult func put(_ object: Of) async throws -> Of
+  func remove(_ object: Of) async throws
 
-  public func find(_ id: some FoamValue) async throws -> Of? {
-    Of(json: try await send("find_", [id.json], isRead: true))
-  }
-
-  @discardableResult
-  public func put(_ object: Of) async throws -> Of {
-    // a DAO that answers nothing saved the row as it was sent
-    Of(json: try await send("put_", [object.json], isRead: false)) ?? object
-  }
-
-  public func remove(_ object: Of) async throws {
-    _ = try await send("remove_", [object.json], isRead: false)
-  }
-
-  public func `where`(_ predicate: Predicate) -> Self {
-    with {
-      $0.predicate = self.predicate.map { AND($0, predicate) } ?? predicate
-    }
-  }
-
-  public func orderBy(_ order: Order) -> Self { with { $0.order = order } }
-  public func orderBy<Value>(_ property: Property<Value>) -> Self {
-    orderBy(ASC(property))
-  }
-
-  public func skip(_ count: Int) -> Self { with { $0.skipped = count } }
-  public func limit(_ count: Int) -> Self { with { $0.limited = count } }
-
-  public func select() async throws -> [Of] {
-    // foam3 leaves the array out when it is empty
-    [Of](json: try await select(into: ["class": "foam.dao.ArraySink"])["array"])
-      ?? []
-  }
-
-  public func count() async throws -> Int {
-    Int(json: try await select(into: Self.count)["v"]) ?? 0
-  }
-
-  /// How many rows there are for each value of a property.
-  public func groupCount<Value>(_ property: Property<Value>) async throws
-    -> [String: Int]
-  {
-    try await group(by: property, into: Self.count).compactMapValues {
-      Int(json: $0["v"])
-    }
-  }
+  /// Puts the rows of the query into the sink. This is where `where`, `orderBy`
+  /// and the others end. A decorator that has to change every read overrides
+  /// it.
+  func select_<S: Sink>(
+    _ sink: S,
+    skip: Int,
+    limit: Int,
+    order: Order?,
+    predicate: Predicate?
+  ) async throws -> S where S.Of == Of
+  func removeAll_(
+    skip: Int,
+    limit: Int,
+    order: Order?,
+    predicate: Predicate?
+  ) async throws
 
   /// The changes of the whole DAO as they happen, whatever the query is: read
   /// again after `.reset`. The stream ends with an error when the connection
   /// breaks.
-  public func listen() -> AsyncThrowingStream<DAOEvent, any Error> {
-    box.listen(to: daoKey)
+  func listen() -> AsyncThrowingStream<DAOEvent, any Error>
+  /// A command for one of the DAOs in the chain. Its answer is null when none
+  /// of them knows it.
+  @discardableResult func cmd(_ command: JSON) async throws -> JSON
+
+  /// The same DAO with every read answered by its source, and not by a copy on
+  /// the phone. A save that starts from a row reads the row here.
+  var live: any DAO<Of> { get }
+}
+
+extension DAO {
+  public var live: any DAO<Of> { self }
+
+  public func `where`(_ predicate: Predicate) -> any DAO<Of> {
+    FilteredDAO(delegate: self, predicate: predicate)
   }
 
-  private func group<Value>(by property: Property<Value>, into sink: JSON)
-    async throws -> [String: JSON]
-  {
-    let answer = try await select(into: [
-      "class": "foam.mlang.sink.GroupBy", "arg1": property.json, "arg2": sink
-    ])
-    if case .object(let groups) = answer["groups"] {
-      return groups
-    } else {
-      return [:]
-    }
+  public func orderBy(_ order: Order) -> any DAO<Of> {
+    OrderedDAO(delegate: self, order: order)
   }
 
-  private static var count: JSON { ["class": "foam.mlang.sink.Count"] }
+  public func orderBy<Value>(_ property: Property<Value>) -> any DAO<Of> {
+    orderBy(ASC(property))
+  }
 
-  private func select(into sink: JSON) async throws -> JSON {
-    try await send(
-      "select_",
-      [
-        sink, .int(skipped), .int(limited), order?.json ?? .null,
-        predicate?.json ?? .null
-      ],
-      isRead: true
+  public func skip(_ count: Int) -> any DAO<Of> {
+    SkipDAO(delegate: self, skip: count)
+  }
+
+  public func limit(_ count: Int) -> any DAO<Of> {
+    LimitedDAO(delegate: self, limit: count)
+  }
+
+  public func select() async throws -> [Of] {
+    try await select(ArraySink()).array
+  }
+
+  /// The sink with the rows in it: `select(Max(Barn.STALLS)).value`.
+  public func select<S: Sink>(_ sink: S) async throws -> S where S.Of == Of {
+    try await select_(
+      sink,
+      skip: 0,
+      limit: .max,
+      order: nil,
+      predicate: nil
     )
   }
 
-  private func send(_ method: String, _ args: [JSON], isRead: Bool) async throws
-    -> JSON
-  {
-    try await box.send(
-      RPCMessage(service: daoKey, name: method, args: args, isRead: isRead)
-    )
-  }
+  public func count() async throws -> Int { try await select(Count()).value }
 
-  private func with(_ change: (inout Self) -> Void) -> Self {
-    var copy = self
-    change(&copy)
-    return copy
+  /// Removes every row of the query. Without a `where` that is every row.
+  public func removeAll() async throws {
+    try await removeAll_(skip: 0, limit: .max, order: nil, predicate: nil)
   }
 }

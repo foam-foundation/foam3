@@ -108,10 +108,11 @@ final class ReferenceNames {
   private func read<Of: FObject>(_: Of.Type, _ daoKey: String, _ ids: [JSON]?)
     async throws -> Set<Target>
   {
-    let dao: DAO<Of> = x.dao(daoKey)
+    let dao: any DAO<Of> = x.dao(daoKey)
     var found: Set<Target> = []
     for row in try await (ids.map { dao.where(IN(Of.untypedID, $0)) } ?? dao)
-      .select() {
+      .select()
+    {
       found.insert(set(row, in: daoKey))
     }
     return found

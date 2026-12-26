@@ -100,7 +100,8 @@ final class RowImport<Of: FObject> {
         // an id can overwrite only where it is saved: of a row that is there,
         // or where a person may type the id of a new one
         if let id,
-          old != nil || Of.idInfo.map(line.record.isEditable) == true {
+          old != nil || Of.idInfo.map(line.record.isEditable) == true
+        {
           if let first = seen[id] {
             // the second would overwrite the first, and nobody would see it
             line = Line(
@@ -169,14 +170,15 @@ final class RowImport<Of: FObject> {
   }
 
   private static func json(_ property: some PropertyInfo, _ text: String)
-    -> JSON? {
+    -> JSON?
+  {
     property.value(ofCell: text)?.json
   }
 
   /// The rows of the DAO whose ids are in the file.
   private func existing() async throws -> [JSON: Of] {
     let ids = Array(Set(file.rows.compactMap(id)))
-    let dao: DAO<Of> = names.x.live.dao(daoKey)
+    let dao: any DAO<Of> = names.x.live.dao(daoKey)
     var there: [JSON: Of] = [:]
     for start in stride(from: 0, to: ids.count, by: 500) {
       for row in try await dao.where(

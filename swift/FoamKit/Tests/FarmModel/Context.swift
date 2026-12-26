@@ -15,14 +15,14 @@ extension Context {
     "userDAO": User.self,
   ]
 
-  public var barnDAO: DAO<Barn> { dao("barnDAO") }
-  public var signDAO: DAO<Sign> { dao("signDAO") }
-  public var gateDAO: DAO<Gate> { dao("gateDAO") }
-  public var fenceDAO: DAO<Fence> { dao("fenceDAO") }
-  public var postDAO: DAO<Post> { dao("postDAO") }
-  public var visitDAO: DAO<Visit> { dao("visitDAO") }
-  public var visitSignJunctionDAO: DAO<VisitSignJunction> { dao("visitSignJunctionDAO") }
-  public var horseDAO: DAO<Horse> { dao("horseDAO") }
-  public var userDAO: DAO<User> { dao("userDAO") }
+  public var barnDAO: any DAO<Barn> { dao("barnDAO") }
+  public var signDAO: any DAO<Sign> { dao("signDAO") }
+  public var gateDAO: any DAO<Gate> { dao("gateDAO") }
+  public var fenceDAO: any DAO<Fence> { dao("fenceDAO") }
+  public var postDAO: any DAO<Post> { dao("postDAO") }
+  public var visitDAO: any DAO<Visit> { dao("visitDAO") }
+  public var visitSignJunctionDAO: any DAO<VisitSignJunction> { dao("visitSignJunctionDAO") }
+  public var horseDAO: any DAO<Horse> { dao("horseDAO") }
+  public var userDAO: any DAO<User> { dao("userDAO") }
 
 }

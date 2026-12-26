@@ -178,8 +178,8 @@ final class Record<Of: FObject>: Draft<Of> {
   /// A new row that was sent with an id of ours. When that save failed, the
   /// server can still have the row: the answer got lost.
   @ObservationIgnored private var sent: Of?
-  private let dao: DAO<Of>
-  private let live: DAO<Of>
+  private let dao: any DAO<Of>
+  private let live: any DAO<Of>
   private let allows: Set<Permission>
   private let relationship: (any RelationshipOfRecord)?
 

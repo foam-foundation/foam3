@@ -107,9 +107,10 @@ struct DAOView<Of: FObject>: View {
     self.allows = allows
     self.x = x
     self.relationship = relationship
+    let all: any DAO<Of> = x.dao(daoKey)
     _list = State(
       initialValue: DAOList(
-        predicate.map(x.dao(daoKey).where) ?? x.dao(daoKey),
+        predicate.map { all.where($0) } ?? all,
         among: relationship.map { relationship -> DAOList<Of>.Among in
           { try await relationship.predicate(x) }
         }

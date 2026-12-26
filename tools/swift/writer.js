@@ -171,7 +171,7 @@ function writeContext(daos, services) {
 ${daos.map(d => `    "${d.name}": ${swiftName(d.of)}.self,`).join('\n')}
   ]
 
-${daos.map(d => `  public var ${d.name}: DAO<${swiftName(d.of)}> { dao("${d.name}") }`).join('\n')}
+${daos.map(d => `  public var ${d.name}: any DAO<${swiftName(d.of)}> { dao("${d.name}") }`).join('\n')}
 ${services.map(s => `  public var ${s.name}: ${swiftName(s.of)} { ${swiftName(s.of)}(box: box) }`).join('\n')}
 }
 `;

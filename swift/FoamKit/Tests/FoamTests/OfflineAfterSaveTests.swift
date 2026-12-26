@@ -37,15 +37,17 @@ struct OfflineAfterSaveTests {
       path: "foam \(UUID().uuidString)"
     )
   )
-  private var dao: DAO<Note> {
-    DAO(
+  private var dao: any DAO<Note> {
+    ClientDAO(
       daoKey: "noteDAO",
       box: OfflineBox(CachingBox(line, cache: cache), cache: cache)
     )
   }
 
   private func note(_ text: String) -> Note {
-    Note { $0.id = "n"; $0.text = text }
+    Note {
+      $0.id = "n"; $0.text = text
+    }
   }
 
   @Test func aSavedRowIsNotReadAsItWasBefore() async throws {
@@ -82,13 +84,17 @@ struct OfflineAfterSaveTests {
   /// A screen asks for a row by its key, a text, also where the id is a number.
   @Test func aRowWithANumberIsTheSameRowAskedByItsKey() async throws {
     defer { cache.clear() }
-    let horses = DAO<Horse>(
+    let horses = ClientDAO<Horse>(
       daoKey: "horseDAO",
       box: OfflineBox(CachingBox(line, cache: cache), cache: cache)
     )
     await line.rows.put("horseDAO", ["id": 4, "name": "old"])
     _ = try await horses.find("4")
-    try await horses.put(Horse { $0[Horse.ID_] = 4; $0[Horse.NAME] = "new" })
+    try await horses.put(
+      Horse {
+        $0[Horse.ID_] = 4; $0[Horse.NAME] = "new"
+      }
+    )
     await line.cut()
     #expect(try await horses.find("4")?[Horse.NAME] == "new")
   }

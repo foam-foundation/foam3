@@ -328,7 +328,7 @@ struct FilterTests {
   }
 
   @Test func theValuesInUseAreCounted() async throws {
-    let dao: DAO<Stall> = x.dao("stallDAO")
+    let dao: any DAO<Stall> = x.dao("stallDAO")
     #expect(
       try await Stall.KIND.valuesInUse(in: dao) == [
         .init(value: Kind.FEATURE.json, count: 2),
@@ -818,7 +818,7 @@ struct FileTests {
 }
 
 private extension Context {
-  func dao<Of: FObject>(_ daoKey: String, of _: Of.Type) -> DAO<Of> {
+  func dao<Of: FObject>(_ daoKey: String, of _: Of.Type) -> any DAO<Of> {
     dao(daoKey)
   }
 }

@@ -11,7 +11,7 @@ import Testing
 struct MemoryBoxTests {
   private let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
 
-  private func notes() -> DAO<Note> {
+  private func notes() -> any DAO<Note> {
     let rows = [
       Note {
         $0.id = "1"; $0.text = "Check the Lead Ropes"; $0.written = day(3);
@@ -24,7 +24,7 @@ struct MemoryBoxTests {
         $0.id = "10"; $0.text = "Lock the barn"; $0.written = day(2)
       }
     ]
-    return DAO(daoKey: "noteDAO", box: MemoryBox(["noteDAO": rows]))
+    return ClientDAO(daoKey: "noteDAO", box: MemoryBox(["noteDAO": rows]))
   }
 
   @Test func aPersonHasEveryPermission() async throws {
@@ -86,7 +86,7 @@ struct MemoryBoxTests {
   }
 
   @Test func aDateThatIsNotSetIsBeforeEachOther() async throws {
-    let dao = DAO<Note>(
+    let dao = ClientDAO<Note>(
       daoKey: "noteDAO",
       box: MemoryBox(["noteDAO": [Note { $0.id = "1" }]])
     )
@@ -101,8 +101,9 @@ struct MemoryBoxTests {
     )
     #expect(
       try await dao.orderBy(DESC(Note.TEXT)).select().map(\.id) == [
-        "10", "2", "1"
-      ]
+        "2", "10", "1"
+      ],
+      "capitals come first, as on the server"
     )
     #expect(
       try await dao.orderBy(Note.WRITTEN).skip(1).limit(1).select().map(\.id)
@@ -112,7 +113,12 @@ struct MemoryBoxTests {
 
   @Test func rowsAreCountedInGroups() async throws {
     let dao = notes()
-    #expect(try await dao.groupCount(Note.MOOD) == ["1": 1, "": 2])
+    #expect(
+      try await dao.select(GroupBy(Note.MOOD, Count())).groups.mapValues(
+        \.value
+      )
+        == ["CROSS": 1, "CALM": 2]
+    )
   }
 }
 

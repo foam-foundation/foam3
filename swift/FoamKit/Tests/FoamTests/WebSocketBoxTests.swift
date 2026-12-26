@@ -66,7 +66,7 @@ struct WebSocketBoxTests {
 
   @Test func aMemoryBoxReportsItsChanges() async throws {
     let memory = MemoryBox(),
-      dao: DAO<Note> = DAO(daoKey: "noteDAO", box: memory)
+      dao: any DAO<Note> = ClientDAO(daoKey: "noteDAO", box: memory)
     var events = dao.listen().makeAsyncIterator()
     #expect(try await events.next() == .reset)
     let note = Note {

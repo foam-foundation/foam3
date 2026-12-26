@@ -164,7 +164,7 @@ struct FilesAndListsTests {
   @Test func aNextPageThatFailsSaysSoAndCanBeTriedAgain() async {
     let server = Flaky()
     let list = DAOList<Fence>(
-      DAO(daoKey: "fenceDAO", box: server),
+      ClientDAO(daoKey: "fenceDAO", box: server),
       pageSize: 1
     )
     await server.rows.put("fenceDAO", ["id": "n"])

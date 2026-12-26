@@ -237,6 +237,11 @@ func message(for error: any Error) -> String {
       localized: "You were signed out. Sign in, and try again.",
       bundle: #bundle
     )
+  case is UnreadableQuery:
+    String(
+      localized: "This app cannot work out which rows belong in this list.",
+      bundle: #bundle
+    )
   case is URLError:
     String(localized: "No connection to the server.", bundle: #bundle)
   case let refusal as RemoteException where !refusal.message.isEmpty:

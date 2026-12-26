@@ -22,6 +22,8 @@ public enum WaitsFor: Int, FoamEnum {
   case REFUSAL
   /// A version of the app that can read it.
   case ANOTHER_VERSION
+  /// A person: it points at a new row that was discarded on this phone.
+  case DISCARDED_ROW
 
   public var label: String { "\(self)" }
   public var isForPerson: Bool { self != .CONNECTION }
@@ -180,6 +182,9 @@ public struct UnsentChange: FObject, Identifiable {
 
   public var isRemoval: Bool { wanted.isNull && line.isEmpty }
 
+  /// It was sent, and no answer came. So the server can have it.
+  public var mayHaveArrived: Bool { !sent.isNull }
+
   static func id(_ daoKey: String, _ key: String) -> String {
     "\(daoKey)/\(key)"
   }
@@ -241,6 +246,7 @@ extension UnsentChange {
   private mutating func join<Of: FObject>(_ row: Of, from start: Start<Of>) {
     guard let old = Of(json: wanted) else { return wanted = row.json }
     if let start = start.row {
+      isStarted(from: start, to: row, over: old)
       wanted = old.with(changesFrom: start, to: row).json
     } else {
       // the last send took values of others along, and nobody knows whether
@@ -248,6 +254,21 @@ extension UnsentChange {
       if !sent.isNull, !isNew { (before, sent) = (.null, .null) }
       wanted = row.json
     }
+  }
+
+  /// The person saw a newer value of somebody else, and changed that one. So
+  /// it is what their change starts from.
+  private mutating func isStarted<Of: FObject>(
+    from start: Of,
+    to row: Of,
+    over old: Of
+  ) {
+    guard !isNew, var before = Of(json: before) else { return }
+    for property in StoredProperty.changed(from: start, to: row)
+    where !property.isSame(start, old) {
+      property.copy(from: start, to: &before)
+    }
+    self.before = before.json
   }
 
   /// The change after the row was removed. It is nil when the server never got
@@ -272,6 +293,8 @@ extension UnsentChange {
 
   /// The app that runs now cannot send it.
   mutating func isOfAnotherVersion() { waitsFor = .ANOTHER_VERSION }
+
+  mutating func hasNoTarget() { waitsFor = .DISCARDED_ROW }
 
   /// It goes out again, whatever it waited for.
   mutating func isDecided() {

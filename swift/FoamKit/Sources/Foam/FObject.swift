@@ -164,8 +164,26 @@ extension FObject {
     let cls =
       values.removeValue(forKey: "class").flatMap(String.init(json:))
       ?? Self.classInfo.id
-    self.init(instance_: Instance(cls: cls, values: values))
+    self.init(
+      instance_: Instance(cls: cls, values: Self.withFullNames(values))
+    )
   }
+
+  /// A server writes a value under the short name of its property, and both
+  /// ends of a junction have one. In the app each value has one name.
+  static func withFullNames(_ values: [String: JSON]) -> [String: JSON] {
+    var values = values
+    for property in properties {
+      guard let short = property.shortName,
+        let value = values.removeValue(forKey: short)
+      else { continue }
+      if values[property.name] == nil { values[property.name] = value }
+    }
+    return values
+  }
+
+  /// The key of a row as the server or a file writes it.
+  static func key(of json: JSON) -> String { Self(json: json)?.key ?? json.key }
 
   public var json: JSON {
     .object(

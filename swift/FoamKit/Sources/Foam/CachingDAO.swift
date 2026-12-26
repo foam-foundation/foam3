@@ -26,20 +26,31 @@ public struct CachingDAO<Of: FObject>: ProxyDAO {
 
   /// - patience: how long a read waits for the source when there are rows from
   ///   an earlier time.
+  /// - confirm: throws when the rows that the source just answered can be
+  ///   those of another user. Then the copy stays as it is.
   public init(
     src: any DAO<Of>,
     cache: MDAO<Of> = MDAO(),
-    patience: Duration = .seconds(2)
+    patience: Duration = .seconds(2),
+    confirm: @escaping @Sendable () async throws -> Void = {}
   ) {
     delegate = src
-    copy = Copy(of: src, in: cache, patience: patience)
+    copy = Copy(of: src, in: cache, patience: patience, confirm: confirm)
   }
 
   public init(
     src: any DAO<Of>,
     cache: JDAO<Of>,
-    patience: Duration = .seconds(2)
-  ) { self.init(src: src, cache: cache.mdao, patience: patience) }
+    patience: Duration = .seconds(2),
+    confirm: @escaping @Sendable () async throws -> Void = {}
+  ) {
+    self.init(
+      src: src,
+      cache: cache.mdao,
+      patience: patience,
+      confirm: confirm
+    )
+  }
 
   /// It reads from the source, and what it writes still goes into the copy.
   public var live: any DAO<Of> {
@@ -78,10 +89,15 @@ public struct CachingDAO<Of: FObject>: ProxyDAO {
   public func put(_ object: Of) async throws -> Of {
     var start = Edit.start(of: object)
     if case .unknown = start { start = await copy.start(of: object) }
-    let row = try await Edit.starting(start, object) {
-      try await delegate.put(object)
+    do {
+      let row = try await Edit.starting(start, object) {
+        try await delegate.put(object)
+      }
+      return await copy.isSaved(row)
+    } catch {
+      await copy.isRefused(object.key)
+      throw error
     }
-    return await copy.isSaved(row)
   }
 
   public func remove(_ object: Of) async throws {
@@ -143,6 +159,7 @@ extension CachingDAO {
     let rows: MDAO<Of>
     private let src: any DAO<Of>
     private let patience: Duration
+    private let confirm: @Sendable () async throws -> Void
     private var filling: Task<Void, any Error>?
     private var listening: Task<Void, Never>?
     /// Nothing has changed since the last filling, as far as anybody knows.
@@ -153,8 +170,14 @@ extension CachingDAO {
     /// The source gave no answer the last time.
     private var isUnreachable = false
 
-    init(of src: any DAO<Of>, in rows: MDAO<Of>, patience: Duration) {
+    init(
+      of src: any DAO<Of>,
+      in rows: MDAO<Of>,
+      patience: Duration,
+      confirm: @escaping @Sendable () async throws -> Void
+    ) {
       (self.src, self.rows, self.patience) = (src, rows, patience)
+      self.confirm = confirm
     }
 
     deinit { listening?.cancel() }
@@ -195,6 +218,11 @@ extension CachingDAO {
       return shown
     }
 
+    /// A change of this row that waits already can be another one now.
+    func isRefused(_ key: String) async {
+      if let here = try? await rows.find(key) { _ = await isSaved(here) }
+    }
+
     /// Reads the source again when there is a copy of it. While it runs, a read
     /// gets the old rows.
     func refresh() async throws {
@@ -225,6 +253,7 @@ extension CachingDAO {
           isOutdated = false
           await rows.startLoad()
           let all = try await src.live.select()
+          try await confirm()
           try await rows.bulkLoad(all, unsent: src.unsentChanges())
         } while isOutdated
         (isFilled, isUnreachable) = (true, false)
@@ -261,16 +290,10 @@ extension CachingDAO {
     /// that the copy is as new as the last `refresh`.
     private func listen() {
       guard listening == nil else { return }
-      let events = src.live.listen()
+      let events = src.live.listenAgain()
       listening = Task { [weak self] in
-        var hasHeard = false
-        do {
-          for try await event in events {
-            hasHeard = true
-            await self?.hear(event)
-          }
-        } catch {}
-        await self?.stopListening(hasHeard)
+        for await event in events { await self?.hear(event) }
+        await self?.stopListening()
       }
     }
 
@@ -278,7 +301,7 @@ extension CachingDAO {
       switch event {
       case .put(let json):
         if let row = Of(json: json) { await mirror(row, key: row.key) }
-      case .remove(let json): await mirror(nil, key: json.key)
+      case .remove(let json): await mirror(nil, key: Of.key(of: json))
       case .reset: reset()
       }
     }
@@ -290,10 +313,6 @@ extension CachingDAO {
       await rows.mirror(unsent.map { $0.laid(over: row) } ?? row, key: key)
     }
 
-    /// Nobody knows what changed since the connection broke.
-    private func stopListening(_ hasHeard: Bool) {
-      listening = nil
-      if hasHeard { isFilled = false }
-    }
+    private func stopListening() { listening = nil }
   }
 }

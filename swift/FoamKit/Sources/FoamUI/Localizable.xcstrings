@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "It was sent, but no answer came. If the server got it, it stays there." : {
+
+    },
+    "This belongs to something new that you discarded, so the server does not know it." : {
+
+    },
     "“%@”" : {
 
     },

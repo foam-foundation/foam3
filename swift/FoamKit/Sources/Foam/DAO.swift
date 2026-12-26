@@ -123,6 +123,37 @@ extension DAO {
 
   public func count() async throws -> Int { try await select(Count()).value }
 
+  /// `listen`, and again each time that the connection broke, after a time that
+  /// grows with each failure. A server reports a `reset` when it starts, so
+  /// nobody misses what changed meanwhile. It ends when the DAO ends it, or
+  /// cannot report its changes.
+  public func listenAgain(
+    after pause: Duration = .seconds(1)
+  ) -> AsyncStream<DAOEvent> {
+    AsyncStream { events in
+      let work = Task {
+        defer { events.finish() }
+        var failures = 0
+        while !Task.isCancelled {
+          do {
+            for try await event in listen() {
+              failures = 0
+              events.yield(event)
+            }
+            return
+          } catch is ListenUnsupported { return } catch {
+            // what changes from now on is not reported
+            if failures == 0 { events.yield(.reset) }
+            let time = min(pause * (1 << min(failures, 10)), .seconds(60))
+            failures += 1
+            try? await Task.sleep(for: time)
+          }
+        }
+      }
+      events.onTermination = { _ in work.cancel() }
+    }
+  }
+
   /// Removes every row of the query. Without a `where` that is every row.
   public func removeAll() async throws {
     try await removeAll_(skip: 0, limit: .max, order: nil, predicate: nil)

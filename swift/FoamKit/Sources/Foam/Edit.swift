@@ -45,6 +45,10 @@ extension DAO {
   /// Saves the row that a person edited. `before` is the row as it was when
   /// they started, or nil for a new one. With `saf`, a value that somebody else
   /// saved since then is not overwritten: a person decides.
+  ///
+  /// A plain `put` compares with the row that the phone has at that moment. So
+  /// an old row in hand would undo what somebody else changed since it was
+  /// read.
   @discardableResult
   public func put(_ object: Of, startedFrom before: Of?) async throws -> Of {
     try await Edit.starting(before.map { .row($0) } ?? .new, object) {

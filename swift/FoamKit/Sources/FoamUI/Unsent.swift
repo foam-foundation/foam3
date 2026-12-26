@@ -193,7 +193,7 @@ extension UnsentChange {
   var decisions: [Decision] {
     switch waitsFor {
     case .CONFLICT, .REMOVED_ROW, .CHANGED_ROW: [.keepMine, .takeTheirs]
-    case .REFUSAL: [.sendAgain, .giveUp]
+    case .REFUSAL, .DISCARDED_ROW: [.sendAgain, .giveUp]
     case .CONNECTION, .ANOTHER_VERSION: [.giveUp]
     }
   }
@@ -229,6 +229,12 @@ extension UnsentChange {
       String(
         localized:
           "Somebody else changed this before you deleted it. Keep yours to delete it, or take theirs to keep it.",
+        bundle: #bundle
+      )
+    case .DISCARDED_ROW:
+      String(
+        localized:
+          "This belongs to something new that you discarded, so the server does not know it.",
         bundle: #bundle
       )
     case .REFUSAL where reason.isEmpty:

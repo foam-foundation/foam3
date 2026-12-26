@@ -63,6 +63,10 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     if case .saved(let json) = answer, let saved = Of(json: json) {
       return saved
     }
+    // another round sent this change already, with what others changed
+    if case .waits(nil) = answer, try await sender.list.rows.find(id) == nil {
+      return try await unchanged(row)
+    }
     return Of(json: new.wanted) ?? row
   }
 
@@ -127,11 +131,9 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     return AsyncThrowingStream { events in
       let id = list.listen(to: daoKey, events)
       let work = Task {
-        do {
-          for try await event in delegate.listen() { events.yield(event) }
-        } catch is ListenUnsupported {
-          // the rows that this phone sends are still worth listening for
-        } catch { events.finish(throwing: error) }
+        // when it ends, the rows that this phone sends are still worth
+        // listening for
+        for await event in delegate.listenAgain() { events.yield(event) }
       }
       events.onTermination = { _ in
         work.cancel()
@@ -184,8 +186,9 @@ extension StoreAndForwardDAO: Forwarder {
   {
     try await sender.confirm()
     let there = try await delegate.live.find(change.objectID(in: Of.self))
-    // a person must not be asked about a row that only another user cannot see
-    if there == nil, !change.isNew { try await sender.confirm(again: true) }
+    // another user may not see the row. Then a person must not be asked about
+    // it, and a new row must not go out as that user
+    if there == nil { try await sender.confirm(again: true) }
     return there
   }
 
@@ -230,9 +233,13 @@ extension StoreAndForwardDAO: Forwarder {
 
   func references(of change: UnsentChange) -> [String] {
     guard let row = Of(json: change.wanted) else { return [] }
+    let before = change.isNew ? nil : Of(json: change.before)
     return Of.properties.compactMap { property in
       guard case .reference(let daoKey) = property.view else { return nil }
-      return UnsentChange.id(daoKey, Self.text(of: property, in: row))
+      let key = Self.text(of: property, in: row)
+      // the server has the old row, and what that one points at
+      if let before, Self.text(of: property, in: before) == key { return nil }
+      return UnsentChange.id(daoKey, key)
     }
   }
 
@@ -286,6 +293,7 @@ extension StoreAndForwardDAO {
     } else {
       sender.list.tell(daoKey, .put(known))
     }
+    if shown.isNew { try await sender.isDiscarded(shown.id) }
     if let there = try? await delegate.live.find(
       shown.objectID(in: Of.self)
     ) {

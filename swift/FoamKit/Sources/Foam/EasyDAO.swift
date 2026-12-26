@@ -43,7 +43,10 @@ public struct EasyDAO<Of: FObject>: Sendable {
     if cache {
       dao = CachingDAO(
         src: dao,
-        cache: JDAO(filename: daoKey, storage: x.storage)
+        cache: JDAO(filename: daoKey, storage: x.storage),
+        confirm: { [sender = x.sender] in
+          try await sender?.confirm(again: true)
+        }
       )
     }
     if readOnly { dao = ReadOnlyDAO(delegate: dao) }

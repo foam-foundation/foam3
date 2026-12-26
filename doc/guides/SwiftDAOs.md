@@ -68,6 +68,8 @@ If both changed the same thing, nobody's work is overwritten. The app asks:
 | one person deleted the row, and the other one changed it | it asks |
 | the answer to a save got lost | it looks at the server's row, and does not send the change twice |
 | the server refuses a change | the change waits with the server's reason. The other changes still go out |
+| a gate belongs to a new barn, and the barn is not sent yet | the gate waits for the barn |
+| the person discards that new barn | it asks about the gate |
 
 FoamUI's screens do all of this. They send what waits when a screen opens, when the person comes back to the app or pulls the list, and when the connection is back. While the app is closed, nothing is sent.
 
@@ -75,6 +77,8 @@ FoamUI's screens do all of this. They send what waits when a screen opens, when 
 
 - a new row whose id is a number, or an id that a person types. For any other text id, the phone makes the id.
 - `removeAll` and `cmd`.
+
+**One case can surprise you.** Dana makes a gate, the server saves it, and the answer gets lost. Before Dana's phone tries again, Sam deletes the gate. The phone cannot tell a deleted row from one that never arrived, so it makes the gate again.
 
 ## A rule of your own
 
@@ -132,7 +136,7 @@ for change in try await x.unsent.select() where change.waitsFor == .CONFLICT {
 
 The other answers are `takeTheirs(x)`, `sendAgain(x)` and `giveUp(x)`.
 
-To save an edit, say which row the person started from. Without it, nobody can tell what they changed:
+To save an edit, say which row the person started from. Without it, the app compares with the row that the phone has at that moment. An old row in your hand would then undo what Sam changed since you read it:
 
 ```swift
 var edited = gate

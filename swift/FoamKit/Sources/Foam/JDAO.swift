@@ -89,16 +89,17 @@ struct F3FileJournal<Of: FObject>: Sendable {
       let json = try? JSON(parsing: entry.dropFirst(2).dropLast()),
       case .object(let changed) = json
     else { return false }
+    let key = Of.key(of: json)
     switch entry.first {
     // foam3 writes `c` for a new row, and reads it as `p`
     case UInt8(ascii: "p"), UInt8(ascii: "c"):
       var values: [String: JSON] = [:]
-      if case .object(let old) = rows[json.key]?.json { values = old }
-      for (name, value) in changed {
+      if case .object(let old) = rows[key]?.json { values = old }
+      for (name, value) in Of.withFullNames(changed) {
         values[name] = value.isNull ? nil : value
       }
-      rows[json.key] = Of(json: .object(values))
-    case UInt8(ascii: "r"): rows[json.key] = nil
+      rows[key] = Of(json: .object(values))
+    case UInt8(ascii: "r"): rows[key] = nil
     default: return false
     }
     return true

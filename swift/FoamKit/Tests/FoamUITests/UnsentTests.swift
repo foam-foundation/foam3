@@ -479,6 +479,11 @@ struct UnsentTests {
       #expect(change.waitsFor == waitsFor)
       #expect(change.message.hasSuffix(".") || change.message.hasSuffix("?"))
       #expect(!change.decisions.isEmpty)
+      // only a choice between two rows has theirs
+      #expect(
+        change.decisions.contains(.takeTheirs)
+          == [.CONFLICT, .REMOVED_ROW, .CHANGED_ROW].contains(waitsFor)
+      )
     }
   }
 

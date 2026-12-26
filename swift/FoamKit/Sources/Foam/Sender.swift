@@ -224,22 +224,31 @@ final class Sender: Sendable {
   }
 
   private func isHeld(_ id: String) async throws -> Bool {
-    guard let change = try await list.rows.find(id), change.isNew else {
-      return false
-    }
+    guard let change = try await list.rows.find(id) else { return false }
     return isHeld(change, in: try await list.changes())
   }
 
-  /// A new row goes out after the new rows that it points at. When they point
-  /// at each other, none of them waits.
+  /// A new row was discarded. A row that points at it would reach the server
+  /// with a reference to nothing, so a person decides about that one too.
+  func isDiscarded(_ id: String) async throws {
+    for change in try await list.changes()
+    where references(of: change).contains(id) {
+      try await list.update(change.id) { $0?.hasNoTarget() }
+    }
+  }
+
+  private func references(of change: UnsentChange) -> [String] {
+    forwarder(change.daoKey)?.references(of: change) ?? []
+  }
+
+  /// A row goes out after the new rows that it points at. When they point at
+  /// each other, none of them waits.
   private func isHeld(_ change: UnsentChange, in all: [UnsentChange]) -> Bool {
-    guard change.isNew, !change.isRemoval else { return false }
     let new = Dictionary(
       all.filter { $0.isNew && !$0.isRemoval }.map { ($0.id, $0) }
     ) { first, _ in first }
     let targets = { (change: UnsentChange) in
-      (self.forwarder(change.daoKey)?.references(of: change) ?? [])
-        .compactMap { new[$0] }
+      self.references(of: change).compactMap { new[$0] }
     }
     return targets(change).contains { target in
       var seen: Set<String> = [], open = [target]
@@ -261,9 +270,11 @@ extension UnsentChange {
   }
 
   /// Both changed the same: what the server has stands. The other changes of
-  /// the row still go out.
+  /// the row still go out. Without a row of theirs it does nothing.
   public func takeTheirs(_ x: Context) async throws {
-    guard let sender = x.sender, waitsFor.isForPerson else { return }
+    let isChoice =
+      [.CONFLICT, .REMOVED_ROW, .CHANGED_ROW].contains(waitsFor)
+    guard let sender = x.sender, isChoice else { return }
     try await sender.forwarder(daoKey)?.takeTheirs(self, by: sender)
   }
 

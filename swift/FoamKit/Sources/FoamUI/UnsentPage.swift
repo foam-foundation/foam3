@@ -250,7 +250,14 @@ private struct UnsentDecisions: View {
         Text(Decision.giveUp.label)
       }
     } message: {
-      Text("The server never got it, so it is lost.", bundle: #bundle)
+      if change.mayHaveArrived {
+        Text(
+          "It was sent, but no answer came. If the server got it, it stays there.",
+          bundle: #bundle
+        )
+      } else {
+        Text("The server never got it, so it is lost.", bundle: #bundle)
+      }
     }
   }
 

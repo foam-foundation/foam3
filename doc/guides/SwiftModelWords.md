@@ -6,7 +6,7 @@
 
 On the web you know what `section` or `required` does. On the phone somebody else made the screens, so you cannot see which words of your model they read. You could try each word. This guide has done that.
 
-**The idea: a property says how it is shown, and the screens only ask.** This is the same as in U2. So the words that you know do the same work on the phone. A few are left out, and the build names almost all of those.
+**The idea: a property says how it is shown, and the screens only ask.** This is the same as in U2. So the words that you know do the same work on the phone. A few are left out, and the build names those.
 
 The example is an app for barns and gates. It is the app of [the first guide](#flow_/SwiftFirstApp?flowMode=PRESENTATION), with a bigger model. The whole model is at the end of this page.
 
@@ -39,7 +39,7 @@ A wide screen, such as an iPad, shows the columns as a table:
 
 ![The same barns as a table on an iPad simulator, with the columns Name on the sign, Town, State and Free Stalls](images/swift-model-words-table.png)
 
-The search looks in the texts among `searchColumns`. A model without `searchColumns` is searched in the texts among its table columns. With no text there either, the list has no search field. A person can choose other columns, sort, filter, export and import from the buttons over the list. A list from a menu shows only the rows of the menu's `predicate`.
+The search looks in the texts among `searchColumns`. A model without `searchColumns` is searched in the texts among its table columns. With no text there either, the list has no search field. A person can choose other columns, sort, filter, export and import from the buttons over the list. A list from a menu follows the settings of the menu too: its title, columns, order and `predicate`, and whether a person may create, change or delete a row. A debug build logs each setting of a menu that the phone does not follow.
 
 ## The page and the form
 
@@ -70,12 +70,13 @@ The class of a property gives it a field to type in:
 | `Boolean` | a switch |
 | `Enum` | a menu with the labels of its values |
 | `Date`, `DateTime` | a date picker, without or with the time |
+| `UnitValue` | an amount with the decimals of its currency, such as 12.50. The row keeps 1250. The currency comes from the property in `unitPropName` |
 | `Reference` | a list to pick from, with names and a search |
 | `EMail`, `PhoneNumber`, `URL`, `Password` | a text field with the right keyboard; a password shows dots |
 | `FObjectProperty`, `FObjectArray` | a row that opens the fields of that record |
 | `FloatArray`, `Array`, `Map` | no field: the value is only shown, and left out when it is empty |
 
-Any other `view` of a property is not read. The phone uses the field for its class then.
+The phone does not know any other `view`. It uses the field for the class then, and the build says so.
 
 ## Who can change what
 
@@ -98,7 +99,7 @@ The function runs on the phone as it stands in the model. Nobody writes it again
 
 | Word | On the phone |
 |---|---|
-| `readPermissionRequired: true` | the field is never shown |
+| `readPermissionRequired: true` | it is not on the page and not in a form. A list can have it as a column, and shows it to a person whom the server sends the value |
 | `writePermissionRequired: true` | it is not in a form |
 | `hidden: true` | it is never shown |
 | `transient: true`, `networkTransient: true` | it is not in a form, because it is never sent |
@@ -132,7 +133,8 @@ The server never sends "Free Stalls", because it is `transient`. The phone works
 
 - A value that the row holds wins, as in FOAM.
 - The phone never saves a worked-out value.
-- A `factory` does not run. A new row starts with the `value` of each property. The maker cannot write the `value` of a date or of a nested record. A new row starts without it, and the build says so.
+- A `factory` runs once, when the form of a new row opens. A person can change what it gave. A row that the app's own code makes starts with the `value` of each property.
+- The maker cannot write the `value` of a date or of a nested record. A new row starts without it, and the build says so.
 
 ## Buttons
 
@@ -245,7 +247,7 @@ On the phone, "Seal" is not in the form for a new silo, and read-only for an old
 | a function decides when it shows | a relationship has a function as its `visibility` | give it a fixed one, or show it on the web only |
 | the app's config file lists no `hatchDAO` | a relationship leads to a DAO that the config file does not name | name the DAO and its class |
 | it has no `swiftCode` | an action has only a JavaScript body | write one in Swift |
-| the phone has no view for an amount of money yet | the property is a `UnitValue`, which counts cents. A number field would show $12.00 as 1,200 | nothing yet: the phone hides it |
+| the phone does not know the unit | `unitPropName` of a `UnitValue` names nothing that the phone has. It shows 1200 for $12.00 | name the property with the currency in `only` |
 
 And this is what a person sees then:
 
@@ -257,10 +259,7 @@ And this is what a person sees then:
 | `toSummary` | the id stands there |
 | `expression` | the value from the server, or no field when it is never sent |
 | `validateObj` | no check on the phone |
-| a `value` that cannot be written | a new row starts without it |
-
-> [!WARNING]
-> **The build does not say everything.** It says nothing about a field with `readPermissionRequired`, or about a `view` that it does not know. Look at the page once after you add one of these.
+| a `value` or a `factory` that cannot be written | a new row starts without it |
 
 ## The whole example
 
@@ -440,7 +439,12 @@ foam.POM({
 ```js
 module.exports = {
   folder: 'Barns/Model',
-  models: [ 'com.example.barns.Barn', 'com.example.barns.Gate' ],
+  models: [
+    'com.example.barns.Barn',
+    'com.example.barns.Gate',
+    // for the menu that the app has in memory. With a server it is not needed
+    { id: 'foam.core.menu.Menu', only: [ 'id', 'label', 'handler' ] }
+  ],
   daos: [ 'barnDAO', { name: 'gateDAO', of: 'com.example.barns.Gate' } ],
   services: [],
   themes: [],
@@ -484,7 +488,12 @@ let farm = MemoryBox([
     Gate { $0.id = "2"; $0.name = "Side gate"; $0.width = 1.1; $0.barnId = "1" }
   ],
   // the menu of the gates, as in a menus.jrl
-  "menuDAO": [FoamMenu(json: ["id": "gates", "label": "Gates", "handler": ["config": ["daoKey": "gateDAO"]]])!]
+  "menuDAO": [
+    Menu {
+      $0.id = "gates"; $0.label = "Gates"
+      $0.handler = ["class": "foam.core.menu.DAOMenu2", "config": ["daoKey": "gateDAO"]]
+    }
+  ]
 ])
 ```
 

@@ -40,6 +40,7 @@ New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=P
 | the made files | a folder of the app, such as `ios/Barns/Model` | one Swift file for each class. Never changed by hand |
 | the config file | in the app, such as `ios/barns.js` | what this app takes from its models |
 | the demo app | `foam3/swift/demo` | barns and gates, with rows in memory |
+| the models that `FoamUI` reads itself | `foam3/swift/FoamKit/models.js` | foam3's `Menu`, `DAOMenu2`, `DAOControllerConfig` and `Currency`. The maker writes them into `Sources/FoamUI/Model` |
 
 The maker is about 1,000 lines, and the two packages are about 4,600 lines. None of it knows an app.
 
@@ -145,13 +146,20 @@ Two more boxes stand beside the chain:
 - `WebSocketBox` listens to the changes of a DAO, for a list that changes while you look at it. It works while the app is open. Keeping rows in step while the app is closed was not tried.
 - `EvictingBox` gives a kept answer a last time and removes it.
 
-## 4. The DAO in memory
+## 4. The DAOs
 
-`MemoryBox` is a box with rows in it. It answers `find_`, `put_`, `remove_` and `select_` as a server does, with the predicates True, False, And, Or, Not, Has, Eq, Neq, Lt, Lte, Gt, Gte, In and ContainsIC, and the sinks Count and GroupBy. A predicate that it cannot read is an error. A new row with no id gets the next number, or a random text where the ids are texts. It also tells its changes.
+`DAO` is an interface, as in Java and JavaScript, and each part has the name that it has in foam3. `x.barnDAO` is a `ClientDAO`: it sends each call to the server. A DAO can go around another DAO, so an app adds a rule or a cache without a change in its screens. [DAOs on the phone](#flow_/SwiftDAOs?flowMode=PRESENTATION) shows how.
 
-That makes it good for two things: a first look at a screen with no server, and tests. The first app and most tests of the screens run on it. The name is not `MDAO`, because it is a box and has no indexes. It looks at every row.
+A query is answered in one place, as in foam3: each mlang has its `f`, and each order its `compare`. An `MDAO` uses them for its rows in memory. It has no indexes, so it looks at every row. A predicate that the phone cannot read is an error, and never "all rows".
+
+`MemoryBox` stands in for a whole server. It has an `MDAO` for each `daoKey`, and gives a new row the next number for its id. That makes it good for two things: a first look at a screen with no server, and tests.
 
 It has no users. When a screen asks whether a person may do something, it says yes. So it shows every button, and it is not the place to test permissions.
+
+Two answers differ between a server and the phone:
+
+- A `GroupBy` over a date has a group for each second on the server, and for each millisecond on the phone.
+- A list with no order can have its rows in another order.
 
 ## 5. The screens
 
@@ -204,7 +212,7 @@ No test draws a screen. So after a change in `FoamUI`, look at it on a simulator
 | "The build says that the phone cannot run this function" | the function in the model, then `tools/swift/modelFunctions.js` |
 | "The check is on the web and not on the phone" | the log of the phone (part 2) |
 | "The server says no" | `Box.swift`, and the permission of the person |
-| "The number of rows is wrong" | `mlang.swift` for a server, `MemoryBox.swift` for rows in memory |
+| "The number of rows is wrong" | `mlang.swift` for what goes to a server and for the answer in memory, then `MDAO.swift` |
 
 ## What it does not do
 

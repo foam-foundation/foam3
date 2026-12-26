@@ -20,7 +20,6 @@
       java:  false,
       js:    true,
       node:  false,
-      swift: false,
       web:   true
     },
     setupFlags: function() {

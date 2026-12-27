@@ -70,14 +70,13 @@ struct WaitingChangeTests {
     _ = try await x.gateDAO.select()
     way.breaks()
     var gate = try #require(try await x.gateDAO.find("g1"))
-    let start = gate
     gate.name = "Back gate"
-    try await x.gateDAO.put(gate, startedFrom: start)
+    try await x.gateDAO.put(gate)
     let change = try #require(try await x.waiting().first)
     let forwarder = try #require(x.sender?.forwarder("gateDAO"))
     #expect(forwarder.references(of: change).isEmpty)
     gate.barnId = "south"
-    try await x.gateDAO.put(gate, startedFrom: start)
+    try await x.gateDAO.put(gate)
     let moved = try #require(try await x.waiting().first)
     #expect(forwarder.references(of: moved) == ["barnDAO/south"])
   }
@@ -125,10 +124,9 @@ struct WaitingChangeTests {
     let round = Task { await x.sendUnsent() }
     #expect(try await until { way.calls("find_").count == 1 })
     var locked = try #require(try await x.barn("north"))
-    let start = locked
     locked.description = "Locked"
     let save = Task { [locked] in
-      try await x.barnDAO.put(locked, startedFrom: start)
+      try await x.barnDAO.put(locked)
     }
     #expect(
       try await until {
@@ -264,10 +262,8 @@ struct WaitingChangeTests {
   }
 
   @Test func aSwitchThatGoesBackDuringASlowSaveIsSaved() async throws {
-    for (cache, held) in [
-      (true, "find_"), (true, "put_"), (false, "put_")
-    ] {
-      let farm = Farm(), x = farm.phone(cache: cache)
+    for held in ["find_", "put_"] {
+      let farm = Farm(), x = farm.phone()
       var north = try #require(try await x.barn("north"))
       let isWaiting = { (name: String) in
         try await until {
@@ -290,11 +286,11 @@ struct WaitingChangeTests {
       await x.sendUnsent()
       #expect(
         try await farm.sam.barn("north")?.name == "North",
-        "cache: \(cache), slow: \(held)"
+        "slow: \(held)"
       )
       #expect(
         try await x.barn("north")?.name == "North",
-        "cache: \(cache), slow: \(held)"
+        "slow: \(held)"
       )
       #expect(try await x.waiting().isEmpty)
     }
@@ -435,10 +431,11 @@ struct WaitingChangeTests {
     #expect(try await x.waiting().map(\.waitsFor) == [.DISCARDED_ROW])
   }
 
-  @Test func withoutACopyAPlainPutStartsFromTheRowOfTheServer() async throws {
-    let x = farm.phone(cache: false)
-    let saved = try await x.rename(barn: "north", "Main")
-    #expect(saved.name == "Main")
+  @Test func beforeTheFirstReadAPutStartsFromTheRowOfTheServer() async throws {
+    let x = farm.phone()
+    var barn = try #require(try await x.barnDAO.live.find("north"))
+    barn.name = "Main"
+    #expect(try await x.barnDAO.put(barn).name == "Main")
     #expect(try await x.waiting().isEmpty)
     #expect(try await sam.barn("north")?.name == "Main")
   }
@@ -456,9 +453,8 @@ struct WaitingChangeTests {
     try await sam.describe(barn: "north", "The only barn")
     let x = farm.phone()
     _ = try await x.barnDAO.select()
-    try await Closing(delegate: x.barnDAO).put(
-      Barn { $0.name = "East" },
-      startedFrom: nil
+    _ = try await Closing(delegate: x.barnDAO).put(
+      Barn { $0.name = "East" }
     )
     #expect(try await x.waiting().isEmpty)
     #expect(try await sam.barn("north")?.description == "")

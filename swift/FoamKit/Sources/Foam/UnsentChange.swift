@@ -212,20 +212,14 @@ public struct UnsentChange: FObject, Identifiable {
 // MARK: What the person does
 
 extension UnsentChange {
-  /// Where an edit started: from a row, from a new one, or nobody knows.
+  /// Where a change starts: from the row that the phone or the server has, or
+  /// from nothing. A change of this phone that still waits may not be in the
+  /// row.
   enum Start<Of: FObject> {
-    case row(Of), new, unknown
-    /// Nobody said it, so it is the row that the phone or the server has. A
-    /// change of this phone that still waits is not in it.
-    case found(Of)
+    case row(Of), new
 
-    var row: Of? {
-      switch self {
-      case .row(let row), .found(let row): row
-      case .new, .unknown: nil
-      }
-    }
-    var isNew: Bool { if case .new = self { true } else { false } }
+    var row: Of? { if case .row(let row) = self { row } else { nil } }
+    var isNew: Bool { row == nil }
   }
 
   /// The change of a row after an edit, which joins a change that waits
@@ -237,8 +231,8 @@ extension UnsentChange {
     to row: Of
   ) -> UnsentChange? {
     var change = old ?? UnsentChange(daoKey, row.key), start = start
-    if let old, case .found(let found) = start {
-      start = .row(old.laid(over: found) ?? found)
+    if let old, let row = start.row {
+      start = .row(old.laid(over: row) ?? row)
     }
     if old == nil {
       (change.before, change.isNew) = (start.row.json, start.isNew)

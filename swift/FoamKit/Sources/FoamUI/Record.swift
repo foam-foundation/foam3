@@ -296,14 +296,14 @@ final class Record<Of: FObject>: Draft<Of> {
   /// A changed row goes on top of the newest one, so what somebody else changed
   /// meanwhile in another field stays. In the same field nothing is saved: the
   /// form goes on from the newest row, and the next save is a choice. A DAO
-  /// with `saf` does all that by itself, also later, when there is a connection
-  /// again: it gets the row that the person started from.
+  /// with `saf` does the same once more when the change goes out, for what the
+  /// phone did not know yet.
   @discardableResult
   func save() async -> Bool {
     await work {
       relationship?.adaptTarget(&draft)
       if mode == .EDIT {
-        data = try await canWait ? changeLater() : change(newest())
+        data = try await change(newest())
       } else if !canWait, let sent, let there = try await live.find(sent.key) {
         // it did arrive, so what the person typed since then is a change of it
         (data, mode, mayBeSaved, isUnlinked) = (
@@ -323,13 +323,13 @@ final class Record<Of: FObject>: Draft<Of> {
     }
   }
 
+  /// The row of the server. Where a change can wait, it is the one that the
+  /// phone has. An older row must not take its place: a `put` of that one would
+  /// undo what somebody else changed.
   private func newest() async throws -> Of {
-    guard let there = try await live.find(data.key) else { throw RowIsGone() }
+    let rows = canWait ? dao : live
+    guard let there = try await rows.find(data.key) else { throw RowIsGone() }
     return there
-  }
-
-  private func changeLater() async throws -> Of {
-    isDirty ? try await dao.put(typed(over: data), startedFrom: data) : data
   }
 
   /// The row with what the person typed on it.
@@ -354,16 +354,17 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   /// The row gets its id here, so that a second try is about the same row. A
-  /// number is for the server to give.
+  /// number is for the server to give. Where the row can wait, its DAO gives
+  /// the id, and the second try is the DAO's.
   private func create() async throws -> Of {
     var new = draft
-    if let id = Of.idInfo as? Property<String>, id.get(new).isEmpty,
+    if !canWait, let id = Of.idInfo as? Property<String>, id.get(new).isEmpty,
       !isEditable(id)
     {
       id.set(&new, sent.map(id.get) ?? randomGUID())
       sent = new
     }
-    do { return try await dao.put(new, startedFrom: nil) } catch
+    do { return try await dao.put(new) } catch
       where !isSurelyNotSaved(error)
     {
       mayBeSaved = true
@@ -379,11 +380,10 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   /// The action runs on the newest row, and what it changed there is saved.
-  /// Where a change can wait, that is the newest row on the phone.
   @discardableResult
   func run(_ action: Action<Of>) async -> Bool {
     await work {
-      let there = try await canWait ? newestHere() : newest()
+      let there = try await newest()
       var changed = there
       // somebody else may have done it meanwhile: then the page shows that, and
       // the button goes
@@ -395,19 +395,15 @@ final class Record<Of: FObject>: Draft<Of> {
       data =
         changed.json == there.json
         ? try await afterService(there)
-        : try await dao.put(changed, startedFrom: there)
+        : try await dao.put(changed)
       draft = data
     }
-  }
-
-  private func newestHere() async -> Of {
-    (try? await dao.find(data.key)) ?? data
   }
 
   private func afterService(_ row: Of) async throws -> Of {
     // without an answer the copy stays as it is
     if dao.traits.contains(.cache) { try? await dao.refresh() }
-    return try await canWait ? newestHere() : newest()
+    return try await newest()
   }
 
   @discardableResult

@@ -48,7 +48,7 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
   public func put(_ object: Of) async throws -> Of {
     guard let sender else { return try await delegate.put(object) }
     var row = object
-    let start = await start(of: object)
+    let start = try await start(of: object)
     guard !start.isNew || Self.setID(&row) else {
       return try await delegate.put(object)
     }
@@ -84,15 +84,12 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     return Of(json: new.wanted) ?? row
   }
 
-  /// Without a copy nobody knows whether a row is new, so the server is asked.
-  /// A plain save of a row then starts from the server's row of this moment.
-  private func start(of row: Of) async -> UnsentChange.Start<Of> {
-    let start = Edit.start(of: row)
-    guard case .unknown = start else { return start }
-    do {
-      let there = try await delegate.live.find(row.objectID)
-      return there.map { .found($0) } ?? .new
-    } catch { return start }
+  /// The cache says it. Before its first filling, the phone does not know the
+  /// row, so the server is asked. With no answer nothing waits: nobody could
+  /// say later what the person changed.
+  private func start(of row: Of) async throws -> UnsentChange.Start<Of> {
+    if let start = Edit.start(of: row) { return start }
+    return try await delegate.live.find(row.objectID).map { .row($0) } ?? .new
   }
 
   /// Nothing goes out, and the server's row is the newest one there is.
@@ -114,12 +111,12 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
     as save: UUID,
     by sender: Sender
   ) async throws {
-    let start = Edit.start(of: object).row ?? object, daoKey = daoKey
+    let daoKey = daoKey
     var old: UnsentChange?, new: UnsentChange?
     try await sender.discarding(id) {
       (old, new) = try await sender.list.update(id) { change in
         let old = change
-        change = UnsentChange.removal(old, daoKey, of: start)
+        change = UnsentChange.removal(old, daoKey, of: object)
         return (old, change)
       }
       return old != nil && new == nil

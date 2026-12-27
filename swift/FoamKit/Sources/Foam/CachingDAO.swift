@@ -88,7 +88,7 @@ public struct CachingDAO<Of: FObject>: ProxyDAO {
   @discardableResult
   public func put(_ object: Of) async throws -> Of {
     var start = Edit.start(of: object)
-    if case .unknown = start { start = await copy.start(of: object) }
+    if start == nil { start = await copy.start(of: object) }
     do {
       let row = try await Edit.starting(start, object) {
         try await delegate.put(object)
@@ -199,11 +199,11 @@ extension CachingDAO {
       return rows
     }
 
-    /// The row that a change starts from when nobody says it: the one that
-    /// the phone shows.
-    func start(of object: Of) async -> UnsentChange.Start<Of> {
-      guard (try? await rows.isLoaded()) == true else { return .unknown }
-      return (try? await rows.find(object.key)).map { .found($0) } ?? .new
+    /// The row that a change starts from: the one that the phone shows. It is
+    /// nil when the phone never had the rows.
+    func start(of object: Of) async -> UnsentChange.Start<Of>? {
+      guard (try? await rows.isLoaded()) == true else { return nil }
+      return (try? await rows.find(object.key)).map { .row($0) } ?? .new
     }
 
     /// The row to show after a save. A change that waits is laid over the row

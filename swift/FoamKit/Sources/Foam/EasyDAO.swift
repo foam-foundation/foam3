@@ -9,7 +9,7 @@
 ///
 ///     let x = Context(box: server, models: Context.served)
 ///       .with(
-///         EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: true, saf: true)
+///         EasyDAO(of: Barn.self, daoKey: "barnDAO", saf: true)
 ///       )
 ///
 /// From the outside in: `readOnly`, `cache`, `saf`, the DAO that the context
@@ -23,7 +23,8 @@ public struct EasyDAO<Of: FObject>: Sendable {
   /// - cache: the phone has a copy of all rows, in a file of `x.storage`. Reads
   ///   and queries are answered from it, also with no connection.
   /// - saf: store and forward. A change that cannot be sent waits on the phone,
-  ///   and is sent later. A box has to know who is signed in: see
+  ///   and is sent later. It comes with `cache`, because the copy says what a
+  ///   person changed. A box has to know who is signed in: see
   ///   `SessionClientBox`.
   /// - readOnly: a write is an error, and nothing is sent.
   public init(
@@ -33,7 +34,7 @@ public struct EasyDAO<Of: FObject>: Sendable {
     saf: Bool = false,
     readOnly: Bool = false
   ) {
-    (self.daoKey, self.cache) = (daoKey, cache)
+    (self.daoKey, self.cache) = (daoKey, cache || saf)
     (self.saf, self.readOnly) = (saf, readOnly)
   }
 

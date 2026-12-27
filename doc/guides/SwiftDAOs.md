@@ -24,7 +24,7 @@ You write this:
 ```swift
 let x = Context(box: server, models: Context.served)
   .with(EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: true))
-  .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", cache: true, saf: true))
+  .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", saf: true))
 ```
 
 New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=PRESENTATION) makes the app.
@@ -34,12 +34,12 @@ New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=P
 | You want | Setting |
 |---|---|
 | a list that opens at once, and with no connection | `cache: true` |
-| changes with no connection as well | `cache: true, saf: true` |
+| changes with no connection as well | `saf: true` |
 | rows that nobody changes on the phone | `readOnly: true` |
 
-`saf` stands for "store and forward", as in foam3's `EasyDAO`.
+`saf` stands for "store and forward", as in foam3's `EasyDAO`. It comes with `cache`, because the copy on the phone says what a person changed.
 
-A DAO without these settings asks the server each time. Leave them out for a DAO with a very large number of rows, because `cache` copies all of them.
+A DAO without these settings asks the server each time. Leave them out for a DAO with a very large number of rows, because `cache` and `saf` copy all of them.
 
 **`saf` needs to know who is signed in**, so that a change never goes out as somebody else. Give the box the id of the person:
 
@@ -77,6 +77,7 @@ FoamUI's screens do all of this. They send what waits when a screen opens, when 
 
 **What needs a connection:**
 
+- the first read of a DAO. Before it, only a new row can wait.
 - a new row whose id is a number, or an id that a person types. For any other text id, the phone makes the id.
 - `removeAll` and `cmd`.
 
@@ -138,15 +139,15 @@ for change in try await x.unsent.select() where change.waitsFor == .CONFLICT {
 
 The other answers are `takeTheirs(x)`, `sendAgain(x)` and `giveUp(x)`.
 
-To save an edit, say which row the person started from. Without it, the app compares with the row that the phone has at that moment. An old row in your hand would then undo what Sam changed since you read it:
+To save an edit, read the row again, change it, and put it:
 
 ```swift
-var edited = gate
-edited.name = "Main gate"
-try await x.gateDAO.put(edited, startedFrom: gate)
+guard var newest = try await x.gateDAO.find(gate.id) else { return }
+newest.name = "Main gate"
+try await x.gateDAO.put(newest)
 ```
 
-With `saf` and no `cache`, the phone has no row to compare with, so it takes the row that the server has at that moment. With no connection, the app asks about each difference later.
+`put` compares with the row that the phone has at that moment. A row that you read a minute ago would undo what Sam changed since then. FoamUI's form does this for you, and it asks when Sam changed the same property.
 
 ## When a person signs out
 

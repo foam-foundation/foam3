@@ -366,11 +366,11 @@ struct StoreAndForwardDAOTests {
   @Test func newRowsThatPointAtEachOtherDoNotWaitForEver() async throws {
     let plain = farm.phone()
     let x = plain.with(EasyDAO(of: Link.self, daoKey: "linkDAO", saf: true))
+    _ = try await x.links.select()
     way.breaks()
     for (id, to) in [("a", "b"), ("b", "c"), ("c", "a"), ("d", "d")] {
       try await x.links.put(
-        Link { ($0[Link.ID_], $0[Link.TO]) = (id, to) },
-        startedFrom: nil
+        Link { ($0[Link.ID_], $0[Link.TO]) = (id, to) }
       )
     }
     #expect(try await x.waiting().count == 4)
@@ -461,26 +461,38 @@ struct StoreAndForwardDAOTests {
 
   @Test func aConflictIsAskedAboutWithAConnectionToo() async throws {
     let x = farm.phone()
-    let opened = try #require(try await x.barn("north"))
+    _ = try await x.barnDAO.select()
+    // the phone does not know this name yet
     try await sam.rename(barn: "north", "Sam's")
-    await x.refresh()
-    #expect(try await x.barn("north")?.name == "Sam's")
-    var barn = opened
-    barn.name = "Dana's"
-    try await x.barnDAO.put(barn, startedFrom: opened)
+    try await x.rename(barn: "north", "Dana's")
     #expect(try await x.waiting().first?.waitsFor == .CONFLICT)
     #expect(try await sam.barn("north")?.name == "Sam's")
   }
 
-  @Test func withNothingKnownEachDifferenceIsAConflict() async throws {
-    let x = farm.phone(cache: false)
+  @Test func anOldRowThatIsPutBackIsAChange() async throws {
+    let x = farm.phone()
+    let old = try #require(try await x.barn("north"))
+    try await x.rename(barn: "north", "Main")
+    #expect(try await sam.barn("north")?.name == "Main")
+    try await x.barnDAO.put(old)
+    #expect(try await sam.barn("north")?.name == "North")
     way.breaks()
-    try await x.barnDAO.put(
-      Barn { ($0.id, $0.name) = ("north", "Dana's") }
-    )
+    try await x.rename(barn: "north", "Main")
+    try await x.barnDAO.put(old)
+    #expect(try await x.waiting().isEmpty, "taken back before it went out")
+  }
+
+  @Test func aRowThatThePhoneNeverHadDoesNotWait() async throws {
+    let x = farm.phone()
+    way.breaks()
+    await #expect(throws: URLError.self) {
+      try await x.barnDAO.put(
+        Barn { ($0.id, $0.name) = ("north", "Dana's") }
+      )
+    }
+    #expect(try await x.waiting().isEmpty)
     way.works()
     await x.sendUnsent()
-    #expect(try await x.waiting().first?.conflicts == ["name"])
     #expect(try await sam.barn("north")?.name == "North")
   }
 
@@ -632,7 +644,7 @@ struct StoreAndForwardDAOTests {
     var edited = north
     edited.description = "Closed, and locked"
     let second = Task { [edited] in
-      try await x.barnDAO.put(edited, startedFrom: north)
+      try await x.barnDAO.put(edited)
     }
     #expect(
       try await until {
@@ -865,7 +877,7 @@ struct StoreAndForwardDAOTests {
         return try await delegate.put(barn)
       }
     }
-    let plain = farm.phone(cache: false)
+    let plain = farm.phone()
     let x = Context(box: way, models: Context.served, storage: plain.storage)
       .with("barnDAO", Loud(delegate: ClientDAO(daoKey: "barnDAO", box: way)))
       .with(EasyDAO(of: Barn.self, daoKey: "barnDAO", saf: true))

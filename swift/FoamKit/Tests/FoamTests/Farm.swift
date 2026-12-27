@@ -132,7 +132,6 @@ final class Farm: Sendable {
 
   /// The app starts. It finds the files of the last time.
   func phone(
-    cache: Bool = true,
     userId: Int? = Farm.dana,
     storage: FileSystemStorage? = nil
   ) -> Context {
@@ -140,11 +139,9 @@ final class Farm: Sendable {
       box: userId == Self.dana ? way : Way(way.server, userId: userId),
       models: Context.served,
       storage: storage ?? FileSystemStorage(folder: files)
-    ).with(EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: cache, saf: true))
-      .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", cache: cache, saf: true))
-      .with(
-        EasyDAO(of: Horse.self, daoKey: "horseDAO", cache: cache, saf: true)
-      )
+    ).with(EasyDAO(of: Barn.self, daoKey: "barnDAO", saf: true))
+      .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", saf: true))
+      .with(EasyDAO(of: Horse.self, daoKey: "horseDAO", saf: true))
     // a test says itself when the next try is
     x.sender?.pause = .seconds(1000)
     return x
@@ -154,7 +151,7 @@ final class Farm: Sendable {
 
   /// The app ends in this moment and starts again. What it still did in memory
   /// is lost, and the files are as they are now.
-  func restarted(cache: Bool = true) throws -> Context {
+  func restarted() throws -> Context {
     let now = folder.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(
       at: now,
@@ -170,7 +167,6 @@ final class Farm: Sendable {
       }
     }
     return phone(
-      cache: cache,
       storage: FileSystemStorage(folder: now.appending(path: "foam"))
     )
   }

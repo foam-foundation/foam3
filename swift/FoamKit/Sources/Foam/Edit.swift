@@ -4,58 +4,39 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  */
 
-/// The row that a person started from, on its way from the form to the DAO
-/// that compares it. It goes past the decorators of the app, which do not have
-/// to know of it. foam3 hands such things down in the context: `put_(x, obj)`.
+/// The row that a change starts from, on its way from the cache, which has it,
+/// to the DAO that compares it. foam3 hands such things down in the context:
+/// `put_(x, obj)`.
 struct Edit: Sendable {
   @TaskLocal private static var current: Edit?
 
-  /// The row before the edit, or null for a new row.
+  /// The row before the change, or null for a new row.
   let before: JSON
-  private let isFound: Bool
   private let key: String
   private let cls: String
 
-  /// Where the edit of a row started. A row without an id is a new one.
-  static func start<Of: FObject>(of row: Of) -> UnsentChange.Start<Of> {
+  /// Where the change of a row starts, or nil when nobody said it. A row
+  /// without an id is a new one.
+  static func start<Of: FObject>(of row: Of) -> UnsentChange.Start<Of>? {
     // a decorator can save other rows of the class meanwhile
     if let edit = current, edit.cls == row.instance_.cls, edit.key == row.key {
-      guard let before = Of(json: edit.before) else { return .new }
-      return edit.isFound ? .found(before) : .row(before)
+      return Of(json: edit.before).map { .row($0) } ?? .new
     }
-    return row.hasNoID ? .new : .unknown
+    return row.hasNoID ? .new : nil
   }
 
   nonisolated(nonsending) static func starting<Of: FObject, Answer>(
-    _ start: UnsentChange.Start<Of>,
+    _ start: UnsentChange.Start<Of>?,
     _ row: Of,
     _ work: nonisolated(nonsending) () async throws -> Answer
   ) async rethrows -> Answer {
-    if case .unknown = start { return try await work() }
-    let isFound = if case .found = start { true } else { false }
+    guard let start else { return try await work() }
     let edit = Edit(
       before: start.row.json,
-      isFound: isFound,
       key: row.key,
       cls: row.instance_.cls
     )
     return try await $current.withValue(edit, operation: work)
-  }
-}
-
-extension DAO {
-  /// Saves the row that a person edited. `before` is the row as it was when
-  /// they started, or nil for a new one. With `saf`, a value that somebody else
-  /// saved since then is not overwritten: a person decides.
-  ///
-  /// A plain `put` compares with the row that the phone has at that moment. So
-  /// an old row in hand would undo what somebody else changed since it was
-  /// read.
-  @discardableResult
-  public func put(_ object: Of, startedFrom before: Of?) async throws -> Of {
-    try await Edit.starting(before.map { .row($0) } ?? .new, object) {
-      try await put(object)
-    }
   }
 }
 

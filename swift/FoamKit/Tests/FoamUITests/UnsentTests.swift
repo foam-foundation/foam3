@@ -93,6 +93,12 @@ struct UnsentTests {
     try await sam.barnDAO.put(barn)
   }
 
+  private func samDescribes(_ text: String) async throws {
+    var barn = try #require(try await sam.barnDAO.find("north"))
+    barn.description = text
+    try await sam.barnDAO.put(barn)
+  }
+
   private func following() -> Unsent {
     let unsent = Unsent(x: x)
     unsent.follow(AsyncStream { _ in })
@@ -113,18 +119,88 @@ struct UnsentTests {
     #expect(try await sam.barnDAO.find("north")?.name == "Main")
   }
 
-  @Test func aFormComparesWithTheRowThatThePersonStartedFrom() async throws {
+  @Test func aFormAsksAboutAValueThatThePhoneKnows() async throws {
     let record = try await record()
     record.edit()
     // Sam's value is in the copy before Dana saves
     try await samRenames("Sam's")
     await x.refresh()
     record.draft.name = "Dana's"
-    #expect(await record.save())
+    #expect(await !record.save())
+    #expect(record.refusal is ChangedByOther && record.draft.name == "Dana's")
+    #expect(try await x.unsent.count() == 0)
     #expect(try await sam.barnDAO.find("north")?.name == "Sam's")
+    #expect(await record.save(), "now Dana has seen it")
+    #expect(try await sam.barnDAO.find("north")?.name == "Dana's")
+  }
+
+  @Test func aValueThatThePhoneDoesNotKnowIsAskedAboutLater() async throws {
+    let record = try await record()
+    way.breaks()
+    try await samRenames("Sam's")
+    #expect(await change(record, "Dana's"))
+    way.works()
+    await x.sendUnsent()
     let waiting = try await x.unsent.select()
     #expect(waiting.map(\.waitsFor) == [.CONFLICT])
-    #expect(record.data.name == "Dana's")
+    #expect(try await sam.barnDAO.find("north")?.name == "Sam's")
+  }
+
+  @Test func anotherFieldOfSomebodyElseStays() async throws {
+    let record = try await record()
+    record.edit()
+    try await samDescribes("Red")
+    await x.refresh()
+    way.breaks()
+    record.draft.name = "Main"
+    #expect(await record.save())
+    #expect(record.data.description == "Red")
+    way.works()
+    await x.sendUnsent()
+    let row = try #require(try await sam.barnDAO.find("north"))
+    #expect(row.name == "Main" && row.description == "Red")
+  }
+
+  /// The form has a row that is older than the copy, so a save of that one
+  /// would undo what Sam wrote.
+  @Test func withoutTheNewestRowNothingIsSaved() async throws {
+    let record = try await record()
+    record.edit()
+    try await samDescribes("Red")
+    await x.refresh()
+    way.breaks { message in
+      message.name == "select_" ? RemoteException(id: "foam.X", message: "No.")
+        : nil
+    }
+    _ = await x.refresh()
+    record.draft.name = "Main"
+    #expect(await !record.save())
+    #expect(record.draft.name == "Main")
+    way.works()
+    #expect(await record.save())
+    let row = try #require(try await sam.barnDAO.find("north"))
+    #expect(row.name == "Main" && row.description == "Red")
+  }
+
+  @Test func aFormDoesNotMakeARemovedRowAgain() async throws {
+    let record = try await record()
+    record.edit()
+    try await sam.barnDAO.remove(record.data)
+    await x.refresh()
+    record.draft.name = "Main"
+    #expect(await !record.save())
+    #expect(record.refusal is RowIsGone)
+    #expect(try await sam.barnDAO.find("north") == nil)
+  }
+
+  @Test func aNewRowWaitsAlsoBeforeTheFirstRead() async throws {
+    way.breaks()
+    let record = Record<Barn>(newIn: "barnDAO", x: x)
+    record.draft.name = "West"
+    #expect(await record.save())
+    way.works()
+    await x.sendUnsent()
+    #expect(try await sam.barnDAO.find(record.data.id)?.name == "West")
   }
 
   @Test func aNewRowIsMadeWithNoConnection() async throws {

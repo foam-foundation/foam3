@@ -63,30 +63,6 @@ struct JunctionCopyTests {
     #expect(try await y.visitSignJunctionDAO.select().count == 3, "the copy")
   }
 
-  @Test func twoRemovedJunctionsAreTwoChanges() async throws {
-    let x = Context(
-      box: ShortNames(isDown: true),
-      storage: FileSystemStorage(
-        folder: .temporaryDirectory.appending(path: UUID().uuidString)
-          .appending(path: "foam")
-      )
-    ).with(
-      EasyDAO(
-        of: VisitSignJunction.self,
-        daoKey: "visitSignJunctionDAO",
-        saf: true
-      )
-    )
-    x.sender?.pause = .seconds(1000)
-    let rows = try await ClientDAO<VisitSignJunction>(
-      daoKey: "visitSignJunctionDAO",
-      box: ShortNames(isDown: false)
-    ).select()
-    try await x.visitSignJunctionDAO.remove(rows[0])
-    try await x.visitSignJunctionDAO.remove(rows[1])
-    #expect(try await x.waiting().count == 2)
-  }
-
   /// A file of foam3 can have the short names, and only what changed.
   @Test func aJournalWithShortNamesIsRead() async throws {
     let storage = FileSystemStorage(

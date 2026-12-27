@@ -31,20 +31,20 @@ final class ReferenceNames {
   /// The sections of the screen share these, as they share the names.
   let menus: SharedMenus
   let currencies: Currencies
-  let unsent: Unsent
+  let copies: Copies
 
   init(x: Context) {
     self.x = x
     menus = SharedMenus(x: x)
     currencies = Currencies(x: x)
-    unsent = Unsent(x: x)
+    copies = Copies(x: x)
   }
 
-  /// A screen opens. What waits is sent, and the phone gets what it needs for
-  /// the time with no connection.
+  /// A screen opens. The phone gets what it needs for the time with no
+  /// connection.
   func open() async {
-    unsent.follow()
-    await unsent.open()
+    copies.follow()
+    await copies.fill()
     await currencies.fill(for: x)
   }
 

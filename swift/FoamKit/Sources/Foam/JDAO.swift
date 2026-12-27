@@ -17,11 +17,7 @@ public struct JDAO<Of: FObject>: ProxyDAO {
 
   /// - storage: the folder of the person, such as `x.storage`.
   public init(filename: String, storage: FileSystemStorage) {
-    self.init(F3FileJournal(filename: filename, storage: storage))
-  }
-
-  init(_ journal: F3FileJournal<Of>) {
-    mdao = MDAO(journal: journal)
+    mdao = MDAO(journal: F3FileJournal(filename: filename, storage: storage))
     delegate = mdao
   }
 }
@@ -37,17 +33,10 @@ struct F3FileJournal<Of: FObject>: Sendable {
   /// A write failed, or the last line has no end. The next change writes the
   /// whole file.
   private var isBroken = false
-  /// Makes a row of a line that cannot be read, where no line may get lost.
-  private let salvage: (@Sendable (Data) -> Of)?
 
-  init(
-    filename: String,
-    storage: FileSystemStorage,
-    salvage: (@Sendable (Data) -> Of)? = nil
-  ) {
+  init(filename: String, storage: FileSystemStorage) {
     self.filename = filename
     self.storage = storage
-    self.salvage = salvage
   }
 
   /// The rows of the file, or nil when there is none. A line that cannot be
@@ -57,17 +46,9 @@ struct F3FileJournal<Of: FObject>: Sendable {
     var rows: [String: Of] = [:]
     let entries = data.split(separator: UInt8(ascii: "\n"))
     var unread = 0
+    for entry in entries where !Self.replay(entry, in: &rows) { unread += 1 }
     lines = entries.count
     isBroken = !data.isEmpty && data.last != UInt8(ascii: "\n")
-    for (place, entry) in entries.enumerated()
-    where !Self.replay(entry, in: &rows) {
-      unread += 1
-      // a last line with no end was never written, so nothing of it is lost
-      if let salvage, !(isBroken && place == lines - 1) {
-        let row = salvage(Data(entry))
-        rows[row.key] = row
-      }
-    }
     if unread > 0 {
       let name = filename, count = unread
       log.error("\(name, privacy: .public): \(count) lines were not read")

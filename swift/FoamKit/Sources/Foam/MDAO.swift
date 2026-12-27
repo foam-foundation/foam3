@@ -64,19 +64,6 @@ public actor MDAO<Of: FObject>: DAO {
     try change(object.key, to: nil)
   }
 
-  /// Changes one row in one step, so that nobody comes between the reading and
-  /// the writing.
-  func update<Answer: Sendable>(
-    _ key: String,
-    _ change: @Sendable (inout Of?) throws -> Answer
-  ) throws -> Answer {
-    try replay()
-    var row = rows[key]
-    let answer = try change(&row)
-    if row != rows[key] { try self.change(key, to: row) }
-    return answer
-  }
-
   /// A change that the journal cannot take has not happened.
   private func change(_ key: String, to new: Of?) throws {
     let old = rows[key]
@@ -100,15 +87,11 @@ public actor MDAO<Of: FObject>: DAO {
   func endLoad() { changedInLoad = nil }
 
   /// Replaces all rows in one step, so that nobody reads a half of them
-  /// (foam3's MDAO.bulkLoad). What changed since `startLoad` stays, and the
-  /// changes that the source does not have yet are laid over its rows.
-  func bulkLoad(_ all: [Of], unsent: [UnsentChange]) throws {
+  /// (foam3's MDAO.bulkLoad). What changed since `startLoad` stays.
+  func bulkLoad(_ all: [Of]) throws {
     try journal?.storage.check()
     rows = Self.byKey(all)
     for (key, row) in changedInLoad ?? [:] { rows[key] = row }
-    for change in unsent {
-      rows[change.objId] = change.laid(over: rows[change.objId])
-    }
     (isCopy, isReplayed, changedInLoad) = (true, true, nil)
     tell(.reset)
     writeCopy { try $0.compact(rows) }
@@ -124,14 +107,6 @@ public actor MDAO<Of: FObject>: DAO {
     rows[key] = row
     tell(row.map { .put($0.json) } ?? .remove(old?.json ?? .null))
     writeCopy { try $0.write(row, over: old, rows: rows) }
-  }
-
-  /// A row with a change on it that the source does not have yet. `bulkLoad`
-  /// lays the change over the newer row by itself.
-  func show(_ row: Of, key: String) {
-    let changed = changedInLoad
-    mirror(row, key: key)
-    changedInLoad = changed
   }
 
   private func writeCopy(_ write: (inout F3FileJournal<Of>) throws -> Void) {

@@ -128,7 +128,7 @@ private struct RelatedSection<Of: FObject>: View {
           ) { Task { await related.load() } }
           .environment(names)
         } label: {
-          RowSummary(object: row.object, daoKey: related.daoKey)
+          RowSummary(object: row.object)
         }
       }
       if related.hasMore {

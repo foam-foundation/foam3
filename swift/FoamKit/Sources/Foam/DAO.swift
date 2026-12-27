@@ -58,10 +58,6 @@ public protocol DAO<Of>: Sendable {
   /// copy it does nothing.
   func refresh() async throws
 
-  /// The changes that a DAO on the way to the server still has to send. A DAO
-  /// that has such changes tells in `listen` which row the server saved.
-  func unsentChanges() async throws -> [UnsentChange]
-
   /// What the DAOs of the chain do for a screen.
   var traits: DAOTraits { get }
 }
@@ -74,16 +70,13 @@ public struct DAOTraits: OptionSet, Sendable {
 
   /// The phone has a copy of the rows, and `listen` tells how it changes.
   public static let cache = Self(rawValue: 1)
-  /// A change waits on the phone while there is no connection.
-  public static let saf = Self(rawValue: 2)
   /// Every write is an error.
-  public static let readOnly = Self(rawValue: 4)
+  public static let readOnly = Self(rawValue: 2)
 }
 
 extension DAO {
   public var live: any DAO<Of> { self }
   public func refresh() async throws {}
-  public func unsentChanges() async throws -> [UnsentChange] { [] }
   public var traits: DAOTraits { [] }
 
   public func `where`(_ predicate: Predicate) -> any DAO<Of> {

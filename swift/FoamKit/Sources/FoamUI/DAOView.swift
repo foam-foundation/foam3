@@ -162,10 +162,8 @@ struct DAOView<Of: FObject>: View {
       .overlay { ListState(list: list) }
       .navigationTitle(Text(verbatim: title))
       .searches(list)
-      .unsentBar()
       .keepsInStep(names)
       .refreshable {
-        await names.unsent.send()
         await list.refresh()
         await names.readAgain()
       }
@@ -252,17 +250,12 @@ struct DAOView<Of: FObject>: View {
           Text(verbatim: column.label),
           sortUsing: ColumnOrder(column: column.name)
         ) { row in
-          VStack(alignment: .leading, spacing: 2) {
-            PropertyText(property: column, object: row.object).lineLimit(2)
-            if column.name == (chosen ?? list.columns).first?.name {
-              UnsentMark(daoKey: daoKey, key: row.id)
+          PropertyText(property: column, object: row.object).lineLimit(2)
+            // a table has no last cell of its own to wait for, as MoreRows is
+            // in a list
+            .onAppear {
+              if row.id == list.rows.last?.id { Task { await list.loadMore() } }
             }
-          }
-          // a table has no last cell of its own to wait for, as MoreRows is in
-          // a list
-          .onAppear {
-            if row.id == list.rows.last?.id { Task { await list.loadMore() } }
-          }
         }
       }
     } rows: {
@@ -285,7 +278,6 @@ struct DAOView<Of: FObject>: View {
         } label: {
           RowSummary(
             object: row.object,
-            daoKey: daoKey,
             columns: list.columns,
             chosen: chosen
           )
@@ -300,7 +292,6 @@ struct DAOView<Of: FObject>: View {
 /// columns of the table.
 struct RowSummary<Of: FObject>: View {
   let object: Of
-  let daoKey: String
   var columns = Of.tableColumns
   /// The columns that the person wants to see. Each is then shown with its
   /// label.
@@ -330,7 +321,6 @@ struct RowSummary<Of: FObject>: View {
         }
       }
       .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-      UnsentMark(daoKey: daoKey, key: object.key)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(.rect)

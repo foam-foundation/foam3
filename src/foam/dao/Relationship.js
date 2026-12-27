@@ -356,6 +356,15 @@ foam.LIB({
   name: 'foam',
   methods: [
     function RELATIONSHIP(m, opt_ctx) {
+      // The file that defined it, as foam.CLASS records for a model.
+      if ( ! m.source ) {
+        if ( globalThis.document && globalThis.document.currentScript ) {
+          m.source = globalThis.document.currentScript.src;
+        } else if ( foam.sourceFile ) {
+          m.source = foam.sourceFile;
+        }
+      }
+
       foam.__RELATIONSHIPS__ = foam.__RELATIONSHIPS__ || [];
       foam.__RELATIONSHIPS__.push(m);
 

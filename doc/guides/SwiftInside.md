@@ -195,7 +195,7 @@ node --test tools/swift/*.test.js
 (cd swift/FoamKit && swift test)
 ```
 
-On 2026-12-27 the first ran 60 tests, and the second ran 391 tests: 218 of `Foam` and 173 of `FoamUI`.
+On 2026-12-27 the first ran 60 tests, and the second ran 395 tests: 218 of `Foam` and 177 of `FoamUI`.
 
 **The models of the tests.** The tests of `FoamUI` use a farm of their own, in `swift/FoamKit/Tests/models`. The maker writes its Swift into `swift/FoamKit/Tests/FarmModel`, and those files are in git, so `swift test` needs no build first. After a change of a test model or of the maker, write them again:
 

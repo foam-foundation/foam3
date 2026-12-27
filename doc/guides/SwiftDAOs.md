@@ -77,7 +77,7 @@ FoamUI's screens do all of this. They send what waits when a screen opens, when 
 
 **What needs a connection:**
 
-- the first read of a DAO. Before it, only a new row can wait.
+- the first read of a DAO. Before it, a new row can wait, but nobody can change that row again until there is a connection.
 - a new row whose id is a number, or an id that a person types. For any other text id, the phone makes the id.
 - `removeAll` and `cmd`.
 

@@ -659,6 +659,19 @@ struct RecordTests {
     #expect(sign.data.label == "red" && !sign.isDirty)
   }
 
+  @Test func anActionKeepsWhatIsSavedWhileItRuns() async throws {
+    let sign = try await record(.VIEW)
+    let paint = Action<Sign>("paint", label: "Paint") { data, x in
+      var newer = try #require(await x.signDAO.find("t3"))
+      newer.description = "Typed by Mia"
+      _ = try await x.signDAO.put(newer)
+      data.label = "red"
+    }
+    #expect(await sign.run(paint))
+    let saved = try #require(await x.signDAO.find("t3"))
+    #expect(saved.label == "red" && saved.description == "Typed by Mia")
+  }
+
   @Test func anActionThatIsRefusedChangesNothingOnThePage() async throws {
     let sign = try await record(.VIEW)
     await shop.refuse(RemoteException(id: "a.b", message: "No."))
@@ -668,6 +681,7 @@ struct RecordTests {
       ))
     )
     #expect(sign.data.label == "rope-3" && sign.refusal != nil)
+    #expect(!sign.isDirty)
   }
 
   @Test func anActionThatSomebodyElseDidIsNotDoneAgain() async throws {

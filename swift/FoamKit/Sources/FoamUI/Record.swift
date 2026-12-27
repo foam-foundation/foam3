@@ -354,11 +354,10 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   /// The row gets its id here, so that a second try is about the same row. A
-  /// number is for the server to give. Where the row can wait, its DAO gives
-  /// the id, and the second try is the DAO's.
+  /// number is for the server to give.
   private func create() async throws -> Of {
     var new = draft
-    if !canWait, let id = Of.idInfo as? Property<String>, id.get(new).isEmpty,
+    if let id = Of.idInfo as? Property<String>, id.get(new).isEmpty,
       !isEditable(id)
     {
       id.set(&new, sent.map(id.get) ?? randomGUID())
@@ -379,7 +378,8 @@ final class Record<Of: FObject>: Draft<Of> {
     }
   }
 
-  /// The action runs on the newest row, and what it changed there is saved.
+  /// The action runs on the newest row. It can take a while, so what it changed
+  /// goes on the row that is the newest one then, as in `save`.
   @discardableResult
   func run(_ action: Action<Of>) async -> Bool {
     await work {
@@ -392,11 +392,15 @@ final class Record<Of: FObject>: Draft<Of> {
       }
       // an action that calls a service changes nothing here, but the row on the
       // server can be another one now
-      data =
-        changed.json == there.json
-        ? try await afterService(there)
-        : try await dao.put(changed)
-      draft = data
+      if changed.json == there.json {
+        data = try await afterService(there)
+        draft = data
+        return
+      }
+      (data, draft) = (there, changed)
+      // nobody typed it, so it does not stay on the page when it is not saved
+      defer { draft = data }
+      data = try await change(newest())
     }
   }
 

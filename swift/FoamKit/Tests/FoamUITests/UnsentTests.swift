@@ -31,7 +31,13 @@ private nonisolated final class Way: Box {
     self.trouble.withLock { $0 = trouble }
   }
 
-  func works() { breaks { _ in nil } }
+  func works() {
+    breaks { _ in nil }
+    failsAfterASave.withLock { $0 = false }
+  }
+
+  /// The server saves the row, and then a rule of the server fails.
+  let failsAfterASave = Mutex(false)
 
   func listen(to service: String) -> AsyncThrowingStream<DAOEvent, any Error> {
     followed.withLock { $0.append(service) }
@@ -41,7 +47,11 @@ private nonisolated final class Way: Box {
   func send(_ message: RPCMessage) async throws -> JSON {
     if let error = trouble.withLock({ $0 })(message) { throw error }
     if message.name == "getCurrentSubject" { return ["user": ["id": 7]] }
-    return try await server.send(message)
+    let answer = try await server.send(message)
+    if message.name == "put_", failsAfterASave.withLock({ $0 }) {
+      throw RemoteException(id: "foam.X", message: "A rule failed.")
+    }
+    return answer
   }
 }
 
@@ -227,6 +237,20 @@ struct UnsentTests {
     #expect(try await x.unsent.count() == 1)
   }
 
+  @Test func aSecondSaveAfterAnErrorOfTheServerMakesNoSecondRow() async throws {
+    _ = try await barn()
+    let record = Record<Barn>(newIn: "barnDAO", x: x)
+    record.draft.name = "West"
+    way.failsAfterASave.withLock { $0 = true }
+    #expect(await !record.save())
+    way.works()
+    #expect(await record.save())
+    #expect(
+      try await sam.barnDAO.where(EQ(Barn.NAME, "West")).count() == 1
+    )
+    #expect(try await x.unsent.count() == 0)
+  }
+
   @Test func aNewRowWithANumberSaysThatItNeedsAConnection() async throws {
     way.breaks()
     let record = Record<Horse>(newIn: "horseDAO", x: x)
@@ -266,6 +290,33 @@ struct UnsentTests {
     way.works()
     await x.sendUnsent()
     #expect(try await sam.barnDAO.find("north")?.description == "Closed")
+  }
+
+  /// Sam saves while the action waits for a service.
+  @Test func anActionKeepsWhatSomebodyElseChangedMeanwhile() async throws {
+    let record = try await record()
+    let rename = Action<Barn>("rename", label: "Rename") { [self] barn, x in
+      try await samDescribes("Red")
+      await x.refresh()
+      barn.name = "Main"
+    }
+    #expect(await record.run(rename))
+    let row = try #require(try await sam.barnDAO.find("north"))
+    #expect(row.name == "Main" && row.description == "Red")
+    #expect(record.data.description == "Red" && !record.isDirty)
+  }
+
+  @Test func anActionOnTheSameFieldSavesNothing() async throws {
+    let record = try await record()
+    let rename = Action<Barn>("rename", label: "Rename") { [self] barn, x in
+      try await samRenames("Sam's")
+      await x.refresh()
+      barn.name = "Main"
+    }
+    #expect(await !record.run(rename))
+    #expect(record.refusal is ChangedByOther)
+    #expect(try await sam.barnDAO.find("north")?.name == "Sam's")
+    #expect(record.draft.name == "Sam's" && !record.isDirty, "what is shown")
   }
 
   @Test func anActionThatCallsAServiceShowsWhatItDid() async throws {

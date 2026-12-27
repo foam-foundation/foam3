@@ -85,11 +85,15 @@ public struct StoreAndForwardDAO<Of: FObject>: ProxyDAO {
   }
 
   /// The cache says it. Before its first filling, the phone does not know the
-  /// row, so the server is asked. With no answer nothing waits: nobody could
-  /// say later what the person changed.
+  /// row, so the server is asked. With no answer the row counts as a new one.
+  /// When the server has it after all, a person is asked before a value there
+  /// is overwritten.
   private func start(of row: Of) async throws -> UnsentChange.Start<Of> {
     if let start = Edit.start(of: row) { return start }
-    return try await delegate.live.find(row.objectID).map { .row($0) } ?? .new
+    do {
+      let there = try await delegate.live.find(row.objectID)
+      return there.map { .row($0) } ?? .new
+    } catch  where Self.isNoAnswer(error) { return .new }
   }
 
   /// Nothing goes out, and the server's row is the newest one there is.

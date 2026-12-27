@@ -482,18 +482,18 @@ struct StoreAndForwardDAOTests {
     #expect(try await x.waiting().isEmpty, "taken back before it went out")
   }
 
-  @Test func aRowThatThePhoneNeverHadDoesNotWait() async throws {
+  @Test func aRowThatThePhoneNeverHadIsAskedAbout() async throws {
+    try await sam.describe(barn: "north", "Red")
     let x = farm.phone()
     way.breaks()
-    await #expect(throws: URLError.self) {
-      try await x.barnDAO.put(
-        Barn { ($0.id, $0.name) = ("north", "Dana's") }
-      )
-    }
-    #expect(try await x.waiting().isEmpty)
+    try await x.barnDAO.put(
+      Barn { ($0.id, $0.name) = ("north", "Dana's") }
+    )
     way.works()
     await x.sendUnsent()
-    #expect(try await sam.barn("north")?.name == "North")
+    #expect(try await x.waiting().first?.conflicts == ["name"])
+    let there = try await sam.barn("north")
+    #expect(there?.name == "North" && there?.description == "Red")
   }
 
   @Test func theSameChangeByTwoPeopleIsNoQuestion() async throws {

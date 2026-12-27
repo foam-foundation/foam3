@@ -146,7 +146,11 @@ final class RowImport<Of: FObject> {
           case is AnswerLost: .wrong(message(for: refusal))
           default: .refused(message(for: refusal))
           }
-        if refusal is URLError || refusal is AnswerLost { return }
+        if refusal is URLError || refusal is AnswerLost
+          || refusal is NeedsConnection
+        {
+          return
+        }
       }
     }
   }

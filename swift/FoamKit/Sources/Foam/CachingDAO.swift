@@ -87,9 +87,17 @@ public struct CachingDAO<Of: FObject>: ProxyDAO {
 
   @discardableResult
   public func put(_ object: Of) async throws -> Of {
-    let row = try await delegate.put(object)
-    await copy.rows.mirror(row, key: row.key)
-    return row
+    var start = Edit.start(of: object)
+    if case .unknown = start { start = await copy.start(of: object) }
+    do {
+      let row = try await Edit.starting(start, object) {
+        try await delegate.put(object)
+      }
+      return await copy.isSaved(row)
+    } catch {
+      await copy.isRefused(object.key)
+      throw error
+    }
   }
 
   public func remove(_ object: Of) async throws {
@@ -191,6 +199,32 @@ extension CachingDAO {
       return rows
     }
 
+    /// The row that a change starts from when nobody says it: the one that
+    /// the phone shows.
+    func start(of object: Of) async -> UnsentChange.Start<Of> {
+      guard (try? await rows.isLoaded()) == true else { return .unknown }
+      return (try? await rows.find(object.key)).map { .found($0) } ?? .new
+    }
+
+    /// The row to show after a save. A change that waits is laid over the row
+    /// that is here, which can be newer than the one that was saved.
+    func isSaved(_ row: Of) async -> Of {
+      if let shown = await showWaiting(row.key) { return shown }
+      await rows.mirror(row, key: row.key)
+      return row
+    }
+
+    /// A change of this row that waits already can be another one now.
+    func isRefused(_ key: String) async { _ = await showWaiting(key) }
+
+    private func showWaiting(_ key: String) async -> Of? {
+      let waiting = try? await src.unsentChanges().first { $0.objId == key }
+      let here = try? await rows.find(key)
+      guard let shown = waiting?.laid(over: here) else { return nil }
+      await rows.show(shown, key: key)
+      return shown
+    }
+
     /// Reads the source again when there is a copy of it. While it runs, a read
     /// gets the old rows.
     func refresh() async throws {
@@ -225,7 +259,7 @@ extension CachingDAO {
           await rows.startLoad()
           let all = try await src.live.select()
           try await confirm()
-          try await rows.bulkLoad(all)
+          try await rows.bulkLoad(all, unsent: src.unsentChanges())
         } while isOutdated
         (isFilled, isUnreachable) = (true, false)
       } catch {
@@ -271,10 +305,17 @@ extension CachingDAO {
     private func hear(_ event: DAOEvent) async {
       switch event {
       case .put(let json):
-        if let row = Of(json: json) { await rows.mirror(row, key: row.key) }
-      case .remove(let json): await rows.mirror(nil, key: Of.key(of: json))
+        if let row = Of(json: json) { await mirror(row, key: row.key) }
+      case .remove(let json): await mirror(nil, key: Of.key(of: json))
       case .reset: reset()
       }
+    }
+
+    /// A row that arrives, with the change of this phone that the source does
+    /// not have yet.
+    private func mirror(_ row: Of?, key: String) async {
+      let unsent = try? await src.unsentChanges().first { $0.objId == key }
+      await rows.mirror(unsent.map { $0.laid(over: row) } ?? row, key: key)
     }
 
     private func stopListening() { listening = nil }

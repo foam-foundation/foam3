@@ -203,6 +203,7 @@ public struct DAOMenus: View {
         ContentUnavailableView { Text("Nothing here yet", bundle: #bundle) }
       }
     }
+    .unsentBar()
     .keepsInStep(names)
     .environment(names)
     .task { await load() }

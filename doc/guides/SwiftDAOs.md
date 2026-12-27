@@ -1,10 +1,10 @@
-<flow name="SwiftDAOs" category="DOC/GUIDE" spid="foam" label="DAOs on the phone" accessLevel="PUBLIC_RO" description="A DAO around a DAO in Swift: a rule of your own, and a cache that also works with no connection." keywords="swift,iphone,ios,dao,cache,offline,easydao,guide,knowledge"/>
+<flow name="SwiftDAOs" category="DOC/GUIDE" spid="foam" label="DAOs on the phone" accessLevel="PUBLIC_RO" description="A DAO around a DAO in Swift: a rule of your own, a cache that works with no connection, and changes that wait on the phone until they can be sent." keywords="swift,iphone,ios,dao,cache,offline,sync,easydao,guide,knowledge"/>
 
 # DAOs on the phone
 
 ## The problem
 
-Dana stands in a barn with no signal. She wants to see the gates. An app that asks the server for each thing shows her nothing.
+Dana stands in a barn with no signal. She wants to see the gates, and to write down that one is closed. An app that asks the server for each thing can do neither.
 
 **The idea is foam3's own: a DAO goes around another DAO.** The screens ask `gateDAO`, and do not know what stands behind the name. So you add a cache, or a rule of your own, and no screen changes.
 
@@ -14,6 +14,8 @@ Dana stands in a barn with no signal. She wants to see the gates. An app that as
     v
  CachingDAO             a copy of all rows, in a file on the phone
     v
+ StoreAndForwardDAO     a change that cannot be sent waits here
+    v
  ClientDAO              sends each call to the server
 ```
 
@@ -22,7 +24,7 @@ You write this:
 ```swift
 let x = Context(box: server, models: Context.served)
   .with(EasyDAO(of: Barn.self, daoKey: "barnDAO", cache: true))
-  .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", cache: true))
+  .with(EasyDAO(of: Gate.self, daoKey: "gateDAO", cache: true, saf: true))
 ```
 
 New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=PRESENTATION) makes the app.
@@ -32,11 +34,14 @@ New here? [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=P
 | You want | Setting |
 |---|---|
 | a list that opens at once, and with no connection | `cache: true` |
+| changes with no connection as well | `cache: true, saf: true` |
 | rows that nobody changes on the phone | `readOnly: true` |
+
+`saf` stands for "store and forward", as in foam3's `EasyDAO`.
 
 A DAO without these settings asks the server each time. Leave them out for a DAO with a very large number of rows, because `cache` copies all of them.
 
-**Say who is signed in**, so that nobody sees the copy of somebody else. Give the box the id of the person:
+**`saf` needs to know who is signed in**, so that a change never goes out as somebody else. Give the box the id of the person:
 
 ```swift
 let session = randomGUID(), http = RetryBox(HTTPBox(server: url))
@@ -46,17 +51,36 @@ guard let user = try await guest.auth.login(identifier: name, password: password
 let server = SessionClientBox(http, sessionId: session, userId: user.id)
 ```
 
-When another person signs in, or the app goes to another server, the old copies are deleted before the first read. With no `userId` the phone cannot tell, so call `x.storage.clear()` yourself.
+With no `userId`, nothing waits: a save with no connection is an error, and the log says why.
 
 A list with a cache also keeps the currencies of its amounts on the phone.
 
 ## What a person sees
 
-Dana opens the list of gates with no signal, and it is there, as it was the last time. When she has a signal again, the list shows what Sam changed meanwhile.
+Dana closes the "North gate" with no signal. She saves as always, and the row gets a mark. At the desk, Sam renames the gate to "Main gate". When Dana has a signal again, her change goes out by itself. Both now see "Main gate", closed.
 
-FoamUI's screens do this. They read the copies again when the person comes back to the app or pulls the list, and when the connection is back.
+If both changed the same thing, nobody's work is overwritten. The app asks:
 
-**A change needs a connection.** With no signal, a save says so, and what Dana typed stays in the form. She can save again later.
+![On the left a list of gates with a bar that says that 1 change needs an answer, and a mark on one row. On the right the page Not sent yet, with the value of both people and the buttons Keep mine and Take theirs](images/swift-daos-unsent.png)
+
+| What happened | What the app does |
+|---|---|
+| two people changed different properties | both changes stay |
+| two people changed the same property | it asks |
+| one person deleted the row, and the other one changed it | it asks |
+| the answer to a save got lost | it looks at the server's row, and does not send the change twice |
+| the server refuses a change | the change waits with the server's reason. The other changes still go out |
+| a gate belongs to a new barn, and the barn is not sent yet | the gate waits for the barn |
+| the person discards or deletes that new barn | it asks about the gate |
+
+FoamUI's screens do all of this. They send what waits when a screen opens, when the person comes back to the app or pulls the list, and when the connection is back. While the app is closed, nothing is sent.
+
+**What needs a connection:**
+
+- a new row whose id is a number, or an id that a person types. For any other text id, the phone makes the id.
+- `removeAll` and `cmd`.
+
+**One case can surprise you.** Dana makes a gate, the server saves it, and the answer gets lost. Before Dana's phone tries again, Sam deletes the gate. The phone cannot tell a deleted row from one that never arrived, so it makes the gate again.
 
 ## A rule of your own
 
@@ -97,11 +121,32 @@ try await x.gateDAO.where(EQ(Gate.BARN_ID, "2")).removeAll()
 
 ## An app with screens of its own
 
-It calls `refresh` when it opens and when the connection is back. The copies are then read again, and a DAO that gives no answer keeps its copy:
+It calls `refresh` when it opens and when the connection is back:
 
 ```swift
-await x.refresh()
+if let problem = await x.refresh() { print("The server gave no answer:", problem) }
 ```
+
+It finds the waiting changes in `x.unsent`, which is a DAO too:
+
+```swift
+for change in try await x.unsent.select() where change.waitsFor == .CONFLICT {
+  print(change.conflicts, change.wanted, change.theirs)
+  try await change.keepMine(x)
+}
+```
+
+The other answers are `takeTheirs(x)`, `sendAgain(x)` and `giveUp(x)`.
+
+To save an edit, say which row the person started from. Without it, the app compares with the row that the phone has at that moment. An old row in your hand would then undo what Sam changed since you read it:
+
+```swift
+var edited = gate
+edited.name = "Main gate"
+try await x.gateDAO.put(edited, startedFrom: gate)
+```
+
+With `saf` and no `cache`, the phone has no row to compare with, so it takes the row that the server has at that moment. With no connection, the app asks about each difference later.
 
 ## When a person signs out
 
@@ -109,7 +154,7 @@ await x.refresh()
 x.storage.clear()
 ```
 
-This deletes the copies. The files are locked with the phone, and are in no backup.
+This deletes the copies. Changes that were not sent stay on the phone, and only the same person on the same server sees them again. Files of both kinds are locked with the phone, and are in no backup.
 
 ## The same names as in foam3
 
@@ -118,6 +163,7 @@ This deletes the copies. The files are locked with the phone, and are in no back
 | `ClientDAO`, `ProxyDAO`, `MDAO`, `ReadOnlyDAO` | the same | an `MDAO` has no indexes |
 | `CachingDAO` | the same | its copy stays on the phone when the app ends |
 | `JDAO`, `F3FileJournal` | the same | the same format of the file |
+| `StoreAndForwardDAO` | the same | it sends only what the person changed, and it asks when two people changed the same |
 | `EasyDAO` | the same | it has the settings for a phone. Those for a server, such as `authorize`, stay on the server |
 
 ## Where to go next

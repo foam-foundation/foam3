@@ -125,7 +125,9 @@ struct UnitValueTests {
 
   @Test func aListHasTheAmountAndNoFilterForIt() {
     let bill = Self.bill("a", 1250, "CAD")
-    #expect(RowSummary(object: bill).others.map(\.name) == ["price"])
+    #expect(
+      RowSummary(object: bill, daoKey: "").others.map(\.name) == ["price"]
+    )
     #expect(Bill.PRICE.filterKind == nil)
     #expect(Bill.PRICE.text(in: bill) == nil, "1250 is not what it costs")
   }

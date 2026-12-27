@@ -17,8 +17,9 @@ public struct Context: Sendable {
   /// signs the person out calls its `clear`, and makes a new context for the
   /// next one.
   public let storage: FileSystemStorage
-  /// nil when nobody knows who is signed in.
-  let session: SessionCheck?
+  /// Sends the changes that wait on the phone. nil when nobody knows who is
+  /// signed in.
+  let sender: Sender?
 
   public init(
     box: any Box,
@@ -32,9 +33,9 @@ public struct Context: Sendable {
       storage.belong(
         to: FileSystemStorage.Owner(userId: userId, address: box.address)
       )
-      session = SessionCheck(box: box, userId: userId, storage: storage)
+      sender = Sender(box: box, userId: userId, storage: storage)
     } else {
-      session = nil
+      sender = nil
     }
   }
 
@@ -57,13 +58,31 @@ public struct Context: Sendable {
     return x
   }
 
-  /// Reads again every DAO that the phone has a copy of. FoamUI's screens call
-  /// it, and an app with its own screens calls it when it opens and when the
-  /// connection is back. A DAO that gives no answer keeps its copy.
-  public func refresh() async {
+  /// The changes of this person that the server does not have yet, for all
+  /// DAOs with `saf`. A screen can query it and listen to it as to any other
+  /// DAO. What a person decides about one is a method of `UnsentChange`.
+  public var unsent: any DAO<UnsentChange> {
+    ReadOnlyDAO(delegate: sender?.list.rows ?? MDAO())
+  }
+
+  /// Sends the changes that wait. FoamUI's screens call it, and an app with
+  /// its own screens calls `refresh`. It answers with the error when the
+  /// server gave no answer, such as a session that ended: then the changes
+  /// wait until the person signs in.
+  @discardableResult
+  public func sendUnsent() async -> (any Error)? { await sender?.resume() }
+
+  /// Sends the changes that wait, and reads again every DAO that the phone has
+  /// a copy of. An app calls it when it opens and when the connection is back.
+  /// A DAO that gives no answer keeps its copy. The answer is that of
+  /// `sendUnsent`.
+  @discardableResult
+  public func refresh() async -> (any Error)? {
+    async let end = sendUnsent()
     await withTaskGroup { group in
       for dao in daos.values { group.addTask { try? await dao.refresh() } }
     }
+    return await end
   }
 
   /// Fills each copy on the phone that is still empty or can be old. FoamUI's
@@ -102,7 +121,10 @@ public struct Context: Sendable {
 
   /// The files are of one person, so somebody has to know who that is.
   private var keepsAnswers: Bool {
-    session != nil && daos.values.contains { $0.traits.contains(.cache) }
+    sender != nil
+      && daos.values.contains {
+        !$0.traits.isDisjoint(with: [.cache, .saf])
+      }
   }
 
   /// The DAO under a daoKey: the one that the app put there, or the server's.

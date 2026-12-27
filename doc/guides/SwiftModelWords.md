@@ -595,5 +595,5 @@ Between the other lines of the build stand these:
 ## Where to go next
 
 - [A first iPhone app from a FOAM model](#flow_/SwiftFirstApp?flowMode=PRESENTATION): make the app that this page builds on.
-- [DAOs on the phone](#flow_/SwiftDAOs?flowMode=PRESENTATION): a cache that also works with no connection, and a rule of your own.
+- [DAOs on the phone](#flow_/SwiftDAOs?flowMode=PRESENTATION): a cache, changes with no connection, and a rule of your own.
 - [How the Swift support works inside](#flow_/SwiftInside?flowMode=PRESENTATION): the maker, the functions of the model on the phone, and the tests.

@@ -20,7 +20,8 @@ public actor MemoryBox: Box {
 
   public nonisolated let userId: Int?
 
-  /// - userId: who is signed in. What the phone keeps belongs to them.
+  /// - userId: who is signed in. Changes can wait for a connection only when
+  ///   somebody is.
   public init(_ rows: [String: [any FObject]] = [:], userId: Int? = nil) {
     self.userId = userId
     daos = rows.mapValues { rows in

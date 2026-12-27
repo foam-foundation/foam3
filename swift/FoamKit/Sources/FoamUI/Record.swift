@@ -178,6 +178,7 @@ final class Record<Of: FObject>: Draft<Of> {
   /// server can still have the row: the answer got lost.
   @ObservationIgnored private var sent: Of?
   @ObservationIgnored private var isRemoved = false
+  let daoKey: String
   private let dao: any DAO<Of>
   private let live: any DAO<Of>
   private let allows: Set<Permission>
@@ -192,6 +193,7 @@ final class Record<Of: FObject>: Draft<Of> {
     allows: Set<Permission> = Set(Permission.allCases),
     relationship: (any RelationshipOfRecord)? = nil
   ) {
+    self.daoKey = daoKey
     self.relationship = relationship
     dao = x.dao(daoKey)
     self.allows = allows.possible(in: dao)
@@ -237,11 +239,25 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   func readPermissions() async {
-    async let update = x.has(.update, on: Of.self, id: data.key, within: allows)
-    async let remove = x.has(.remove, on: Of.self, id: data.key, within: allows)
+    async let update = x.has(
+      .update,
+      on: Of.self,
+      id: data.key,
+      within: allows,
+      orUnknown: canWait
+    )
+    async let remove = x.has(
+      .remove,
+      on: Of.self,
+      id: data.key,
+      within: allows,
+      orUnknown: canWait
+    )
     (canUpdate, canRemove) = (await update, await remove)
   }
 
+  /// A change waits on the phone while there is no connection.
+  private var canWait: Bool { dao.traits.contains(.saf) }
   /// The person only reads, and nothing is on its way.
   var isSettled: Bool { mode == .VIEW && !isBusy }
 
@@ -279,14 +295,16 @@ final class Record<Of: FObject>: Draft<Of> {
 
   /// A changed row goes on top of the newest one, so what somebody else changed
   /// meanwhile in another field stays. In the same field nothing is saved: the
-  /// form goes on from the newest row, and the next save is a choice.
+  /// form goes on from the newest row, and the next save is a choice. A DAO
+  /// with `saf` does all that by itself, also later, when there is a connection
+  /// again: it gets the row that the person started from.
   @discardableResult
   func save() async -> Bool {
     await work {
       relationship?.adaptTarget(&draft)
       if mode == .EDIT {
-        data = try await change(newest())
-      } else if let sent, let there = try await live.find(sent.key) {
+        data = try await canWait ? changeLater() : change(newest())
+      } else if !canWait, let sent, let there = try await live.find(sent.key) {
         // it did arrive, so what the person typed since then is a change of it
         (data, mode, mayBeSaved, isUnlinked) = (
           sent, .EDIT, false,
@@ -308,6 +326,10 @@ final class Record<Of: FObject>: Draft<Of> {
   private func newest() async throws -> Of {
     guard let there = try await live.find(data.key) else { throw RowIsGone() }
     return there
+  }
+
+  private func changeLater() async throws -> Of {
+    isDirty ? try await dao.put(typed(over: data), startedFrom: data) : data
   }
 
   /// The row with what the person typed on it.
@@ -341,12 +363,12 @@ final class Record<Of: FObject>: Draft<Of> {
       id.set(&new, sent.map(id.get) ?? randomGUID())
       sent = new
     }
-    do { return try await dao.put(new) } catch
+    do { return try await dao.put(new, startedFrom: nil) } catch
       where !isSurelyNotSaved(error)
     {
       mayBeSaved = true
       throw new[Of.untypedID].isUnset ? AnswerLost() : error
-    }
+    } catch is URLError where canWait { throw NeedsConnection() }
   }
 
   func remove() async -> Bool {
@@ -357,10 +379,11 @@ final class Record<Of: FObject>: Draft<Of> {
   }
 
   /// The action runs on the newest row, and what it changed there is saved.
+  /// Where a change can wait, that is the newest row on the phone.
   @discardableResult
   func run(_ action: Action<Of>) async -> Bool {
     await work {
-      let there = try await newest()
+      let there = try await canWait ? newestHere() : newest()
       var changed = there
       // somebody else may have done it meanwhile: then the page shows that, and
       // the button goes
@@ -371,15 +394,20 @@ final class Record<Of: FObject>: Draft<Of> {
       // server can be another one now
       data =
         changed.json == there.json
-        ? try await afterService() : try await dao.put(changed)
+        ? try await afterService(there)
+        : try await dao.put(changed, startedFrom: there)
       draft = data
     }
   }
 
-  private func afterService() async throws -> Of {
+  private func newestHere() async -> Of {
+    (try? await dao.find(data.key)) ?? data
+  }
+
+  private func afterService(_ row: Of) async throws -> Of {
     // without an answer the copy stays as it is
     if dao.traits.contains(.cache) { try? await dao.refresh() }
-    return try await newest()
+    return try await canWait ? newestHere() : newest()
   }
 
   @discardableResult
@@ -406,15 +434,23 @@ final class Record<Of: FObject>: Draft<Of> {
 
 extension Context {
   /// Whether the list offers it and the person has the permission.
+  /// - isOffered: the answer when nobody knows. The server checks each change
+  ///   as well, so one that can wait is offered with no connection.
   func has<Of: FObject>(
     _ permission: Permission,
     on _: Of.Type,
     id: String? = nil,
-    within allowed: Set<Permission>
+    within allowed: Set<Permission>,
+    orUnknown isOffered: Bool = false
   ) async -> Bool {
     guard allowed.contains(permission) else { return false }
-    let name = Of.classInfo.permission(permission.rawValue, id: id)
-    return (try? await check(name)) ?? false
+    do {
+      return try await check(
+        Of.classInfo.permission(permission.rawValue, id: id)
+      )
+    } catch let error as RemoteException {
+      return error.isSignedOut && isOffered
+    } catch { return isOffered && !(error is CancellationError) }
   }
 
   /// Whether the person can make a new row, and link it to the record of the
@@ -427,7 +463,12 @@ extension Context {
   ) async -> Bool {
     let dao: any DAO<Of> = dao(daoKey)
     guard !Of.classInfo.isAbstract,
-      await has(.create, on: Of.self, within: allowed.possible(in: dao))
+      await has(
+        .create,
+        on: Of.self,
+        within: allowed.possible(in: dao),
+        orUnknown: dao.traits.contains(.saf)
+      )
     else { return false }
     guard let relationship else { return true }
     return (try? await relationship.canAdd(self)) ?? false

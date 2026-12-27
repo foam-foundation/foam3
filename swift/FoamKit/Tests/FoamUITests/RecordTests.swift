@@ -435,7 +435,11 @@ struct RecordTests {
         "12", 11, 3, "Every post is painted in spring."
       )
     }
-    #expect(RowSummary(object: post).others.map(\.name) == ["type", "text"])
+    #expect(
+      RowSummary(object: post, daoKey: "").others.map(\.name) == [
+        "type", "text"
+      ]
+    )
   }
 
   @Test func usersAreSortedByTheirNameAndNotByTheirId() async {

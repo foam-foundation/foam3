@@ -152,7 +152,9 @@ It has no permissions. When a screen asks whether a person may do something, it 
 
 **The rows on the phone.** A `JDAO` writes them to a file in the format of a foam3 journal. `CachingDAO` fills it when the app opens, and replaces all rows in one step. So a row that was deleted on the server goes away here too.
 
-**The person.** The files belong to one person on one server. When another person signs in, the copies are deleted. A server that forgot the session answers as well, for its anonymous user, who sees other rows. So `SessionCheck` asks whose session it is before a copy takes new rows.
+**The changes that wait.** A `StoreAndForwardDAO` adds each change to `x.unsent`: the row as the phone had it, and the row as the person wants it. `Sender` sends them. For each one it reads the server's row, puts only the changed properties on it, and saves that. When it cannot do that without a guess, the change waits for a person, and `waitsFor` says for what. An error of the server that says nothing about the row is tried 5 times first.
+
+**The person.** The files belong to one person. When another person signs in, the copies are deleted, and the changes of the first one stay hidden and unsent.
 
 **A limit.** Somebody else can save between the moment when the phone reads the server's row and the moment when it saves. Then the last save wins, as in foam3's web client.
 
@@ -174,7 +176,7 @@ Two answers differ between a server and the phone:
 
 One thing is good to know before you change the form. It keeps two rows: the one that was read, and the one that the person types in. Only the changed fields go to the server, so a change that somebody else made in another field stays.
 
-When somebody else changed the same field, the form says so, and the next Save is the person's choice.
+When somebody else changed the same field, the form says so, and the next Save is the person's choice. With `saf`, the form compares with the row that the phone has. What the phone did not know yet is found when the change goes out, and then the page "Not sent yet" asks.
 
 ## 6. How it is tested
 
@@ -193,7 +195,7 @@ node --test tools/swift/*.test.js
 (cd swift/FoamKit && swift test)
 ```
 
-On 2026-12-27 the first ran 60 tests, and the second ran 280 tests: 130 of `Foam` and 150 of `FoamUI`.
+On 2026-12-27 the first ran 60 tests, and the second ran 395 tests: 218 of `Foam` and 177 of `FoamUI`.
 
 **The models of the tests.** The tests of `FoamUI` use a farm of their own, in `swift/FoamKit/Tests/models`. The maker writes its Swift into `swift/FoamKit/Tests/FarmModel`, and those files are in git, so `swift test` needs no build first. After a change of a test model or of the maker, write them again:
 
@@ -214,6 +216,7 @@ No test draws a screen. So after a change in `FoamUI`, look at it on a simulator
 | "The build says that the phone cannot run this function" | the function in the model, then `tools/swift/modelFunctions.js` |
 | "The check is on the web and not on the phone" | the log of the phone (part 2) |
 | "The server says no" | `Box.swift`, and the permission of the person |
+| "My change is not on the server" | the page "Not sent yet", then `Sender.swift` and `StoreAndForwardDAO.swift` |
 | "The list shows an old row" | `CachingDAO.swift` |
 | "The number of rows is wrong" | `mlang.swift` for what goes to a server and for the answer in memory, then `MDAO.swift` |
 

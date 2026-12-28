@@ -17,9 +17,20 @@ public protocol FoamValue: Hashable, Sendable {
   /// The value as a model function in JavaScript gets it, with the class of
   /// every date and enum in it.
   var inModelFunction: JSON { get }
+  /// Whether two stored values are the same value of this type. Their texts can
+  /// differ: a server writes `1.0` for `1`, and may leave a default out of a
+  /// nested record.
+  static func areSame(_ a: JSON, _ b: JSON) -> Bool
 }
 
 extension FoamValue {
+  public static func areSame(_ a: JSON, _ b: JSON) -> Bool {
+    if a == b { return true }
+    // two values that this app cannot read are not the same because of that
+    guard let a = Self(json: a), let b = Self(json: b) else { return false }
+    return a == b
+  }
+
   public var inQuery: JSON { json }
   public var inModelFunction: JSON { inQuery }
 }
@@ -27,6 +38,23 @@ extension FoamValue {
 extension JSON: FoamValue {
   public init?(json: JSON) { self = json }
   public var json: JSON { self }
+
+  public static func areSame(_ a: JSON, _ b: JSON) -> Bool {
+    switch (a, b) {
+    case (.array(let a), .array(let b)):
+      return a.count == b.count && zip(a, b).allSatisfy(areSame)
+    case (.object(let a), .object(let b)):
+      return Set(a.keys).union(b.keys).allSatisfy {
+        areSame(a[$0] ?? .null, b[$0] ?? .null)
+      }
+    default:
+      if a == b { return true }
+      guard let a = Double(json: a), let b = Double(json: b) else {
+        return false
+      }
+      return a == b
+    }
+  }
 }
 
 extension String: FoamValue {
@@ -91,6 +119,11 @@ extension Array: FoamValue where Element: FoamValue {
     self = list.compactMap(Element.init(json:))
   }
 
+  public static func areSame(_ a: JSON, _ b: JSON) -> Bool {
+    guard case .array(let a) = a, case .array(let b) = b else { return a == b }
+    return a.count == b.count && zip(a, b).allSatisfy(Element.areSame)
+  }
+
   public var json: JSON { .array(map(\.json)) }
   public var inModelFunction: JSON { .array(map(\.inModelFunction)) }
 }
@@ -104,6 +137,10 @@ extension Optional: FoamValue where Wrapped: FoamValue {
     } else {
       return nil
     }
+  }
+
+  public static func areSame(_ a: JSON, _ b: JSON) -> Bool {
+    a.isNull || b.isNull ? a == b : Wrapped.areSame(a, b)
   }
 
   public var json: JSON { self?.json ?? .null }

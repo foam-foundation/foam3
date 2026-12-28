@@ -521,7 +521,9 @@ struct FileTests {
   }
 
   @Test func aNarrowRowShowsNoBareYesAndNoBareNumber() {
-    #expect(RowSummary(object: stalls[0]).others.map(\.name) == ["kind"])
+    #expect(
+      RowSummary(object: stalls[0], daoKey: "").others.map(\.name) == ["kind"]
+    )
   }
 
   @Test func aNumberIsReadAsItsCountryWritesItOrNotAtAll() {

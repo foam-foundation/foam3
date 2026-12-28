@@ -180,6 +180,12 @@ struct SectionedForm<Of: FObject, More: View>: View {
           }.foregroundStyle(.red).id(Self.refusal)
           SignInButton(problem: refusal)
         }
+        if let record, record.mode == .VIEW {
+          UnsentSection(daoKey: record.daoKey, key: record.data.key) {
+            await record.load()
+            onChange()
+          }
+        }
         ForEach(draft.sections, id: \.offset) { _, section in
           let shown = section.properties.filter(isShown),
             actions =

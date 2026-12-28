@@ -67,6 +67,10 @@ struct AdapterDAO<Of: FObject, Delegate: DAO>: DAO {
 
   func refresh() async throws { try await delegate.refresh() }
 
+  func unsentChanges() async throws -> [UnsentChange] {
+    try await delegate.unsentChanges()
+  }
+
   var traits: DAOTraits { delegate.traits }
 
   func cmd(_ command: JSON) async throws -> JSON {

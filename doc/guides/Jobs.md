@@ -291,12 +291,11 @@ which checks after each line of output.
 
 ## What survives a restart
 
-- **Jobs don't.** `jobDAO` keeps them in memory only (`NO_JOURNAL`): a job is
+- **Jobs are lost.** `jobDAO` keeps them in memory only (`NO_JOURNAL`): a job is
   work in flight, not a record. After a restart, the job and its Output are
   gone, and a job that was running has stopped.
-- **Checkpoints do.** `batchRecordDAO` is journaled, in `batchRecords` (see
-  [Journal files](JournalFiles.md)). Submit
-  the `BatchJob` again with the same run key, and it continues where it
-  stopped.
-- **What the work stores does,** if it stores it in a journaled DAO. Results
-  worth keeping belong there, not in the job's Output.
+- **Checkpoints are kept.** `batchRecordDAO` is journaled, in `batchRecords` (see
+  [Journal files](JournalFiles.md)). Submit the `BatchJob` again with the same
+  run key, and it continues where it stopped.
+- **What the job stored in a journaled DAO is kept.** What a job produces
+  depends on the job; if you need to keep it, store it in a journaled DAO.

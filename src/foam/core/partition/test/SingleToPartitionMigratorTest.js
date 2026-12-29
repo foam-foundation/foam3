@@ -19,11 +19,16 @@ foam.CLASS({
     'foam.core.partition.test.PartitionStrRecord',
     'foam.dao.ArraySink',
     'foam.dao.DAO',
+    'foam.dao.F3FileJournal',
     'foam.dao.java.JDAO',
     'foam.lang.FObject',
     'foam.lang.X',
     'foam.mlang.sink.Count',
+    'java.io.BufferedWriter',
     'java.io.File',
+    'java.io.IOException',
+    'java.io.StringWriter',
+    'java.nio.file.Files',
     'java.util.HashMap',
     'java.util.Map',
     'static foam.mlang.MLang.COUNT'
@@ -46,6 +51,82 @@ foam.CLASS({
         testMigrateCapturesIdMap(x);
         testPartialMigrationGuard(x);
         testMigrateMultiLevel(x);
+        testDestinationFailure(x, "write");
+        testDestinationFailure(x, "flush");
+        testDestinationFailure(x, "version");
+        testMalformedSource(x);
+      `
+    },
+    {
+      name: 'testMalformedSource',
+      args: 'X x',
+      type: 'Void',
+      javaCode: `
+        X tx = newStorageContext(x);
+        FileSystemStorage fs = tx.get(FileSystemStorage.class);
+        try {
+          Files.write(fs.get("legacy").toPath(), java.util.List.of(
+            "c({id:\\"41\\",bucket:5})", "p({not valid JSON})", "c({id:\\"42\\",bucket:5})"));
+        } catch ( IOException e ) {
+          throw new RuntimeException(e);
+        }
+        PartitionedDAO target = new PartitionedDAO(tx, PartitionStrRecord.getOwnClassInfo(),
+          "target/", PartitionStrRecord.BUCKET);
+        target.migrateFrom(tx, "legacy");
+        test(fs.get("legacy.migrated").isFile(), "A malformed source entry still permits migration");
+        PartitionedDAO cold = new PartitionedDAO(tx, PartitionStrRecord.getOwnClassInfo(),
+          "target/", PartitionStrRecord.BUCKET);
+        test(cold.find_(tx, "5~41") != null && cold.find_(tx, "5~42") != null,
+          "Records on both sides of the malformed entry survive cold replay");
+      `
+    },
+    {
+      name: 'testDestinationFailure',
+      args: 'X x, String stage',
+      type: 'Void',
+      javaCode: `
+        X tx = newStorageContext(x);
+        String legacy = "source";
+        FileSystemStorage fs = tx.get(FileSystemStorage.class);
+        DAO source = new JDAO(tx, PartitionStrRecord.getOwnClassInfo(), legacy);
+        seedRec(tx, source, 41, 5);
+        long bytes = fs.get(legacy).length();
+        IOException failure = new IOException("Injected " + stage + " failure");
+        PartitionedDAO target = new PartitionedDAO(tx, source.getOf(), "target/", PartitionStrRecord.BUCKET) {
+          @Override
+          public DAO createDAO(String part) {
+            JDAO leaf = (JDAO) super.createDAO(part);
+            leaf.setWriteVersionOnFirstPut("version".equals(stage));
+            ((F3FileJournal) leaf.getJournal()).setWriter(new BufferedWriter(new StringWriter()) {
+              @Override
+              public void write(int c) throws IOException {
+                if ( "write".equals(stage) ) throw failure;
+                super.write(c);
+              }
+
+              @Override
+              public void flush() throws IOException {
+                if ( ! "write".equals(stage) ) throw failure;
+                super.flush();
+              }
+            });
+            return leaf;
+          }
+        };
+
+        boolean rejected = false;
+        try {
+          target.migrateFrom(tx, legacy);
+        } catch ( RuntimeException e ) {
+          rejected = e.getCause() == failure;
+        }
+        test(rejected, stage + " failure reaches the migration caller with the original cause");
+        boolean stored = target.find_(tx, "5~41") != null;
+        test("version".equals(stage) ? ! stored : stored, stage + " failure occurs at the expected write stage");
+        test(bytes > 0 && fs.get(legacy).length() == bytes && ! fs.get(legacy + ".migrated").exists(),
+          stage + " failure leaves the original source unarchived");
+        test(new JDAO(tx, source.getOf(), legacy).find_(tx, "41") != null,
+          stage + " failure leaves the source replayable");
       `
     },
     {

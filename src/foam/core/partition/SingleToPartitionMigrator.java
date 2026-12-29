@@ -8,6 +8,7 @@ package foam.core.partition;
 
 import foam.core.fs.Storage;
 import foam.core.logger.Loggers;
+import foam.dao.AbstractF3FileJournal;
 import foam.dao.AbstractSink;
 import foam.dao.DAO;
 import foam.dao.java.JDAO;
@@ -43,6 +44,7 @@ public class SingleToPartitionMigrator {
     // stamps the composite id. The migrator no longer recomputes the partition
     // itself (that only ever modelled the top level and broke on multi-level
     // targets); it just counts the records put_ accepts.
+    X writeX = x.put(AbstractF3FileJournal.REQUIRE_JOURNAL_WRITE, true);
     final foam.lang.PropertyInfo idProp = target.getIdProperty();
     final boolean strId = idProp != null && String.class.equals(idProp.getValueClass());
     final long[] migrated = { 0L };
@@ -54,7 +56,7 @@ public class SingleToPartitionMigrator {
         // Only String-id models get restamped (the per-partition seqNo); capture
         // the id change so references held by other DAOs can be rewritten.
         String oldId = strId ? (String) idProp.f(record) : null;
-        FObject stored = writeTarget.put_(x, record);
+        FObject stored = writeTarget.put_(writeX, record);
         String newId = strId ? (String) idProp.f(stored) : null;
         if ( ! SafetyUtil.isEmpty(oldId) && ! oldId.equals(newId) ) {
           idMap.put(oldId, newId);
@@ -170,7 +172,8 @@ public class SingleToPartitionMigrator {
     // pre-flight guard reports loudly as a partial migration on the next boot.
     if ( daoKey != null && ! idMap.isEmpty() ) {
       try {
-        if ( ! new ReferenceMigrator(daoKey).fixReferences(x, idMap) ) {
+        X writeX = x.put(AbstractF3FileJournal.REQUIRE_JOURNAL_WRITE, true);
+        if ( ! new ReferenceMigrator(daoKey).fixReferences(writeX, idMap) ) {
           Loggers.logger(x, this).warning("Reference fixup incomplete; NOT archiving.");
           return;
         }

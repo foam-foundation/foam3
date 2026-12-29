@@ -235,7 +235,7 @@ In this current implementation setDelegate must be called last.`,
       name: 'put_',
       javaCode: `
         if ( getWriteVersionOnFirstPut() ) {
-          ((F3FileJournal) getJournal()).writeVersion(getX(), getVersion());
+          ((F3FileJournal) getJournal()).writeVersion(x, getVersion());
           setWriteVersionOnFirstPut(false);
         }
         return getJournal().put(x, "", getDelegate(), obj);

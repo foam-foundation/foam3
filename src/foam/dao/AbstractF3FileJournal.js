@@ -59,6 +59,9 @@ foam.CLASS({
   ],
 
   javaCode: `
+    // A migration archives its only source after the last successful put.
+    public static final String REQUIRE_JOURNAL_WRITE = "foam.dao.requireJournalWrite";
+
     protected static Pattern COMMENT = Pattern.compile("(/\\\\*([^*]|[\\\\r\\\\n]|(\\\\*+([^*/]|[\\\\r\\\\n])))*\\\\*+/)|(//.*)");
 
     protected static ThreadLocal<JSONFObjectFormatter> formatter = new ThreadLocal<JSONFObjectFormatter>() {
@@ -373,6 +376,9 @@ try {
           writer.newLine();
           writer.flush();
         } catch (Throwable t) {
+          if ( Boolean.TRUE.equals(x.get(REQUIRE_JOURNAL_WRITE)) ) {
+            throw new IllegalStateException("Journal version write failed for " + getFilename(), t);
+          }
           t.printStackTrace();
           getLogger().error("Failed to write version", version);
         }
@@ -387,8 +393,10 @@ try {
         final ClassInfo            of  = dao.getOf();
         final JSONFObjectFormatter fmt = getFormatter(x);
 
-        getLine().enqueue(new foam.util.concurrent.AbstractAssembly() {
+        final boolean required = Boolean.TRUE.equals(x.get(REQUIRE_JOURNAL_WRITE));
+        var job = new foam.util.concurrent.AbstractAssembly() {
           FObject old;
+          Throwable failure;
 
           public Object[] requestLocks() {
             return new Object[] { id };
@@ -407,6 +415,7 @@ try {
                 fmt.output(obj, of);
               }
             } catch (Throwable t) {
+              failure = t;
               getLogger().error("Failed to format put", of.getId(), "id", id, t);
               fmt.reset();
             }
@@ -423,14 +432,26 @@ try {
                 fmt.builder(),
                 getMultiLineOutput() ? "\\n" : "",
                 SafetyUtil.isEmpty(prefix) ? "" : prefix + ".");
-              if ( isLast ) getWriter().flush();
+              if ( required || isLast ) getWriter().flush();
             } catch (Throwable t) {
+              failure = t;
               getLogger().error("Failed to write put", of.getId(), "id", id, t);
             } finally {
               fmt.reset();
             }
           }
-        });
+        };
+        getLine().enqueue(job);
+        // SyncAssemblyLine logs exceptions from endJob. Check the result here,
+        // before the caller counts an in-memory update as a journaled row.
+        if ( required ) {
+          if ( ! job.getIsCompleted() ) {
+            throw new IllegalStateException("Journal write still pending for " + getFilename());
+          }
+          if ( job.failure != null ) {
+            throw new IllegalStateException("Journal put failed for " + getFilename(), job.failure);
+          }
+        }
 
         return obj;
       `

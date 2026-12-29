@@ -133,6 +133,8 @@ Scripts runs: the code has `x`, the context, and `print()`, as it would there.
 What it prints goes to the job's Output, one line at a time. `language` is
 `BEANSHELL` by default, or `JSHELL`. JavaScript isn't supported as it runs only on the browser, so a `ScriptJob` with `language` set to JavaScript fails.
 
+BeanShell is an interpreted, Java-like scripting language. It is more convenient to code in because you don't need to declare types or perform casts, but it runs much more slowly. JShell is real, compiled Java, so you don't get those shortcuts, but you do get Java's full performance. You can still prototype in BeanShell, but if performance matters, convert the script to JShell afterward.
+
 ```java
 ScriptJob job = new ScriptJob(x);
 job.setTitle("ten-steps");

@@ -3,6 +3,8 @@
 # Job
 
 Server-side execution of long-running, client-initiated tasks, with pollable status.
+Choosing a kind of job (`ScriptJob`, `ShellJob`, `PythonJob`, `BatchJob`), checkpoints and
+suspend: see [the Jobs guide](../../../../doc/guides/Jobs.md).
 
 A task submitted through `DAO.cmd()` runs inside the caller's request and is bounded by the
 gateway's one-minute timeout. Work that does not care about that limit — a large match, an

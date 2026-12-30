@@ -74,6 +74,7 @@ foam.CLASS({
 
         e.enableClass(this.myClass('error'), this.error$);
         e.enableClass(this.myClass('blockHidden'), this.shown$.map(s => ! s));
+        e.parentNode.enableClass(this.myClass('softSelected'), this.softSelected$.map(s => s == this));
         e.parentNode.enableClass(this.myClass('dependent'), dependent$);
         e.tooltip$ = this.error$;
         e.tag(this.ReadWriteView, { data$: this.flowName$ });

@@ -24,7 +24,7 @@ foam.CLASS({
     << table td {
       display: flex;
       justify-content: space-between;
-      padding: 10px 8px;
+      padding: 6px 6px;
       align-items: center;
       cursor: pointer;
       border: 1px solid $borderLight;

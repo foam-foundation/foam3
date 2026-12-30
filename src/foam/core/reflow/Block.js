@@ -23,10 +23,14 @@ foam.CLASS({
 
   css: `
     << {
-      padding: 4px;
+      border: 2px solid rgba(0,0,0,0);
     }
-    <<:not(<<hidePrompts) {
-      border-bottom: 1px solid $borderLight;
+    <<softSelected {
+      border: 2px solid $primary100 !important;
+      background: $primary50 !important;
+    }
+    << {
+      padding: 0;
     }
     <<output {
       overflow-x: auto;
@@ -55,7 +59,7 @@ foam.CLASS({
       overflow-y: hidden;
     }
     <<.expanded > <<toolbar {
-      padding: 0 0 0.8rem 16px;
+      padding: 0 0 0.8rem 8px;
     }
     <<content:has(> .foam-u2-Element-hidden) {
       display: none;
@@ -231,9 +235,16 @@ foam.CLASS({
     },
 
     function render() {
-      this.on('click', this.onClick);
-      this.addClass('block');
-      this.enableClass(this.myClass('hidePrompts'), this.showPrompts$.not());
+      let self = this;
+
+      this.
+        on('mouseover',   () => self.softSelected = this).
+        on('mouseout',    () => self.softSelected = null).
+        on('click', this.onClick).
+        addClass('block').
+        enableClass(this.myClass('softSelected'), this.softSelected$.map(s => s == self));
+      //      this.enableClass(this.myClass('hidePrompts'), this.showPrompts$.not());
+      this.addClass(this.myClass('hidePrompts'));
       this.title.add(this.flowName$);
       this.rightSection.start(this.DEL, { label: '' }).
         // Moving the childLock check to del's isAvailable here will
@@ -243,7 +254,7 @@ foam.CLASS({
       this.SUPER();
       this.initCSSProps(this.content);
       if ( ! this.padding_st )
-        this.padding_st = '16px';
+        this.padding_st = '0 8px';
     },
 
     function addValue(o, skipOutput) {
@@ -280,7 +291,6 @@ foam.CLASS({
       // If it exists, delegate to value's treeCellFormatter
       if ( this.TreeCellFormatter.isInstance(this.value) ) {
         this.value.treeCellFormatter(e);
-
       } else { // Otherwise, get the block's icon from its command
         e.add(this.slot(function(blockIcon) {
           if ( blockIcon.startsWith("/images") ) {
@@ -317,7 +327,7 @@ foam.CLASS({
         switch ( this.borderClass ) {
           case foam.u2.borders.CardBorder:
             this.border_st = 'solid 1px $borderDefault';
-            this.padding_st = '16px';
+            this.padding_st = '0 8px';
             break;
           case foam.u2.borders.BackgroundCard:
             this.background_st = this.border.backgroundColor || '$backgroundSecondary';

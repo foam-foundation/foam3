@@ -18,7 +18,6 @@
 foam.INTERFACE({
   package: 'foam.lang',
   name: 'Exception',
-  swiftImplements: ['Error'],
 
   properties: [
     {

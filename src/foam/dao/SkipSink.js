@@ -32,11 +32,6 @@ foam.CLASS({
 
         this.delegate.put(obj, sub);
       },
-      swiftCode: `if count < skip {
-  count += 1
-  return
-}
-delegate.put(obj, sub)`,
       javaCode: `if ( getCount() < getSkip() ) {
           setCount(getCount() + 1);
           return;
@@ -48,11 +43,6 @@ delegate.put(obj, sub)`,
       code: function remove(obj, sub) {
         this.reset(sub);
       },
-      swiftCode: `if count < skip {
-  count += 1
-  return
-}
-delegate.remove(obj, sub)`,
       javaCode: `if ( getCount() < getSkip() ) {
           setCount(getCount() + 1);
           return;
@@ -65,7 +55,6 @@ delegate.remove(obj, sub)`,
         this.count = 0;
         this.delegate.reset(sub);
       },
-      swiftCode: 'count = 0;delegate.reset(sub);',
       javaCode: `setCount(0);getDelegate().reset(sub);`
     }
   ]

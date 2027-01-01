@@ -593,9 +593,8 @@ test('sections are in their order, and what is in none comes last', () => {
   assert.match(form, /plural: "Forms to fill"/);
 });
 
-test('a body that foam3 has for its old Swift support is not written', () => {
+test('a class of foam3 is written too', () => {
   assert.match(files.get('ArraySink.swift'), /struct ArraySink: FObject/);
-  assert.doesNotMatch(files.get('ArraySink.swift'), /func /);
 });
 
 test('an action with a Swift body is written, one without or one that is never there is not', () => {

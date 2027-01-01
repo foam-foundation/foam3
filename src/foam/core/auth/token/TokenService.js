@@ -17,7 +17,6 @@ foam.INTERFACE({
       name: 'generateToken',
       async: true,
       type: 'Boolean',
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -33,7 +32,6 @@ foam.INTERFACE({
       name: 'generateTokenWithParameters',
       async: true,
       type: 'Boolean',
-      swiftThrows: true,
       args: [
         {
           name: 'x',
@@ -47,8 +45,7 @@ foam.INTERFACE({
           name: 'parameters',
           type: 'Map',
           // TODO: Can we encode this in type directly?
-          javaType: 'java.util.Map<String, Object>',
-          swiftType: '[String:Any]'
+          javaType: 'java.util.Map<String, Object>'
         }
       ]
     },
@@ -56,7 +53,6 @@ foam.INTERFACE({
       name: 'processToken',
       async: true,
       type: 'Boolean',
-      swiftThrows: true,
       args: [
         {
           name: 'x',

@@ -63,7 +63,6 @@ foam.INTERFACE({
       name: 'put',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       documentation: 'Inserts a new object or updates an existing one. When the object is stored successfully, the promise resolves with the newly added object.',
       args: [ 'FObject obj' ]
     },
@@ -71,14 +70,12 @@ foam.INTERFACE({
       name: 'put_',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       args: 'Context x, FObject obj'
     },
     {
       name: 'remove',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       documentation: `Deletes a single object from the DAO.
                       NB: Trying to remove an object which does not exist is not an error. remove() only rejects if it fails to communicate with the backend.
       `,
@@ -88,14 +85,12 @@ foam.INTERFACE({
       name: 'remove_',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       args: 'Context x, FObject obj'
     },
     {
       name: 'find',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       documentation: `Retrieves a single object from the DAO, whose id is equal to the parameter id or if the given predicate evaluates to true.
       If the object is found, the promise resolves with the object.
       If the object is not found, it returns null.
@@ -106,14 +101,12 @@ foam.INTERFACE({
       name: 'find_',
       async: true,
       type: 'FObject',
-      swiftThrows: true,
       args: 'Context x, Object id'
     },
     {
       name: 'select',
       async: true,
       type: 'foam.dao.Sink',
-      swiftThrows: true,
       documentation: `The primary way to read objects from a DAO is select(sink) that will retrieve a collection of results and will send them (callback) to the sink. A simple select(sink) returns all record in the DAO.
         If you don\'t specify a Sink when calling select(), a foam.dao.ArraySink will be created by default and passed to the resolved Promise:
       `,
@@ -123,69 +116,57 @@ foam.INTERFACE({
       name: 'select_',
       async: true,
       type: 'foam.dao.Sink',
-      swiftThrows: true,
       args: [
         'Context x',
         {
           name: 'sink',
-          type: 'foam.dao.Sink',
-          swiftDefaultValue: 'foam_dao_ArraySink()'
+          type: 'foam.dao.Sink'
         },
         {
           name: 'skip',
-          type: 'Long',
-          swiftDefaultValue: '0'
+          type: 'Long'
         },
         {
           name: 'limit',
-          type: 'Long',
-          swiftDefaultValue: 'Int.max'
+          type: 'Long'
         },
         {
           name: 'order',
-          type: 'foam.mlang.order.Comparator',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.order.Comparator'
         },
         {
           name: 'predicate',
-          type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.predicate.Predicate'
         }
       ]
     },
     {
       name: 'removeAll',
       async: true,
-      swiftThrows: true,
       documentation: `removeAll() is very similar to select(), with the obvious exception that it removes all matching entries from the DAO instead of returning them.
                       Be careful! myDAO.removeAll() without any filtering will delete every entry.
       `
     },
     {
       name: 'removeAll_',
-      swiftThrows: true,
       async: true,
       args: [
         'Context x',
         {
           name: 'skip',
-          type: 'Long',
-          swiftDefaultValue: '0'
+          type: 'Long'
         },
         {
           name: 'limit',
-          type: 'Long',
-          swiftDefaultValue: 'Int.max'
+          type: 'Long'
         },
         {
           name: 'order',
-          type: 'foam.mlang.order.Comparator',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.order.Comparator'
         },
         {
           name: 'predicate',
-          type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.predicate.Predicate'
         }
       ]
     },
@@ -194,17 +175,14 @@ foam.INTERFACE({
       type: 'Detachable',
       javaType: 'void', // TODO Java detachable support.
       async: true,
-      swiftThrows: true,
       args: [
         {
           name: 'sink',
           type: 'foam.dao.Sink',
-          swiftDefaultValue: 'foam_dao_ArraySink()',
         },
         {
           name: 'predicate',
-          type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.predicate.Predicate'
         }
       ]
     },
@@ -213,57 +191,48 @@ foam.INTERFACE({
       type: 'Detachable',
       javaType: 'void', // TODO Java detachable support.
       async: true,
-      swiftThrows: true,
       args: [
         'Context x',
         {
           name: 'sink',
-          type: 'foam.dao.Sink',
-          swiftDefaultValue: 'foam_dao_ArraySink()'
+          type: 'foam.dao.Sink'
         },
         {
           name: 'predicate',
-          type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil'
+          type: 'foam.mlang.predicate.Predicate'
         }
       ]
     },
     {
       name: 'pipe', // TODO: return a promise? don't put pipe and listen here?
       type: 'Void',
-      swiftThrows: true,
       args: 'foam.dao.Sink sink'
     },
     {
       name: 'pipe_', // TODO: return a promise? don't put pipe and listen here?
       type: 'Void',
-      swiftThrows: true,
       args: [
         'Context x',
         'foam.dao.Sink sink',
         {
           name: 'predicate',
           type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil',
         }
       ]
     },
     {
       name: 'where',
       type: 'foam.dao.DAO',
-      swiftThrows: true,
       args: [
         {
           name: 'predicate',
           type: 'foam.mlang.predicate.Predicate',
-          swiftDefaultValue: 'nil',
         }
       ]
     },
     {
       name: 'orderBy',
       type: 'foam.dao.DAO',
-      swiftThrows: true,
       // TODO: would be better to make type Comparator...
       // to be compabile with JS.
       args: 'foam.mlang.order.Comparator comparator'
@@ -271,13 +240,11 @@ foam.INTERFACE({
     {
       name: 'skip',
       type: 'foam.dao.DAO',
-      swiftThrows: true,
       args: 'Long count'
     },
     {
       name: 'limit',
       type: 'foam.dao.DAO',
-      swiftThrows: true,
       args: 'Long count'
     },
     {
@@ -295,7 +262,6 @@ foam.INTERFACE({
       name: 'cmd_',
       async: true,
       type: 'Any',
-      swiftThrows: true,
       args: 'Context x, Any obj'
     },
     {

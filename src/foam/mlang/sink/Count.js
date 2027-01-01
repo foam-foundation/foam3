@@ -28,18 +28,15 @@ foam.CLASS({
     {
       name: 'put',
       code: function() { this.value++; },
-      swiftCode: 'value+=1',
       javaCode: 'value_++;' // 'setValue(this.getValue() + 1);'
     },
     {
       name: 'remove',
-      code: function() { this.value--; },
-      swiftCode: 'value-=1'
+      code: function() { this.value--; }
     },
     {
       name: 'reset',
-      code: function() { this.value = 0; },
-      swiftCode: 'value = 0'
+      code: function() { this.value = 0; }
     },
     {
       name: 'reduce',

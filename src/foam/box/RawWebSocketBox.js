@@ -99,7 +99,6 @@ foam.CLASS({
     {
       class: 'FObjectProperty',
       of: 'foam.json.Outputter',
-      swiftType: 'foam_swift_parse_json_output_Outputter',
       name: 'outputter',
       generateJava: false,
       factory: function() {

@@ -411,7 +411,6 @@ foam.INTERFACE({
     {
       name: 'add',
       async: true,
-      swiftThrows: true,
       args: [
         { name: 'target', type: 'FObject' }
       ]
@@ -419,7 +418,6 @@ foam.INTERFACE({
     {
       name: 'remove',
       async: true,
-      swiftThrows: true,
       args: [
         { name: 'target', type: 'FObject' }
       ]
@@ -477,14 +475,12 @@ foam.CLASS({
     {
       class: 'Object',
       javaType: 'foam.lang.PropertyInfo',
-      swiftType: 'PropertyInfo',
       name: 'targetProperty',
       hidden: true
     },
     {
       class: 'Object',
       javaType: 'foam.lang.PropertyInfo',
-      swiftType: 'PropertyInfo',
       name: 'sourceProperty',
       hidden: true
     },
@@ -515,12 +511,6 @@ foam.CLASS({
           throw e;
         }
         `
-  ,
-      swiftFactory:
-`return __context__.create(foam_dao_ManyToManyRelationshipDAO.self, args: [
-  "relationship": self,
-  "delegate": __context__[targetDAOKey]
-])`
     },
     {
       class: 'foam.dao.DAOProperty',
@@ -529,8 +519,7 @@ foam.CLASS({
       factory: function() {
         return this.__context__[this.junctionDAOKey];
       },
-      javaFactory: 'return (foam.dao.DAO)getX().get(getJunctionDAOKey());',
-      swiftFactory: 'return __context__[junctionDAOKey] as? (foam_dao_DAO & foam_core_FObject)'
+      javaFactory: 'return (foam.dao.DAO)getX().get(getJunctionDAOKey());'
     },
     {
       class: 'foam.dao.DAOProperty',
@@ -550,8 +539,7 @@ foam.CLASS({
           logger.error("TargetDAOKey", getTargetDAOKey(), "not found.", e);
           throw e;
         }
-      `,
-      swiftFactory: 'return __context__[targetDAOKey] as? (foam_dao_DAO & foam_core_FObject)'
+      `
     }
   ],
 
@@ -562,9 +550,6 @@ foam.CLASS({
       javaCode: `getJunctionDAO()
               .put_(getX(), createJunction(((foam.lang.Identifiable)target)
               .getPrimaryKey()));`,
-      swiftCode: `_ = try junctionDAO!
-              .put(createJunction((target as? foam_core_Identifiable)?
-              .getPrimaryKey()))`,
       code: function add(target) {
         return this.junctionDAO.put(this.createJunction(target.id));
       }
@@ -574,9 +559,6 @@ foam.CLASS({
       javaCode: `getJunctionDAO()
               .remove_(getX(), createJunction(((foam.lang.Identifiable)target)
               .getPrimaryKey()));`,
-      swiftCode: `_ = try junctionDAO!
-              .remove(createJunction((target as? foam_core_Identifiable)?
-              .getPrimaryKey()))`,
       code: function remove(target) {
         return this.junctionDAO.remove(this.createJunction(target.id));
       }
@@ -597,27 +579,19 @@ foam.CLASS({
       javaCode: `foam.lang.FObject junction = (foam.lang.FObject)getX().create(getJunction().getObjClass());
 getTargetProperty().set(junction, targetId);
 getSourceProperty().set(junction, getSourceId());
-return junction;`,
-
-      swiftCode: `let junction: foam_core_FObject = self.junction.create(x: __context__) as! foam_core_FObject
-targetProperty.set(junction, value: targetId)
-sourceProperty.set(junction, value: sourceId)
-return junction`
+return junction;`
     },
     {
       name: 'getJunctionDAO',
-      swiftCode: 'return junctionDAO!',
       code: function() { return this.junctionDAO; }
     },
     {
       name: 'getTargetDAO',
-      swiftCode: 'return targetDAO!',
       code: function() { return this.targetDAO; }
     },
     {
       name: 'getDAO',
       javaCode: 'return getDao();',
-      swiftCode: 'return dao!',
       code: function getDAO() { return this.dao; }
     },
     function browse_(x, add) {
@@ -788,7 +762,7 @@ foam.CLASS({
     },
     {
       name: 'flags',
-      value: ['swift', 'js'],
+      value: ['js'],
     },
     {
       name: 'methodName',
@@ -799,13 +773,6 @@ foam.CLASS({
         return function() {
           return this[methodName](this.__context__);
         };
-      }
-    },
-    {
-      name: 'swiftGetter',
-      flags: ['swift'],
-      expression: function(methodName) {
-        return `return ${methodName}(__context__) as? (foam_dao_DAO & foam_core_FObject)`
       }
     },
     [ 'copyValueFrom', function() { return false; } ],
@@ -864,20 +831,6 @@ foam.CLASS({
             unauthorizedTargetDAOKey: this.unauthorizedTargetDAOKey
           }, x);
         }
-      }
-    },
-    {
-      name: 'swiftCode',
-      flags: ['swift'],
-      expression: function(target, targetPropertyName, targetDAOKey, unauthorizedTargetDAOKey) {
-        return `
-          return x?.create(foam_dao_RelationshipDAO.self, args: [
-            "sourceId": self.id,
-            "targetProperty": ${foam.swift.toSwiftName(target)}.${foam.String.constantize(targetPropertyName)}(),
-            "targetDAOKey": "${targetDAOKey}",
-            "unauthorizedTargetDAOKey": "${unauthorizedTargetDAOKey}"
-          ])!;
-        `
       }
     },
     {
@@ -1051,23 +1004,6 @@ foam.CLASS({
       }
     },
     {
-      name: 'swiftCode',
-      flags: ['swift'],
-      expression: function(junction, sourceProperty, targetProperty, targetDAOKey, junctionDAOKey, unauthorizedTargetDAOKey) {
-        return `
-          return x!.create(foam_dao_ManyToManyRelationshipImpl.self, args: [
-            "sourceId": self.id,
-            "sourceProperty": ${foam.swift.toSwiftName(junction)}.${foam.String.constantize(sourceProperty)}(),
-            "targetProperty": ${foam.swift.toSwiftName(junction)}.${foam.String.constantize(targetProperty)}(),
-            "targetDAOKey": "${targetDAOKey}",
-            "unauthorizedTargetDAOKey": "${unauthorizedTargetDAOKey}",
-            "junctionDAOKey": "${junctionDAOKey}",
-            "junction": ${foam.swift.toSwiftName(junction)}.classInfo()
-          ])!;
-        `
-      }
-    },
-    {
       name: 'javaCode',
       flags: ['java'],
       expression: function(junction, sourceProperty, targetProperty, targetDAOKey, unauthorizedTargetDAOKey, junctionDAOKey) {
@@ -1098,7 +1034,7 @@ foam.CLASS({
   properties: [
     {
       name: 'flags',
-      value: ['swift', 'js'],
+      value: ['js'],
     },
     {
       name: 'of',
@@ -1122,18 +1058,6 @@ foam.CLASS({
     {
       name: 'setter',
       value: function() {},
-    },
-    {
-      name: 'swiftGetter',
-      flags: ['swift'],
-      expression: function(methodName) {
-        return `return ${methodName}(__context__)`
-      }
-    },
-    {
-      name: 'swiftSetter',
-      flags: ['swift'],
-      value: '// NOOP',
     },
     {
       name: 'createVisibility',

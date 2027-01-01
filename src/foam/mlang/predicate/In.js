@@ -110,25 +110,6 @@ foam.CLASS({
 
         return rhs ? rhs.indexOf(lhs) !== -1 : false;
       },
-      swiftCode: `
-let lhs = arg1!.f(obj)
-let rhs = arg2!.f(obj)
-if ( rhs == nil ) {
-  return false
-}
-
-if let values = rhs as? [Any] {
-  for value in values {
-    if ( FOAM_utils.equals(lhs, value) ) {
-      return true
-    }
-  }
-} else if let rhsStr = rhs as? String, let lhsStr = lhs as? String {
-  return rhsStr.contains(lhsStr)
-}
-
-return false
-      `,
       javaCode:
   `
   Object lhs = getArg1().f(obj);

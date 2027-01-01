@@ -43,12 +43,6 @@ foam.CLASS({
           replyBox: envelope.replyBox
         }));
       },
-      swiftCode: `
-msg?.object = SubBoxMessage_create([
-  "name": name,
-  "object": msg?.object
-])
-try delegate.send(msg);`,
       javaCode: `
 foam.box.SubBoxMessage message = new foam.box.SubBoxMessage.Builder(null)
   .setName(getName())

@@ -31,10 +31,6 @@ foam.CLASS({
           this.delegate.put(obj, sub);
         }
       },
-      swiftCode: `count += 1
-if count <= limit {
-  delegate.put(obj, sub)
-}`,
       javaCode: `
 if ( getCount() >= getLimit() ) {
   sub.detach();
@@ -52,10 +48,6 @@ if ( getCount() >= getLimit() ) {
           this.delegate.remove(obj, sub);
         }
       },
-      swiftCode: `count += 1
-if count <= limit {
-  delegate.remove(obj, sub)
-}`,
       javaCode: `if ( getCount() >= getLimit() ) {
           sub.detach();
         } else {

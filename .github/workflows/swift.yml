@@ -1,0 +1,36 @@
+name: Swift
+
+# What needs Apple's tools runs here. The tests of the Swift maker need only Node, and are a step of tests.yml.
+on:
+  pull_request:
+    paths: [ 'swift/**', 'tools/swift/**', 'tools/Swift*.js', '.github/workflows/swift.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: 'npm' }
+      - run: npm ci
+      - name: The Swift files of the models that FoamUI uses are up to date
+        run: node tools/build.js -TSwift --poms:pom --swift-config:swift/FoamKit/models.js --swift-check
+      - name: The Swift files of the test models are up to date
+        run: node tools/build.js -TSwift --poms:pom,swift/FoamKit/Tests/models/pom --swift-config:swift/FoamKit/Tests/models.js --swift-check
+      - name: The two packages
+        run: swift test
+        working-directory: swift/FoamKit
+      - name: The demo app, from its models
+        run: |
+          brew install xcodegen
+          node tools/build.js -TSwift --poms:pom,swift/demo/models/pom --swift-config:swift/demo/barns.js --swift
+          (cd swift/demo && xcodegen && xcodebuild -project Barns.xcodeproj -scheme Barns -destination 'generic/platform=iOS Simulator' build)

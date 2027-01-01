@@ -39,6 +39,10 @@ jobs:
       - name: Install Node.js dependencies
         run: npm ci
 
+      - name: Run the tests of the Swift maker
+        if: matrix.side == 'server'
+        run: node --test tools/swift/*.test.js
+
       - name: Set up Chrome
         id: chrome
         if: matrix.side == 'client'

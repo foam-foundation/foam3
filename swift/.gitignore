@@ -1,0 +1,10 @@
+# what a build makes
+.build/
+.swiftpm/
+Package.resolved
+
+# the demo app: the maker and XcodeGen write these
+demo/Barns/Model/
+demo/Barns/Info.plist
+demo/Barns.xcodeproj/
+demo/build/

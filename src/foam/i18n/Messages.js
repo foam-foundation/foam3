@@ -158,7 +158,7 @@ foam.CLASS({
           this.name,
           {
             get: function() { return this.cls_[name]; },
-            configurable: false
+            configurable: true // as above: a refinement installs the message again
           });
       }
     }
